@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2eaeca">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Demand Plan">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<title>Demand Planning Dashboard · SLC</title>
+<link rel="icon" href="/img/slc-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<!-- ===== Login ===== -->
+<div id="login" class="login hidden">
+  <div class="orb"></div><div class="orb"></div><div class="orb"></div><div class="orb"></div><div></div><div class="fly"></div><div class="fly"></div>
+  <div class="login-card">
+    <div class="login-logo"><img src="/img/slc-logo.png" alt="SLC"></div>
+    <h1>Demand Planning</h1>
+    <p class="muted">ใส่ PIN 6 หลักของทีมเพื่อเข้าใช้งาน</p>
+    <div class="pin-dots" id="pinDots"></div>
+    <div class="pin-pad" id="pinPad"></div>
+    <p id="loginErr" class="err"></p>
+  </div>
+</div>
+
+<!-- ===== App shell ===== -->
+<div id="app" class="app hidden">
+  <header class="mobile-top"><img src="/img/slc-logo.png" alt="SLC"><span>Demand Planning</span><span class="mt-team" id="mtTeam"></span></header>
+  <aside class="sidebar">
+    <div class="brand"><img src="/img/slc-logo.png" alt="SLC"><span>Demand Planning Dashboard</span></div>
+    <nav>
+      <div class="nav-grp" data-grp="daily">
+        <button type="button" class="nav-h">งานประจำวัน <span class="caret">▾</span></button>
+        <a href="#/dashboard" data-view="dashboard"><i>▦</i> ภาพรวม</a>
+        <a href="#/skus" data-view="skus"><i>☰</i> รายการ SKU</a>
+        <a href="#/propose" data-view="propose"><i>🛒</i> เสนอซื้อ (AI)</a>
+        <a href="#/expiry" data-view="expiry"><i>⏳</i> วันหมดอายุ</a>
+        <a href="#/vendors" data-view="vendors"><i>🤝</i> ผู้ขาย</a>
+      </div>
+      <div class="nav-grp closed" data-grp="plan">
+        <button type="button" class="nav-h">วางแผนพิเศษ <span class="caret">▾</span></button>
+        <a href="#/promo" data-view="promo"><i>🎁</i> โปรพิเศษ</a>
+        <a href="#/events" data-view="events"><i>🎪</i> งานพิเศษ</a>
+        <a href="#/clearance" data-view="clearance"><i>🏷️</i> ระบายของใกล้หมดอายุ</a>
+        <a href="#/branches" data-view="branches"><i>🏬</i> เบิกรายสาขา</a>
+      </div>
+      <div class="nav-grp closed" data-grp="insight">
+        <button type="button" class="nav-h">วิเคราะห์ & ติดตามผล <span class="caret">▾</span></button>
+        <a href="#/kpi" data-view="kpi"><i>📊</i> KPI</a>
+        <a href="#/stats" data-view="stats"><i>🧠</i> ความแม่นของ AI</a>
+        <a href="#/feedback" data-view="feedback"><i>😊</i> เสียงจากหน้างาน</a>
+        <a href="#/findings" data-view="findings"><i>💡</i> บันทึกสิ่งที่พบ</a>
+      </div>
+      <div class="nav-grp closed" data-grp="sys">
+        <button type="button" class="nav-h">ระบบ <span class="caret">▾</span></button>
+        <a href="#/guide" data-view="guide"><i>📖</i> คู่มือ</a>
+        <a href="#/settings" data-view="settings"><i>⚙</i> ตั้งค่า</a>
+        <a href="#/logs" data-view="logs" class="planner-only"><i>≡</i> Log การใช้งาน</a>
+      </div>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="team-chip"><span class="dot" id="teamDot"></span><span id="teamName">-</span><small id="teamRole"></small></div>
+      <div class="data-date muted" id="dataDate">-</div>
+      <div class="bot-mark" title="AURA — Aesthetic Unified Resource Advisor · ระบบวิเคราะห์อัตโนมัติของทีม Corporate Finance and Demand Planning Management">✦ ขับเคลื่อนโดย <b>AURA</b></div>
+      <button class="btn btn-ghost" id="logoutBtn">ออกจากระบบ</button>
+    </div>
+  </aside>
+  <main id="main"></main>
+</div>
+
+<!-- ===== SKU drawer ===== -->
+<div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+<aside id="drawer" class="drawer hidden"></aside>
+<div id="toast" class="toast hidden"></div>
+
+<script src="/vendor/chart.umd.min.js"></script>
+<script src="/vendor/xlsx.full.min.js"></script>
+<!-- ============================================================
+     ล้าง service worker + แคชเก่าทิ้ง "ครั้งเดียวต่อเครื่อง" แล้วค่อยลงทะเบียนตัวใหม่ (8 ก.ย. 2569)
+     ที่มา: service worker รุ่นเก่าแคช app.js ไว้ ทำให้ deploy โค้ดใหม่แล้วผู้ใช้ยังเห็นของเก่า และตัวมันเอง
+     ก็เป็นคนกันไม่ให้ sw.js ตัวใหม่มีผล (งูกินหาง) — สคริปต์นี้ต้องอยู่ใน index.html โดยตรง ไม่ใช่ไฟล์ .js
+     แยก เพราะไฟล์ .js คือตัวที่ถูกแคชอยู่
+     ============================================================ -->
+<script>
+// เก็บ event "ติดตั้งแอป" ของเบราว์เซอร์ไว้ให้ปุ่ม "⬇ ติดตั้งแอปบนเครื่องนี้" ในหน้าตั้งค่า (event นี้ยิงครั้งเดียวตอนโหลดหน้า ก่อน app.js พร้อม)
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__bip = e; });
+window.addEventListener('appinstalled', function () { window.__pwaInstalled = true; window.__bip = null; });
+(function () {
+  var TAG = 'dp-sw-cleared-2026-09-08';
+  if (!('serviceWorker' in navigator)) return;
+  var cleared = false;
+  try { cleared = !!localStorage.getItem(TAG); } catch (e) {}
+  if (cleared) { navigator.serviceWorker.register('/sw.js').catch(function () {}); return; }
+  navigator.serviceWorker.getRegistrations().then(function (regs) {
+    var had = regs.length > 0;
+    return Promise.all(regs.map(function (r) { return r.unregister(); })).then(function () {
+      return window.caches ? caches.keys().then(function (keys) {
+        return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+      }) : null;
+    }).then(function () {
+      try { localStorage.setItem(TAG, '1'); } catch (e) {}
+      if (had) location.reload();                                        // มีของเก่าค้าง -> โหลดใหม่ให้ได้ไฟล์สด
+      else navigator.serviceWorker.register('/sw.js').catch(function () {});
+    });
+  }).catch(function () {});
+})();
+</script>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+node_modules/
+.wrangler/
+.dev.vars
+data/
+public/data/
+backup*.sql
+db/seed.sql
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+data-sample.xlsx

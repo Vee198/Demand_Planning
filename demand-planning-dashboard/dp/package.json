@@ -1,0 +1,20 @@
+{
+  "name": "demand-planning-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SLC Demand Planning Dashboard — รันในเครื่อง (Node.js + SQLite · Hono) ไม่ใช้ Cloudflare",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/local-server.mjs",
+    "dev": "node --disable-warning=ExperimentalWarning server/local-server.mjs",
+    "postinstall": "node scripts/copy-vendor.mjs"
+  },
+  "dependencies": {
+    "chart.js": "^4.5.1",
+    "hono": "^4.11.9",
+    "xlsx": "^0.18.5"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}

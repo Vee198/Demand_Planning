@@ -1,0 +1,5 @@
+To access your new D1 Database in your Worker, add the following snippet to your configuration file:
+[[d1_databases]]
+binding = "demand_planning"
+database_name = "demand-planning"
+database_id = "3e01ee65-8e3f-4f28-a4f5-d7a155cd14e1"

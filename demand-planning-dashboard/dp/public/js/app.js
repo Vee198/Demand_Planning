@@ -1,0 +1,6449 @@
+// ============================================================
+//  Demand Planning Dashboard — frontend (vanilla ES module)
+// ============================================================
+import { evaluate, mergeSettings, DEFAULT_SETTINGS, LEVELS, STATUS_LABEL, PATTERN_LABEL, seasonalIndex, abcClassify, xyzOf, analyzeSeries, Z_TABLE } from './calc.js';
+import { parseMaster, parseLumieMaster, parseCostSheet, parseVendorSheet, applyCosts, pickMasterSheet, pickLumieSheet, parsePoDates, parseLots } from './parser.js';
+import { iconFor, categoryOf, CATEGORY_LABEL } from './icons.js';
+
+// เวอร์ชันของโค้ดหน้าเว็บ — โชว์ที่แถบซ้ายล่างและหน้า "ตั้งค่า" เพื่อเช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหนอยู่
+// (8 ก.ย. 2569: เคยเจอเบราว์เซอร์แคช app.js เก่าไว้ ทำให้ดูเหมือนโค้ดใหม่ไม่ทำงาน)
+const APP_BUILD = '2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
+
+const $ = (sel, el = document) => el.querySelector(sel);
+const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (v, d = 0) => (v === null || v === undefined || v === '' || isNaN(v)) ? '–' : (+v).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: 0 });
+const fmtBaht = v => (v === null || v === undefined || isNaN(v)) ? '–' : '฿' + (+v).toLocaleString('en-US', { maximumFractionDigits: 0 });
+const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const fmtYM = ym => ym ? `${TH_M[+ym.slice(5, 7) - 1]} ${ym.slice(2, 4)}` : '';
+const fmtDate = d => d ? new Date(d).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : '–';
+/* 23 ก.ย. 2569 — ชื่อเต็มแบบช่อง "Description" ของ Odoo: [Inventory ID] [รหัส SLC-MASTER-INV] ชื่อสินค้า (ชื่อจาก Odoo มีขนาด/ความยาวในวงเล็บอยู่แล้ว เช่น "Needle Microfine (Size: 33G, Length: 4 mm)")
+   เจ้าของ: "ชื่อที่แสดงมันสั้นๆ อยากได้ชื่อเต็ม เข็มไซส์ไหน อาจเป็น Description ก็ได้" — ใช้ตัวนี้ทุกที่ที่อยากโชว์ชื่อแบบเดียวกับใน Odoo · ห้ามตัดชื่อ */
+const descOf = it => [it.inv_id ? `[${it.inv_id}]` : '', it.code && it.code !== it.inv_id ? `[${it.code}]` : '', it.name || ''].filter(Boolean).join(' ');
+const LEVEL_KEYS = ['red', 'orange', 'yellow', 'green', 'blue', 'grey'];
+const TREND_ICON = { up: '↗', down: '↘', flat: '→' };
+const SPIKE_LABEL = { spike: 'พุ่ง (Spike)', drop: 'ร่วง (Drop)', stop: 'หยุดใช้', none: '' };
+
+const S = {
+  me: null, config: {}, global: { ...DEFAULT_SETTINGS }, months: [], monthsBy: {}, asOf: null, items: [], rows: [], showAll: false,
+  dataError: null,            // ข้อความ error ตอนดึง /api/items ไม่สำเร็จ (null = ปกติ)
+  fcMeta: null,               // ข้อมูลรอบล่าสุดที่โมเดล ML ส่งค่าพยากรณ์เข้ามา (เวลา/เดือน/จำนวน SKU)
+  lots: {}, lotsMeta: null,   // สรุป lot/วันหมดอายุต่อสินค้า จาก /api/items (key = company|code และ company|inv:product_code)
+  px: {}, drKey: null, drLastR: null,   // 23 ก.ย. 2569: แคชราคาซื้อจาก PO ต่อ SKU (key = company|code) สำหรับการ์ด "ราคาซื้อเฉลี่ย" ใน drawer · drKey/drLastR = SKU ที่เปิดอยู่ + ผล evaluate ล่าสุด (ให้เติมราคาหลังโหลดเสร็จได้โดยไม่คิดใหม่)
+  sel: new Set(),             // SKU ที่ติ๊กไว้ในหน้ารายการ (key = company|whs|code) สำหรับแก้ค่าหลายตัวพร้อมกัน
+  f: { co: 'SLC', whs: 'ALL', q: '', cls: [], level: [], status: [], pattern: '', supplier: [], branchOnly: false, poLate: false, usageGap: false, trend: '', auto: '', abc: '' },
+  sort: { key: 'level', dir: 1 }, page: 0, pageSize: 100, charts: {},
+};
+
+// ---------- api ----------
+async function api(path, opt = {}) {
+  const r = await fetch(path, { headers: { 'content-type': 'application/json' }, credentials: 'same-origin', ...opt, body: opt.body ? JSON.stringify(opt.body) : undefined });
+  if (r.status === 401) { showLogin(); throw new Error('unauthorized'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.message || j.error || r.statusText);
+  return j;
+}
+function toast(msg, ms = 2500) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.add('hidden'), ms); }
+const isPlanner = () => S.me?.role === 'planner';
+
+// ---------- login ----------
+let pin = '';
+function showLogin() { $('#login').classList.remove('hidden'); $('#app').classList.add('hidden'); pin = ''; renderPin(); }
+function renderPin() { $('#pinDots').innerHTML = Array.from({ length: 6 }, (_, i) => `<span class="${i < pin.length ? 'on' : ''}"></span>`).join(''); }
+function initPinPad() {
+  const pad = $('#pinPad');
+  pad.innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '↵'].map(k => `<button data-k="${k}">${k}</button>`).join('');
+  pad.addEventListener('click', e => { const k = e.target.closest('button')?.dataset.k; if (k) pressKey(k); });
+  document.addEventListener('keydown', e => {
+    if ($('#login').classList.contains('hidden')) return;
+    if (/^[0-9]$/.test(e.key)) pressKey(e.key); else if (e.key === 'Backspace') pressKey('⌫'); else if (e.key === 'Enter') pressKey('↵');
+  });
+}
+async function pressKey(k) {
+  if (k === '⌫') pin = pin.slice(0, -1);
+  else if (k === '↵') { if (pin.length === 6) await doLogin(); return; }
+  else if (pin.length < 6) pin += k;
+  renderPin();
+  if (pin.length === 6) await doLogin();
+}
+async function doLogin() {
+  try { $('#loginErr').textContent = ''; const me = await api('/api/login', { method: 'POST', body: { pin } }); S.me = me; pin = ''; renderPin(); await boot(); }
+  catch (e) { $('#loginErr').textContent = e.message; pin = ''; renderPin(); }
+}
+
+// ---------- boot / data ----------
+async function boot() {
+  $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
+  $('#teamName').textContent = S.me.team; $('#mtTeam').textContent = S.me.team + ' · ' + (isPlanner() ? 'แก้ไขได้' : 'ดูอย่างเดียว'); $('#teamRole').textContent = isPlanner() ? '· แก้ไขได้' : '· ดูอย่างเดียว'; $('#teamDot').style.background = S.me.color || '#2a78d6';
+  $$('.planner-only').forEach(el => el.classList.toggle('hidden', !isPlanner()));
+  // ถ้าโหลดข้อมูลไม่สำเร็จ ห้ามปล่อยให้หน้าจอดูเหมือน "ไม่มีข้อมูล" เด็ดขาด — ต้องบอกให้ชัดว่าระบบขัดข้อง
+  // (18 ก.ย. 2569: D1 ชนลิมิตอ่าน/วันของแผนฟรี แล้วหน้าเว็บโชว์ 0 SKU เหมือนข้อมูลหาย เสียเวลาไล่หาสาเหตุนาน)
+  try { S.dataError = null; await loadData(); }
+  catch (e) { S.dataError = e.message || String(e); }
+  api('/api/config').then(cfg => { S.config = cfg; }).catch(() => {});
+  route();
+}
+async function loadData() {
+  const d = await api('/api/items' + (S.showAll ? '?all=1' : ''));
+  S.global = d.global; S.monthsBy = d.monthsBy || {}; S.asOf = d.asOf; S.items = d.items;
+  S.lots = {}; S.lotsMeta = d.lotsMeta || null; S.fcMeta = d.fcMeta || null; S.companions = d.companions || []; S.odooLast = d.odooLast || null; S.fcAny = !!Object.keys(d.fcMeta || {}).length; S.lotsAny = !!Object.keys(d.lotsMeta || {}).length;
+  for (const l of d.lots || []) { if (l.code) S.lots[`${l.company}|${l.code}`] = l; if (l.product_code) S.lots[`${l.company}|inv:${l.product_code}`] = l; }
+  // "ใกล้หมดอายุ" เดิมมาจากคอลัมน์ AI ของไฟล์ Master — พอเลิกอัปโหลด Excel ค่านั้นจะค้างของเก่าไว้ตลอดกาล
+  // ถ้า SKU ไหนมีข้อมูล lot จริงจาก Odoo ให้ใช้ของจริงแทน = (หมดอายุแล้วแต่ยังมีของ) + (จะหมดภายใน 90 วัน)
+  // เก็บค่าเดิมไว้ที่ exp_qty_sheet เพื่อให้ยังตรวจย้อนได้ว่าตัวเลขเปลี่ยนไปจากชีทเท่าไร
+  for (const it of S.items) applyPenCost(it);   // 💉 ต้นทุน/shot แทนต้นทุนต่อแท่ง เมื่อทีมเปิดใช้ (ก่อน recompute — ทุกมูลค่าใช้ it.cost)
+  for (const it of S.items) {
+    const l = lotsOf(it); if (!l) continue;
+    it.exp_qty_sheet = it.exp_qty;
+    it.exp_qty = num0(l.expired_qty) + num0(l.soon_qty);
+    it.exp_src = 'lot';
+  }
+  S.months = monthsOf(S.f.co) .length ? monthsOf(S.f.co) : (d.months || []);
+  recompute();
+  $('#dataDate').textContent = S.asOf ? `ข้อมูล ณ ${fmtDate(S.asOf)} · ${S.months.length} เดือน` : 'ยังไม่มีข้อมูล — เปิดโปรแกรม Auto_Approve_Odoo เพื่อดึงจาก Odoo';
+  $('#dataDate').title = 'เวอร์ชันโค้ดหน้าเว็บ: ' + APP_BUILD;
+}
+// ============================================================
+//  หน่วยนับ (UoM) และขนาดบรรจุ (18 ก.ย. 2569)
+// ============================================================
+// ปัญหาที่แก้: ระบบนับเป็นหน่วยของ Odoo (ml / g / Unit / pc / Shot) แต่ทีมจัดซื้อสั่งเป็น "ขวด / กล่อง / แพ็ค"
+// เช่น "SLC Peptide Serum (Glow Code) (Volume: 3 ml)" UoM = ml → แนะนำสั่ง 1,183 ml ซึ่งเอาไปสั่งของไม่ได้
+// ต้องแปลงเป็น "≈ 395 ขวด (ขวดละ 3 ml)" ถึงจะใช้งานจริง
+const UOM_LBL = {
+  ml: 'มิลลิลิตร', l: 'ลิตร', g: 'กรัม', kg: 'กิโลกรัม', cc: 'ซีซี',
+  pc: 'ชิ้น', pcs: 'ชิ้น', piece: 'ชิ้น', unit: 'ยูนิต (หน่วยนับของ Odoo — มักเท่ากับ 1 ขวด/1 หลอด)',
+  shot: 'ช็อต (จำนวนครั้งที่ยิงได้จาก 1 หัว/1 ขวด)', tablet: 'เม็ด', capsule: 'แคปซูล',
+  box: 'กล่อง', bottle: 'ขวด', tube: 'หลอด', vial: 'ไวอัล', amp: 'แอมพูล', set: 'ชุด', tip: 'หัว/ทิป',
+};
+function uomInfo(uom) {
+  const raw = String(uom || '').trim();
+  if (!raw) return { raw: '', label: '' };
+  const pk = raw.match(/^pack\s*(?:of|size)?\s*([\d,]+)/i);
+  if (pk) return { raw, label: `แพ็ค — 1 แพ็คมี ${fmt(+pk[1].replace(/,/g, ''))} ชิ้น (ระบบนับเป็นแพ็ค ไม่ใช่ชิ้น)`, packOf: +pk[1].replace(/,/g, '') };
+  return { raw, label: UOM_LBL[raw.toLowerCase()] || '' };
+}
+// อ่าน "ขนาดบรรจุ" จากชื่อสินค้า — คืน {qty, unit, label, matchesUom}
+// matchesUom = หน่วยในวงเล็บตรงกับ UoM ที่ระบบนับ → แปลงเป็นจำนวนขวดได้จริง
+// ถ้าไม่ตรง (เช่น UoM = pc แต่ชื่อบอก Volume 3000 ml) แปลว่าตัวเลขนั้นเป็น "ความจุของภาชนะ" ไม่ใช่ตัวคูณ — โชว์เป็นข้อมูลเฉยๆ ห้ามเอาไปหาร
+const PACK_RULES = [
+  [/Volume:\s*([\d,]+(?:\.\d+)?)\s*(ml|l|g|kg|cc)\b/i, (m) => ({ qty: +m[1].replace(/,/g, ''), unit: m[2].toLowerCase(), label: 'ขวด' })],
+  [/Volume:\s*([\d,]+(?:\.\d+)?)\s*units?\b/i, (m) => ({ qty: +m[1].replace(/,/g, ''), unit: 'unit', label: 'ขวด' })],
+  [/Volume:\s*([\d,]+(?:\.\d+)?)\s*(?:SH|shots?)\b/i, (m) => ({ qty: +m[1].replace(/,/g, ''), unit: 'shot', label: 'หัว/ทิป' })],
+  [/([\d,]+(?:\.\d+)?)\s*shots?\s*\/\s*tip/i, (m) => ({ qty: +m[1].replace(/,/g, ''), unit: 'shot', label: 'ทิป' })],
+  [/Volume:\s*([\d,]+(?:\.\d+)?)\s*(capsules?|tablets?)\s*\/?\s*bottle/i, (m) => ({ qty: +m[1].replace(/,/g, ''), unit: m[2].toLowerCase().replace(/s$/, ''), label: 'ขวด' })],
+  [/Pack\s*(?:of|size)?:?\s*([\d,]+)/i, (m) => ({ qty: +m[1].replace(/,/g, ''), unit: 'pc', label: 'แพ็ค' })],
+];
+function readPackFromName(name, uom) {
+  const n = String(name || '');
+  for (const [rx, f] of PACK_RULES) { const m = n.match(rx); if (m) { const p = f(m); if (p.qty > 0) return p; } }
+  return null;
+}
+// ขนาดบรรจุที่ใช้จริง — ค่าที่ทีมตั้งเองมาก่อนเสมอ ถ้าไม่มีค่อยเดาจากชื่อ
+function packOf(it) {
+  const q = +it.pack_qty;
+  if (q > 0) return { qty: q, label: String(it.pack_label || '').trim() || 'หน่วย', src: 'team' };
+  const g = readPackFromName(it.name, it.uom);
+  if (!g) {
+    const u = uomInfo(it.uom);
+    if (u.packOf) return { qty: 1, label: 'แพ็ค', pcsPerPack: u.packOf, src: 'uom' };
+    return null;
+  }
+  const same = String(it.uom || '').trim().toLowerCase().replace(/s$/, '') === g.unit.replace(/s$/, '');
+  return { qty: g.qty, label: g.label, unit: g.unit, src: 'name', usable: same };
+}
+// แปลงจำนวน (หน่วย UoM) → ข้อความ "≈ N ขวด" · คืน '' ถ้าแปลงไม่ได้อย่างมั่นใจ
+function packText(it, qty, opt = {}) {
+  const p = packOf(it);
+  if (!p || !(qty > 0)) return '';
+  if (p.src === 'uom') return opt.short ? '' : `= ${fmt(qty * p.pcsPerPack)} ชิ้น`;
+  if (p.src === 'name' && !p.usable) return '';
+  if (!(p.qty > 0)) return '';
+  const n = qty / p.qty;
+  const approx = Math.abs(n - Math.round(n)) > 0.01 ? '≈ ' : '= ';
+  return `${approx}${fmt(n, n < 10 ? 1 : 0)} ${p.label}`;
+}
+// ป้ายหน่วยนับพร้อมคำอธิบาย + ขนาดบรรจุ — ใช้ในหัว drawer และการ์ดข้อมูลหลัก
+function uomChip(it) {
+  const u = uomInfo(it.uom), p = packOf(it);
+  const packTxt = !p ? '' : p.src === 'uom' ? `1 แพ็ค = ${fmt(p.pcsPerPack)} ชิ้น`
+    : `1 ${p.label} = ${fmt(p.qty)} ${esc(p.unit || it.uom)}`;
+  const why = p && p.src === 'team' ? 'ทีมกรอกเอง' : p && p.src === 'name' ? (p.usable ? 'อ่านจากชื่อสินค้า' : 'อ่านจากชื่อสินค้า — หน่วยไม่ตรงกับที่ระบบนับ จึงใช้เป็นข้อมูลเฉยๆ ไม่เอาไปหาร') : '';
+  return `<span title="หน่วยที่ระบบใช้นับทุกตัวเลขในหน้านี้${u.label ? ' — ' + u.label : ''}">นับเป็น <b>${esc(u.raw || '–')}</b>${u.label ? ` <span style="opacity:.8">(${esc(u.label.split(' —')[0])})</span>` : ''}</span>${packTxt ? ` · <span title="${esc(why)}">${packTxt}${p.src !== 'team' ? ' <span style="opacity:.7">(จากชื่อ)</span>' : ''}</span>` : ''}`;
+}
+// เปิดช่องให้ตรวจสอบจากคอนโซลเบราว์เซอร์และจาก Playwright ได้ (app.js เป็น ES module ตัวแปรจึงไม่หลุดออก window เอง)
+// ใช้ตรวจว่าการแปลงหน่วยถูกต้องไหมแบบไม่ต้องไล่คลิก เช่น  __dp.packText(__dp.S.rows[0].it, 1183)
+// เป็นแค่การ "อ่าน" ไม่มีอะไรแก้ข้อมูลได้จากตรงนี้
+window.__dp = { get S() { return S; }, packText, packOf, readPackFromName, uomInfo,
+  // เปิดให้เทสต์/คอนโซลเรียกตัวคำนวณ KPI ได้ เพื่อพิสูจน์ว่าใช้สูตรชุดเดียวกับหน้ารายการ SKU (อ่านอย่างเดียว)
+  get kpiNow() { return kpiNow; }, get promoNeeds() { return promoNeeds; },
+  get promoMoney() { return promoMoney; }, get promoGrand() { return promoGrand; }, get evTotals() { return evTotals; }, get evGrand() { return evGrand; }, get PM() { return PM; }, get EV() { return EV; },
+  get descOf() { return descOf; }, get avgPxOf() { return avgPxOf; }, get prDetailFields() { return prDetailFields; } };   // 23 ก.ย. 2569: ชื่อเต็ม · ราคาซื้อเฉลี่ย · ฟอร์มรายละเอียดใบ PR (อ่านอย่างเดียว)
+// ปัดจำนวนที่จะสั่งให้ตรงเงื่อนไขผู้ขาย — ขั้นต่ำ (MOQ) และต้องเป็นทวีคูณ (mult)
+// ⚠️ นี่ไม่ใช่ "สูตรความต้องการ" (อันนั้นอยู่ใน calc.js ที่เดียวตามกฎข้อ 1) แต่เป็นการปัดเลขตอนสั่งของ
+// เดิมเขียนซ้ำอยู่ในเครื่องคิดดีลของหน้าผู้ขาย — รวมมาไว้ที่เดียวเพื่อให้ทุกหน้าปัดเหมือนกัน
+function orderRound(it, qty) {
+  let q = Math.max(0, +qty || 0);
+  if (!q) return 0;
+  const moq = +it.moq || 0, mult = +it.mult || 0;
+  if (moq && q < moq) q = moq;
+  if (mult > 1) q = Math.ceil(q / mult) * mult;
+  return Math.ceil(q);
+}
+const isAutoPO = it => /^AR/i.test(String(it.class || ''));
+function recompute() {
+  const asOf = S.asOf ? new Date(S.asOf) : new Date();
+  S.rows = S.items.map(it => { const r = evaluate(it, it.u, mergeSettings(S.global, it.s), asOf); return { it, r, eff: it.manual_status || r.status, custom: Object.keys(it.s || {}).length > 0 }; });
+  // --- substitute groups: pool Σ demand vs Σ stock across the group ---
+  S.groups = {};
+  for (const x of S.rows) if (x.it.grp) (S.groups[x.it.grp] = S.groups[x.it.grp] || []).push(x);
+  for (const x of S.rows) {
+    const r = x.r; r.ownLevel = r.level; r.ownStatus = r.status; r.pool = null;
+    const g = x.it.grp && S.groups[x.it.grp]; if (!g || g.length < 2) continue;
+    const avg = g.reduce((a, y) => a + y.r.avg, 0), available = g.reduce((a, y) => a + y.r.available, 0), po = g.reduce((a, y) => a + y.r.po, 0);
+    const daily = avg / 30; const covDays = daily > 0 ? available / daily : (available > 0 ? Infinity : 0); const covPO = daily > 0 ? (available + po) / daily : covDays;
+    const lvl = d => avg <= 0 ? 'grey' : d < r.redDays ? 'red' : d < r.orangeDays ? 'orange' : d < r.yellowDays ? 'yellow' : d > mergeSettings(S.global, x.it.s).maxMonths * 30 ? 'blue' : 'green';
+    r.pool = { avg: Math.round(avg * 10) / 10, available, po, covDays: isFinite(covDays) ? Math.round(covDays) : null, level: lvl(covDays), levelPO: lvl(covPO), members: g.map(y => y.it.code), n: g.length };
+    if (mergeSettings(S.global, x.it.s).poolSubs !== false && LEVELS[r.pool.level].order > LEVELS[r.level].order) {
+      r.level = r.pool.level; r.pooled = true;
+      if (['green', 'yellow', 'blue'].includes(r.level)) { r.status = r.level === 'blue' ? 'OVER' : 'OK'; r.suggestQty = 0; r.suggestValue = 0; }
+      x.eff = x.it.manual_status || r.status;
+    }
+  }
+  // --- ABC (share of monthly usage value) × XYZ (CV) tags ---
+  const act = S.rows.filter(x => x.r.avg > 0 && x.it.active !== 'INACTIVE');
+  const abc = abcClassify(act.map(x => ({ x, v: x.r.avg * (x.it.cost || 0) })), 'v');
+  for (const x of S.rows) { x.r.abc = null; x.r.xyz = x.r.avg > 0 ? xyzOf(x.r.stats.cv) : null; }
+  for (const [o, cls] of abc) o.x.r.abc = cls;
+}
+const evalOf = row => row.r;
+
+
+// ---------- เมนูแบ่งกลุ่ม พับ/กางได้ (30 ก.ย. 2569 — ลดความรกของเมนู 16 รายการ) ----------
+// จำว่าพับกลุ่มไหนไว้ใน localStorage ของเครื่องนี้ (อ่าน/เขียนไม่ได้ก็ใช้ค่าเริ่มต้น: กาง "งานประจำวัน" กลุ่มเดียว)
+const NAV_KEY = 'dp.navOpen';
+(function initNavGroups() {
+  let saved = null; try { saved = JSON.parse(localStorage.getItem(NAV_KEY) || 'null'); } catch {}
+  if (saved) document.querySelectorAll('.sidebar nav .nav-grp').forEach(g => g.classList.toggle('closed', !saved.includes(g.dataset.grp)));
+  document.addEventListener('click', e => {
+    const h = e.target.closest && e.target.closest('.sidebar nav .nav-h'); if (!h) return;
+    h.parentElement.classList.toggle('closed');
+    const open = [...document.querySelectorAll('.sidebar nav .nav-grp:not(.closed)')].map(g => g.dataset.grp);
+    try { localStorage.setItem(NAV_KEY, JSON.stringify(open)); } catch {}
+  });
+})();
+// ---------- routing ----------
+const VIEWS = { dashboard: viewDashboard, skus: viewSkus, branches: viewBranches, propose: viewPropose, promo: viewPromo, events: viewEvents, kpi: viewKpi, stats: viewStats, clearance: viewClearance, findings: viewFindings, feedback: viewFeedback, expiry: viewExpiry, vendors: viewVendors, import: viewImport, settings: viewSettings, logs: viewLogs, guide: viewGuide };
+function route() {
+  const name = (location.hash.replace('#/', '') || 'dashboard').split('?')[0];
+  const fn = VIEWS[name] || viewDashboard;
+  $$('.sidebar nav a').forEach(a => a.classList.toggle('active', a.dataset.view === name));
+  $(`.sidebar nav a[data-view="${name}"]`)?.closest('.nav-grp')?.classList.remove('closed');   // กลุ่มเมนูของหน้าที่เปิดอยู่ต้องกางเสมอ
+  if ((name === 'import' || name === 'logs') && !isPlanner()) { location.hash = '#/dashboard'; return; }
+  destroyCharts();
+  fn($('#main'));
+  if (S.dataError) $('#main').insertAdjacentHTML('afterbegin', dataErrorBanner());
+  else if (!['guide', 'settings', 'import', 'logs'].includes(name)) { const b = staleBanner(name); if (b) $('#main').insertAdjacentHTML('afterbegin', b); }
+  mountPageTools(name);
+  window.scrollTo(0, 0);
+}
+
+/* ==========================================================================
+   ⇩ Export รายงาน + 📧 ส่งเมล — ทุกหน้า (23 ก.ย. 2569)
+   เจ้าของ: "ทำให้กด Export report ทุกหน้าให้ได้หน่อย พร้อมปุ่มส่งเมลด้วย"
+   วิธี: แถบลอย #pageTools มุมขวาล่าง ติดตั้งใน route() หลังทุกหน้า render (ไม่ต้องแก้ทีละ view · หน้าใหม่ในอนาคตได้เอง)
+   Export = อ่านสิ่งที่ "เห็นอยู่บนจอ" จาก DOM ของ #main: หัวเรื่อง/คำอธิบาย · ไทล์/การ์ดตัวเลข (.tile .fact .kpi) · ทุก <table>
+     → Excel ผ่าน SheetJS (vendor/xlsx มีอยู่แล้ว): ชีต "สรุป" + 1 ชีตต่อตาราง (ชื่อจากหัวการ์ด/หัวข้อที่อยู่ใกล้ที่สุด)
+     ช่องกรอก (input/select) ในตารางเอาค่าที่กรอกอยู่ · ปุ่ม/ไอคอน/sparkline ตัดทิ้ง · ตัวเลข "1,234" แปลงเป็นตัวเลขจริง
+     = ตารางที่ถูกกรอง/เรียงอยู่ตอนนั้นเป๊ะ (ตัวเลขเดียวกับบนจอ — กฎข้อ 1 ไม่คำนวณใหม่)
+   Email = draftMailDialog ชุดเดียวกับโปรพิเศษ/งานพิเศษ (dp ส่งเองไม่ได้ → คัดลอก / เปิดโปรแกรมอีเมล · mailto แนบไฟล์ไม่ได้ จึงบอกให้แนบไฟล์ที่ export)
+     เนื้อหา = หัวเรื่อง + ไทล์ + ตาราง (ไม่เกิน 40 แถว/ตาราง) · ผู้รับตั้งต้น FOCUS_TO แก้ได้ · log POST /api/notify kind PAGE_REPORT
+   ไม่แสดงที่หน้า อัปเดตข้อมูล / ตั้งค่า / คู่มือ (ไม่ใช่รายงาน) · ไม่ยิง API ตอน export (ไม่กินโควตา D1) */
+const PAGE_LABEL = { dashboard: 'ภาพรวม', skus: 'รายการ SKU', branches: 'การเบิกรายสาขา', propose: 'เสนอซื้อ (AI)', promo: 'โปรพิเศษ', events: 'งานพิเศษ', kpi: 'KPI', stats: 'ความแม่นของ AI',
+  clearance: 'ระบายของใกล้หมดอายุ', findings: 'บันทึกสิ่งที่พบ', feedback: 'เสียงจากหน้างาน', expiry: 'วันหมดอายุ', vendors: 'ผู้ขาย', logs: 'Log การใช้งาน' };
+const PAGE_TOOLS_HIDE = new Set(['import', 'settings', 'guide']);
+function mountPageTools(name) {
+  $('#pageTools')?.remove();
+  if (PAGE_TOOLS_HIDE.has(name)) return;
+  const bar = document.createElement('div'); bar.id = 'pageTools'; bar.className = 'page-tools';
+  bar.innerHTML = `<button class="btn btn-sm" id="ptXlsx" title="ดาวน์โหลดสิ่งที่เห็นบนหน้านี้ (ไทล์ + ทุกตาราง ตามที่กรอง/เรียงอยู่) เป็น Excel">⇩ Export หน้านี้</button>
+    <button class="btn btn-sm btn-primary" id="ptMail" title="ร่างอีเมลสรุปหน้านี้ (ระบบส่งเองไม่ได้ — เปิดโปรแกรมอีเมลให้ แนบไฟล์ Excel เอง)">📧 ส่งเมล</button>`;
+  document.body.appendChild(bar);
+  $('#ptXlsx').onclick = () => { try { exportPageXlsx(name); } catch (e) { toast('Export ไม่สำเร็จ: ' + e.message, 5000); } };
+  $('#ptMail').onclick = () => { try { pageMailDialog(name); } catch (e) { toast('ร่างอีเมลไม่สำเร็จ: ' + e.message, 5000); } };
+}
+const pgText = el => (el ? el.innerText || el.textContent || '' : '').replace(/\s+/g, ' ').trim();
+/** โคลนตารางแล้วทำให้เป็นข้อความล้วน: input/select → ค่าที่กรอก · ตัดปุ่ม/ไอคอน/กราฟ · <br> → " · " */
+function cleanTableClone(tbl) {
+  const c = tbl.cloneNode(true);
+  c.querySelectorAll('input,select,textarea').forEach(i => {
+    let v = i.type === 'checkbox' ? (i.checked ? '✓' : '') : i.tagName === 'SELECT' ? (i.options[i.selectedIndex]?.text || i.value) : i.value;
+    i.replaceWith(document.createTextNode(v ?? ''));
+  });
+  c.querySelectorAll('button,svg,canvas,.spark,.caret,.caret-sp,img').forEach(x => x.remove());
+  c.querySelectorAll('br').forEach(b => b.replaceWith(document.createTextNode(' · ')));
+  c.querySelectorAll('th,td').forEach(td => { const t = pgText(td); td.textContent = t; });
+  return c;
+}
+/** ชื่อของตาราง = หัวการ์ด/หัวข้อที่อยู่ก่อนหน้าใกล้ที่สุด (h2/h3/.card-head) — ไม่มี = ตารางที่ N */
+function tableTitle(tbl, i) {
+  let el = tbl;
+  while (el && el !== document.body) {
+    let sib = el.previousElementSibling;
+    while (sib) { const h = sib.matches('h2,h3,h4,.card-head') ? sib : sib.querySelector?.('h3,h2,.card-head b'); if (h && pgText(h)) return pgText(h); sib = sib.previousElementSibling; }
+    el = el.parentElement;
+    if (el && el.matches('.card')) { const h = el.querySelector('h3,h2'); if (h && pgText(h)) return pgText(h); }
+  }
+  return `ตารางที่ ${i + 1}`;
+}
+/** เก็บข้อมูลหน้าปัจจุบันจาก DOM: {title, sub, facts:[[label,value,note]], tables:[{title, rows:[[...]]}]} */
+function collectPage(name) {
+  const main = $('#main');
+  const title = pgText(main.querySelector('.page-head h2')) || PAGE_LABEL[name] || pgText(main.querySelector('h2')) || name;   // หน้าภาพรวมมี hero-band 'สวัสดี ทีม…' ก่อน page-head → ใช้ชื่อหน้าแทน
+  const sub = pgText(main.querySelector('.page-head p, .hero-band p'));
+  const facts = [];
+  main.querySelectorAll('.tile, .fact, .kpi, .prtile, .stat').forEach(t => {
+    const l = pgText(t.querySelector('.l, .label')), v = pgText(t.querySelector('.n, .v, .value, .num')), sN = pgText(t.querySelector('.sub, .s'));
+    if (l || v) facts.push([l, v, sN]);
+  });
+  const filt = [...main.querySelectorAll('.seg .on, .seg .active, .prtab.on, .chip.on, button.on')].map(pgText).filter(Boolean);
+  const tables = [...main.querySelectorAll('table')].filter(t => t.querySelector('tbody tr')).map((t, i) => {
+    const c = cleanTableClone(t);
+    const rows = [...c.querySelectorAll('tr')].filter(tr => !tr.closest('tfoot') || true).map(tr => [...tr.children].map(td => {
+      const txt = td.textContent.trim();
+      const num = txt.replace(/[฿,\s]/g, '');           // "฿1,234" / "1,234.5" → ตัวเลข · อย่างอื่นคงข้อความ
+      return /^-?\d+(\.\d+)?%?$/.test(num) && !/%$/.test(num) && txt !== '' ? +num : txt;
+    }));
+    return { title: tableTitle(t, i), rows };
+  });
+  return { title, sub, facts, filters: filt, tables, when: new Date(), co: S.f?.co || '' };
+}
+const sheetName = (t, used) => { let n = t.replace(/[\\\/\?\*\[\]:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 28) || 'ตาราง'; let k = n, i = 2; while (used.has(k)) k = `${n} ${i++}`; used.add(k); return k; };
+function exportPageXlsx(name) {
+  if (!window.XLSX) throw new Error('ยังโหลดตัวสร้าง Excel ไม่เสร็จ ลองใหม่อีกครั้ง');
+  const pg = collectPage(name);
+  const wb = XLSX.utils.book_new(); const used = new Set();
+  const head = [['Demand Planning Dashboard (SLC) — ' + pg.title], [pg.sub], [`ส่งออกเมื่อ ${pg.when.toLocaleString('th-TH')} · บริษัท ${pg.co || 'ทั้งหมด'} · โดย ${S.me?.team || ''}${pg.filters.length ? ' · ตัวกรอง: ' + pg.filters.join(' / ') : ''}`], [],
+    ['ตัวเลขบนหน้า', 'ค่า', 'หมายเหตุ'], ...pg.facts, [], ['ตาราง', 'จำนวนแถว'], ...pg.tables.map(t => [t.title, Math.max(0, t.rows.length - 1)])];
+  const ws0 = XLSX.utils.aoa_to_sheet(head); ws0['!cols'] = [{ wch: 44 }, { wch: 22 }, { wch: 60 }];
+  XLSX.utils.book_append_sheet(wb, ws0, sheetName('สรุป', used));
+  for (const t of pg.tables) {
+    const ws = XLSX.utils.aoa_to_sheet([[t.title], ...t.rows]);
+    ws['!cols'] = (t.rows[0] || []).map((_, i) => ({ wch: Math.min(48, Math.max(10, ...t.rows.slice(0, 60).map(r => String(r[i] ?? '').length + 2))) }));
+    XLSX.utils.book_append_sheet(wb, ws, sheetName(t.title, used));
+  }
+  const fn = `dp_${name}_${pg.when.toISOString().slice(0, 10)}.xlsx`;
+  XLSX.writeFile(wb, fn);
+  toast(`ดาวน์โหลด ${fn} แล้ว (${pg.tables.length} ตาราง)`, 4000);
+  return fn;
+}
+/** อีเมลสรุปหน้า — ข้อความล้วน อ่านใน Outlook ได้ · ตารางไม่เกิน 40 แถว (ที่เหลือบอกว่าอยู่ในไฟล์ Excel) */
+function pageMailText(pg) {
+  const L = [];
+  L.push(`เรียน ทุกท่าน`, ``, `ทีม Finance and Demand Planning ขอส่งสรุปหน้า “${pg.title}” จาก Demand Planning Dashboard (${BOT_NAME}) ณ วันที่ ${thToday()}${pg.co ? ` · บริษัท ${COMPANY_LBL[pg.co] || pg.co}` : ''}${pg.filters.length ? ` · ตัวกรอง: ${pg.filters.join(' / ')}` : ''}`, ``);
+  if (pg.sub) L.push(pg.sub, ``);
+  if (pg.facts.length) { L.push(`■ ตัวเลขสำคัญ`); for (const [l, v, sN] of pg.facts) L.push(`   • ${l}: ${v}${sN ? ` (${sN})` : ''}`); L.push(``); }
+  for (const t of pg.tables) {
+    const body = t.rows.slice(1); if (!body.length) continue;
+    L.push(`■ ${t.title} (${fmt(body.length)} แถว)`);
+    const hdr = t.rows[0] || [];
+    for (const r of body.slice(0, 40)) L.push(`   • ` + r.map((c, i) => (hdr[i] && c !== '' ? `${hdr[i]}: ` : '') + (typeof c === 'number' ? c.toLocaleString('en-US') : c)).filter(x => x && !/: $/.test(x)).join(' · '));
+    if (body.length > 40) L.push(`   … และอีก ${fmt(body.length - 40)} แถว (ดูครบในไฟล์ Excel ที่แนบ)`);
+    L.push(``);
+  }
+  L.push(`ไฟล์ Excel ฉบับเต็ม: กดปุ่ม “⇩ Export หน้านี้” แล้วแนบมากับอีเมลนี้`, ``, `ขอแสดงความนับถือ`, `ทีม Finance and Demand Planning`);
+  return L.join('\n');
+}
+function pageMailDialog(name) {
+  const pg = collectPage(name);
+  const subject = `[${BOT_NAME}] ${pg.title}${pg.co ? ` · ${COMPANY_LBL[pg.co] || pg.co}` : ''} — ${thToday()}`;
+  const body = pageMailText(pg);
+  if (body.length > 60000) toast('เนื้อหายาวมาก โปรแกรมอีเมลบางตัวอาจตัด — แนะนำแนบไฟล์ Excel', 6000);
+  draftMailDialog({ title: `📧 ส่งเมลสรุปหน้า “${pg.title}”`, to: [...FOCUS_TO], subject, body, kind: 'PAGE_REPORT', company: pg.co, scope: name,
+    totals: { facts: pg.facts.length, tables: pg.tables.length, rows: pg.tables.reduce((a, t) => a + Math.max(0, t.rows.length - 1), 0) }, n: pg.tables.length, editableTo: true, exportBtn: () => exportPageXlsx(name) });
+}
+// แถบแจ้งเตือนตอนดึงข้อมูลจากเซิร์ฟเวอร์ไม่ได้ — แยกให้ชัดจากกรณี "ยังไม่มีข้อมูล"
+/** 30 ก.ย. 2569 — ย้ายมารันในเครื่อง เริ่มจาก backup 10 ก.ย. → ถ้าบอทยังไม่เคยส่งข้อมูลเข้าเครื่องนี้ หลายแท็บจะดูเหมือน "ตาย"
+ *  (วันหมดอายุ/ระบายของ = ไม่มี lot · เบิกรายสาขา = ไม่มี branch_json · AI = ไม่มีค่าพยากรณ์) — บอกตรงๆ ว่าขาดอะไร + ทำอะไร */
+function staleBanner(name) {
+  const age = S.odooLast ? (Date.now() - Date.parse(S.odooLast)) / 864e5 : null;
+  const miss = [];
+  if (age === null) miss.push('ข้อมูลจาก Odoo ยังไม่เคยเข้ามาในเครื่องนี้ — ตัวเลขทั้งหมดยังเป็น <b>backup 10 ก.ย. 2569</b>');
+  else if (age > 2) miss.push(`ข้อมูลจาก Odoo เข้ามาล่าสุด <b>${fmtDate(S.odooLast)}</b> (${fmt(age)} วันก่อน)`);
+  if (!S.lotsAny && ['expiry', 'clearance', 'dashboard', 'skus'].includes(name)) miss.push('ยังไม่มีข้อมูล lot / วันหมดอายุ → แท็บ ⏳ วันหมดอายุ และ 🏷️ ระบายของ ยังว่าง');
+  if (!S.fcAny && ['propose', 'stats', 'dashboard', 'kpi'].includes(name)) miss.push('ยังไม่มีค่าพยากรณ์จากโมเดล AI → แท็บ 🛒 เสนอซื้อ (AI) ยังว่าง (ต้องรัน <code>push_to_dp.py</code>)');
+  if (!miss.length) return '';
+  return `<div class="callout warn" id="staleBanner" style="margin-bottom:14px"><b>⚠ ข้อมูลยังไม่ครบ</b><ul style="margin:6px 0 6px 18px;padding:0">${miss.map(m => `<li>${m}</li>`).join('')}</ul>
+    <span class="small">วิธีแก้: เปิด <b>RUN.bat</b> ของ Auto_Approve_Odoo (บอทจะเปิดหน้าเว็บนี้ให้เองแล้วส่งข้อมูลเข้า) · คำสั่ง PowerShell ทั้งหมดอยู่ที่ <a href="#/guide" onclick="setTimeout(()=>document.getElementById('gdaily')?.scrollIntoView(),300)">คู่มือ → 🗓 อัปเดตข้อมูลประจำวัน</a></span></div>`;
+}
+function dataErrorBanner() {
+  const m = String(S.dataError || '');
+  const quota = /daily row read limit|exceeded D1/i.test(m);
+  return `<div class="callout crit" style="margin-bottom:14px">
+    <b>⚠ ตอนนี้ดึงข้อมูลจากเซิร์ฟเวอร์ไม่ได้ — ไม่ใช่ข้อมูลหาย</b>
+    ${quota ? `<div style="margin-top:6px">ฐานข้อมูล <b>D1 ชนโควตาการอ่านของแผนฟรี (5 ล้านแถว/วัน)</b>
+        ข้อมูลทั้งหมดยังอยู่ครบ · โควตารีเซ็ตเวลา <b>00:00 UTC = 07:00 น. ตามเวลาไทย</b>
+        <div class="small" style="margin-top:4px">ระหว่างนี้ทุกหน้าจะว่าง แต่ไม่มีอะไรเสียหาย · ถ้าต้องใช้งานทันทีต้องอัปเกรดแผน Cloudflare</div></div>`
+      : `<div style="margin-top:6px">ลองกดโหลดหน้าใหม่อีกครั้ง ถ้ายังไม่หายให้ส่งข้อความข้างล่างนี้ให้ผู้ดูแล</div>`}
+    <div class="small muted" style="margin-top:6px"><code>${esc(m)}</code></div>
+    <div style="margin-top:8px"><button class="btn btn-sm" onclick="location.reload()">↻ ลองใหม่</button>
+      <a class="btn btn-sm btn-ghost" href="/api/health?db=1" target="_blank">ดูสถานะฐานข้อมูล</a></div>
+  </div>`;
+}
+function destroyCharts() { for (const k in S.charts) { S.charts[k]?.destroy(); delete S.charts[k]; } }
+
+// ---------- หัวตารางที่กดเรียงได้ (ใช้ร่วมกันทุกหน้า) ----------
+// ⚠️ 19 ก.ย. 2569 (รอบเย็น): เจ้าของขอ "กด Sorting ได้หน่อย" ทั้งที่ตาราง SKU **เรียงได้อยู่แล้ว**
+// ทดสอบแล้วกดหัวคอลัมน์ก็เรียงจริง — ปัญหาคือ **ไม่มีอะไรบอกว่ากดได้** (ลูกศรขึ้นเฉพาะคอลัมน์ที่เรียงอยู่)
+// บทเรียน: ฟีเจอร์ที่มองไม่เห็น = ฟีเจอร์ที่ไม่มี · ทุกหัวตารางที่เรียงได้ต้องมีลูกศรจางๆ กำกับเสมอ
+// ใช้คู่กับ CSS คลาส .sortable / .sorted / .sort-ind
+function sortTh(key, label, cur, dir, num, title) {
+  const on = cur === key;
+  const ind = on ? (dir > 0 ? '▲' : '▼') : '⇅';
+  return `<th data-k="${esc(key)}" class="sortable ${num ? 'num' : ''} ${on ? 'sorted' : ''}"
+    title="${esc(title || 'กดเพื่อเรียงตาม' + label + ' · กดซ้ำเพื่อกลับด้าน')}">${esc(label)}<span class="sort-ind">${ind}</span></th>`;
+}
+/** ผูกการกดหัวตาราง — เก็บคีย์/ทิศทางไว้ใน state ที่ส่งมา แล้วเรียก cb() วาดใหม่ */
+function bindSortTh(scope, state, cb, keyField = 'sort', dirField = 'dir') {
+  $$('th.sortable', scope).forEach(th => th.onclick = () => {
+    const k = th.dataset.k; if (!k) return;
+    if (state[keyField] === k) state[dirField] *= -1; else { state[keyField] = k; state[dirField] = -1; }
+    cb();
+  });
+}
+
+// ---------- shared pieces ----------
+function chip(level, label) { const L = LEVELS[level] || LEVELS.grey; return `<span class="chip lv-${L.key}">${esc(label || L.label)}</span>`; }
+function statusTag(row) {
+  const st = row.eff; const auto = row.r.status;
+  const cls = st === 'PLAN' ? 'tag-crit' : st === 'WAIT_PO' ? 'tag-po' : st === 'OVER' ? 'tag-po' : st === 'DEAD' ? 'tag-warn' : '';
+  const manual = row.it.manual_status ? ' title="กำหนดเองโดยทีม (ระบบแนะนำ: ' + esc(STATUS_LABEL[auto] || auto) + ')"' : '';
+  return `<span class="tag ${cls}"${manual}>${esc(st === 'NONE' ? '—' : st)}${row.it.manual_status ? ' ✎' : ''}</span>`;
+}
+function sparkline(vals, w = 96, h = 26, color = '#2eaeca') {
+  if (!vals?.length) return '';
+  const max = Math.max(...vals, 1); const n = vals.length; const bw = w / n;
+  const bars = vals.map((v, i) => { const bh = Math.max(1, (v / max) * (h - 2)); return `<rect x="${(i * bw + 1).toFixed(1)}" y="${(h - bh).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${bh.toFixed(1)}" rx="1" fill="${i === n - 1 ? color : '#bfe9f1'}"/>`; }).join('');
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${bars}</svg>`;
+}
+function covBar(r) {
+  if (r.covDays === null) return '<span class="muted">∞</span>';
+  const max = Math.max(r.yellowDays * 1.5, 30); const pct = Math.min(100, r.covDays / max * 100);
+  return `<div style="display:flex;align-items:center;gap:6px"><div class="bar" style="width:70px"><i style="width:${pct}%;background:${LEVELS[r.level].color}"></i></div><span class="tnum">${fmt(r.covMonths, 1)} ด.</span></div>`;
+}
+function filteredRows() {
+  const f = S.f; const q = f.q.trim().toLowerCase();
+  return S.rows.filter(({ it, r, eff }) => {
+    if (f.co !== 'ALL' && (it.company || 'SLC') !== f.co) return false;
+    if (f.whs !== 'ALL' && it.whs !== f.whs) return false;
+    if (f.cls.length && !f.cls.includes(it.class)) return false;
+    if (f.level.length && !f.level.includes(r.level)) return false;
+    if (f.status.length && !f.status.includes(eff)) return false;
+    if (f.pattern && r.stats.pattern !== f.pattern) return false;
+    if (f.trend && r.stats.trend !== f.trend && r.stats.spike !== f.trend) return false;
+    if (f.supplier.length && !f.supplier.includes(it.supplier)) return false;
+    if (f.branchOnly && !(r.sohMain === 0 && r.sohBranch > 0)) return false;
+    if (f.poLate && !poDueInfo(it, r)?.late) return false;
+    if (f.usageGap && !usageGap(r).any) return false;
+    if (f.auto === 'auto' && !isAutoPO(it)) return false;
+    if (f.auto === 'manual' && isAutoPO(it)) return false;
+    if (f.abc && (r.abc + r.xyz) !== f.abc) return false;
+    if (q && !(`${it.code} ${it.inv_id} ${it.name} ${it.supplier}`.toLowerCase().includes(q))) return false;
+    return true;
+  });
+}
+// เดือนที่มีข้อมูลของแต่ละบริษัท — SLC เก็บมา 12 เดือน ส่วน Lumie เพิ่งเริ่ม (ดู settings.monthsBy ฝั่ง server)
+function monthsOf(co) {
+  const by = S.monthsBy || {};
+  if (co && co !== 'ALL' && by[co]) return by[co];
+  // "ทั้งหมด" หรือยังไม่รู้บริษัท → ใช้ชุดที่ยาวที่สุดเป็น label กลาง (กราฟต่อ SKU ใช้ของบริษัทตัวเองอยู่แล้ว)
+  const all = Object.values(by).filter(a => a?.length);
+  return all.sort((a, b) => b.length - a.length)[0] || S.months || [];
+}
+const COMPANY_LBL = { SLC: 'SLC', Lumie: 'Lumie' };
+function companies() { return uniq(S.items.map(i => i.company || 'SLC')); }
+/** แถบเลือกบริษัท — ขึ้นเฉพาะตอนที่มีข้อมูลมากกว่า 1 บริษัทในระบบ (ก่อน import Lumie จะไม่มีอะไรเปลี่ยน) */
+function coSeg() {
+  const keys = companies();
+  if (keys.length < 2) return '';
+  return `<div class="seg co-seg" id="coSeg" title="เลือกบริษัทที่จะดู">${[...keys.map(k => [k, COMPANY_LBL[k] || k]), ['ALL', 'ทั้ง 2 บริษัท']]
+    .map(([k, l]) => `<button data-k="${k}" class="${S.f.co === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`;
+}
+function bindCoSeg(el, cb) {
+  $('#coSeg', el)?.addEventListener('click', e => {
+    const k = e.target.dataset.k; if (!k) return;
+    S.f.co = k; S.months = monthsOf(k); S.page = 0; cb();
+  });
+}
+function whsSeg(onChange) {
+  const LBL = { EKW: 'คลัง EKW', TLH: 'รพ. TLH', Both: 'ทั้งสอง', 'ยาควบคุม': 'ยาควบคุม', INACTIVE: 'Inactive' };
+  const keys = uniq(S.rows.map(x => x.it.whs)).filter(k => k !== 'INACTIVE' || S.showAll);
+  return `<div class="seg" id="whsSeg">${[['ALL', 'ทั้งหมด'], ...keys.map(k => [k, LBL[k] || k])].map(([k, l]) => `<button data-k="${k}" class="${S.f.whs === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+}
+function bindWhsSeg(el, cb) { $('#whsSeg', el)?.addEventListener('click', e => { const k = e.target.dataset.k; if (!k) return; S.f.whs = k; cb(); }); }
+function selectOpts(list, cur, all = 'ทั้งหมด') { return `<option value="">${all}</option>` + list.map(v => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join(''); }
+const uniq = (arr) => [...new Set(arr.filter(Boolean))].sort();
+
+// ---------- multi-select filter dropdown (checkbox popover) ----------
+let openMsfId = null;
+function msDropdown(id, options, selected, allLabel) {
+  const opts = options.map(o => typeof o === 'string' ? { value: o, label: o } : o);
+  const label = !selected.length ? allLabel : selected.length === 1 ? (opts.find(o => o.value === selected[0])?.label ?? selected[0]) : `${allLabel.replace(/^ทุก\s*/, '')} (${selected.length})`;
+  return `<div class="msf" data-msf-id="${esc(id)}">
+    <button type="button" class="btn msf-btn"><span class="msf-label">${esc(label)}</span> <span class="msf-caret">▾</span></button>
+    <div class="msf-pop ${openMsfId === id ? '' : 'hidden'}">
+      <label class="msf-opt msf-all"><input type="checkbox" data-all ${!selected.length ? 'checked' : ''}> <b>${esc(allLabel)}</b></label>
+      ${opts.map(o => `<label class="msf-opt"><input type="checkbox" value="${esc(o.value)}" ${selected.includes(o.value) ? 'checked' : ''}> ${o.dot ? `<i class="msf-dot" style="background:${o.dot}"></i>` : ''}${esc(o.label)}</label>`).join('')}
+    </div>
+  </div>`;
+}
+/** wires one msDropdown up: key = field name on `f` (an array), onChange = called after every change (re-render results) */
+function bindMsf(el, id, f, key, allLabel, opts, onChange) {
+  const box = el.querySelector(`.msf[data-msf-id="${id}"]`); if (!box) return;
+  const btn = box.querySelector('.msf-btn'), pop = box.querySelector('.msf-pop'), labelEl = box.querySelector('.msf-label');
+  const allCb = pop.querySelector('[data-all]'); const itemCbs = [...pop.querySelectorAll('input[type=checkbox]:not([data-all])')];
+  const refreshLabel = () => { const sel = f[key]; labelEl.textContent = !sel.length ? allLabel : sel.length === 1 ? (opts.find(o => (o.value ?? o) === sel[0])?.label ?? sel[0]) : `${allLabel.replace(/^ทุก\s*/, '')} (${sel.length})`; };
+  btn.onclick = e => { e.stopPropagation(); const willOpen = openMsfId !== id; $$('.msf-pop').forEach(p => p.classList.add('hidden')); openMsfId = willOpen ? id : null; if (willOpen) pop.classList.remove('hidden'); };
+  pop.onclick = e => e.stopPropagation();
+  allCb.onchange = () => { f[key] = []; itemCbs.forEach(cb => cb.checked = false); allCb.checked = true; refreshLabel(); onChange(); };
+  itemCbs.forEach(cb => cb.onchange = () => {
+    if (cb.checked) { if (!f[key].includes(cb.value)) f[key].push(cb.value); }
+    else f[key] = f[key].filter(v => v !== cb.value);
+    allCb.checked = f[key].length === 0;
+    refreshLabel(); onChange();
+  });
+}
+
+// ============================================================
+//  VIEW: Dashboard
+// ============================================================
+// ---------- ตัวกรองเพิ่มเติม (พับเก็บได้) — 30 ก.ย. 2569 ----------
+// เจ้าของ: "UI มันดู complicate ไปหน่อย" → แถวบนเหลือแค่ตัวกรองที่ใช้บ่อย (บริษัท · คลัง · สี · Class/Status/ค้นหา)
+// ที่เหลือพับไว้ใต้ปุ่ม "ตัวกรองเพิ่มเติม (N)" · N = จำนวนตัวกรองที่ตั้งอยู่ในแถวที่พับ · มีค่าติดอยู่ = เปิดให้เองเสมอ (กันกรองอยู่แล้วมองไม่เห็น)
+// ไม่ได้ตัดตัวกรองไหนทิ้ง (กฎ: อย่าเอาของออกโดยไม่ถามเจ้าของ) · จำสถานะเปิด/ปิดไว้ใน S.adv ระหว่างที่เปิดหน้าอยู่
+const skuAdvCount = f => [f.pattern, f.trend, f.supplier.length, f.auto, f.branchOnly, f.poLate, f.usageGap, f.abc].filter(Boolean).length;
+const dashAdvCount = () => [S.f.cls.length, S.f.status.length, S.f.supplier.length, S.f.auto, S.showAll, S.f.abc, S.f.usageGap, S.f.poLate].filter(Boolean).length;
+const advOpen = (page, n) => n > 0 || !!(S.adv && S.adv[page]);
+const advToggle = (page, n) => `<button class="btn btn-sm adv-btn${advOpen(page, n) ? ' on' : ''}" id="advBtn" title="แสดง/ซ่อนตัวกรองที่ใช้ไม่บ่อย">⚙ ตัวกรองเพิ่มเติม<span class="adv-n${n ? '' : ' hidden'}">${n}</span> <span class="caret">${advOpen(page, n) ? '▴' : '▾'}</span></button>`;
+function bindAdvToggle(el, page) {
+  const b = $('#advBtn', el), box = $('#advF', el); if (!b || !box) return;
+  b.onclick = () => { const open = box.classList.toggle('hidden') === false; S.adv = { ...(S.adv || {}), [page]: open }; b.classList.toggle('on', open); b.querySelector('.caret').textContent = open ? '▴' : '▾'; };
+}
+function updAdvCount(el, n) { const c = $('#advBtn .adv-n', el); if (c) { c.textContent = n; c.classList.toggle('hidden', !n); } }
+
+function viewDashboard(el) {
+  const rows = filteredRows();
+  const cnt = Object.fromEntries(LEVEL_KEYS.map(k => [k, rows.filter(x => x.r.level === k).length]));
+  const plan = rows.filter(x => x.eff === 'PLAN');
+  const planValue = plan.reduce((a, x) => a + (x.r.suggestValue || 0), 0);
+  const waitPO = rows.filter(x => x.eff === 'WAIT_PO');
+  const dead = rows.filter(x => x.eff === 'DEAD'); const deadValue = dead.reduce((a, x) => a + x.r.value, 0);
+  const over = rows.filter(x => x.r.level === 'blue'); const overValue = over.reduce((a, x) => a + x.r.value, 0);
+  const exp = rows.filter(x => x.r.expQty > 0);
+  const invValue = rows.reduce((a, x) => a + x.r.value, 0);
+  // rank by impact: red first, then monthly usage value (AVG × cost), then usage volume, then coverage
+  const impact = x => x.r.avg * (x.it.cost || 0);
+  const critical = rows.filter(x => x.r.level === 'red' || x.r.level === 'orange').sort((a, b) => LEVELS[a.r.level].order - LEVELS[b.r.level].order || impact(b) - impact(a) || b.r.avg - a.r.avg || (a.r.covDays ?? 9e9) - (b.r.covDays ?? 9e9)).slice(0, 15);
+  const spikes = rows.filter(x => x.r.stats.spike === 'spike' && x.r.avg >= 2 && x.r.stats.last >= 5).sort((a, b) => b.r.stats.lastRatio - a.r.stats.lastRatio).slice(0, 8);
+  const runOutSoon = rows.filter(x => x.r.covDays !== null && x.r.covDays <= 30 && x.r.avg > 0).length;
+  const poDue = rows.map(x => poDueInfo(x.it, x.r)).filter(Boolean);
+  const poLateN = poDue.filter(d => d.late).length;
+  const poNearN = poDue.filter(d => !d.late && d.days <= 3).length;
+  const gaps = rows.map(x => usageGap(x.r));
+  const gapAvgN = gaps.filter(g => g.avgGap).length;
+  const gapMaxN = gaps.filter(g => g.maxGap).length;
+  const noStock = rows.filter(x => x.r.avg > 0 && x.r.sohAll === 0 && x.r.po === 0);
+  const dq = noStock.length > rows.length * 0.1 ? `<div class="callout warn" style="margin-bottom:14px">⚠ <b>ตรวจสอบข้อมูล:</b> ${noStock.length} SKU มีการใช้ทุกเดือนแต่ SOH = 0 ทุกที่เก็บและไม่มี PO (${noStock.filter(x => x.it.whs === 'TLH').length} รายการเป็น TLH) — ควรตรวจสอบว่า SOH ในไฟล์ครบทุกที่เก็บหรือไม่ (รายการเหล่านี้ถูกจัดเป็นวิกฤต) <a href="#/skus" data-nostock>ดูรายการ</a></div>` : '';
+
+  const scored = rows.filter(x => x.r.avg > 0); const health = scored.length ? Math.round(scored.filter(x => ['green', 'yellow'].includes(x.r.level)).length / scored.length * 100) : 0;
+  el.innerHTML = `
+  <div class="hero-band"><div><h2>สวัสดี ทีม ${esc(S.me.team)} ✨</h2><p>วันนี้มี <b>${plan.length}</b> SKU ที่ต้องเปิด PR/PO และ <b>${critical.length ? rows.filter(x => x.r.level === 'red').length : 0}</b> SKU วิกฤต · ข้อมูล ณ ${fmtDate(S.asOf)}</p></div><div class="score"><b>${health}%</b><span>Stock health (SKU ที่พอใช้)</span></div></div>
+  <div class="page-head"><div><h2>ภาพรวมสถานะสต็อก</h2><p class="muted">${rows.length.toLocaleString()} SKU${S.showAll ? ' (รวม INACTIVE)' : ' (เฉพาะ ACTIVE)'}${S.f.level.length || S.f.status.length || S.f.cls.length || S.f.supplier.length ? ' · กรองอยู่' : ''}</p></div>
+    <div class="toolbar" style="margin:0">${coSeg()}${whsSeg()}
+      ${msDropdown('dLevel', LEVEL_KEYS.map(k => ({ value: k, label: LEVELS[k].label, dot: LEVELS[k].color })), S.f.level, 'ทุกสี')}
+      ${advToggle('dashboard', dashAdvCount())}
+      <button class="btn btn-sm btn-ghost" id="fClear">ล้าง</button></div></div>
+  <div class="toolbar adv-filters${advOpen('dashboard', dashAdvCount()) ? '' : ' hidden'}" id="advF">
+      ${msDropdown('dCls', uniq(S.rows.map(x => x.it.class)), S.f.cls, 'ทุก Class')}
+      ${msDropdown('dStatus', ['PLAN', 'WAIT_PO', 'OK', 'OVER', 'DEAD'], S.f.status, 'ทุก Status')}
+      ${msDropdown('dSup', uniq(S.rows.map(x => x.it.supplier)), S.f.supplier, 'ทุก Supplier')}
+      <select id="fAutoD"><option value="">Auto PO + ทั่วไป</option><option value="manual" ${S.f.auto === 'manual' ? 'selected' : ''}>เฉพาะ non-Auto PO</option><option value="auto" ${S.f.auto === 'auto' ? 'selected' : ''}>เฉพาะ Auto PO</option></select>
+      <select id="fActive"><option value="0" ${!S.showAll ? 'selected' : ''}>เฉพาะ ACTIVE</option><option value="1" ${S.showAll ? 'selected' : ''}>รวม INACTIVE</option></select>
+      ${S.f.abc ? `<span class="tag tag-po" title="ตัวกรอง ABC×XYZ ที่ยังติดอยู่">ABC×XYZ = ${esc(S.f.abc)} <a href="#" id="fAbcClearD">×</a></span>` : ''}
+      ${S.f.usageGap ? '<span class="tag tag-po">📦 คลังน้อยกว่าการใช้ <a href="#" id="fGapClearD">×</a></span>' : ''}
+      ${S.f.poLate ? '<span class="tag tag-po">⏰ PO เกินกำหนดส่ง <a href="#" id="fPoClearD">×</a></span>' : ''}
+  </div>
+  ${dq}${S.rows.length || S.dataError ? '' : '<div class="callout warn">ยังไม่มีข้อมูลในระบบ — เปิดโปรแกรม <b>Auto_Approve_Odoo</b> บนเครื่องที่ล็อกอิน Odoo ไว้ ข้อมูลจะถูกส่งเข้ามาเองภายในไม่กี่วินาที (ถ้าจำเป็นจริงๆ ยังนำเข้าจากไฟล์ได้ที่หน้า "ตั้งค่า")</div>'}
+  <div class="tiles">
+    ${LEVEL_KEYS.map(k => `<div class="tile" data-level="${k}" style="--tile-color:${LEVELS[k].color}"><div class="n">${cnt[k].toLocaleString()}</div><div class="l">${LEVELS[k].label}</div><div class="sub">${tileHint(k)}</div></div>`).join('')}
+  </div>
+  <div class="kpis">
+    <div class="kpi" data-go="status=PLAN"><div class="n">${plan.length} <small class="muted">SKU</small></div><div class="l">ต้อง PLAN สั่งซื้อ · มูลค่าที่แนะนำ ≈ <b>${fmtBaht(planValue)}</b></div></div>
+    <div class="kpi" data-go="status=WAIT_PO"><div class="n">${waitPO.length} <small class="muted">SKU</small></div><div class="l">รอส่ง (มี PO ค้าง) · หมดภายใน 30 วัน: <b>${runOutSoon}</b> SKU</div></div>
+    <div class="kpi" data-go="status=DEAD"><div class="n">${fmtBaht(deadValue + overValue)}</div><div class="l">เงินจมใน Dead stock (${dead.length}) + สต็อกเกิน (${over.length}) · สต็อกรวม ${fmtBaht(invValue)}</div></div>
+    <div class="kpi" data-go="poLate=1" title="นับเฉพาะ SKU ที่มี PO ค้างส่งจริง (PO Outstanding > 0) และ วันที่สั่ง + Lead time เลยวันนี้แล้ว"><div class="n">${poLateN} <small class="muted">SKU</small></div><div class="l">⏰ PO เกินกำหนดส่ง — ควรตาม vendor · ใกล้ครบกำหนด (≤3 วัน): <b>${poNearN}</b> SKU</div></div>
+    <div class="kpi" data-go="usageGap=1" title="เทียบกับของในคลังหลักเท่านั้น (SOH WHS = EKW + TLH) ไม่นับของที่สาขา/PHM · AVG = ค่าเฉลี่ยการใช้ต่อเดือน · MAX = เดือนที่ใช้เยอะที่สุดในช่วงที่ดู"><div class="n">${gapAvgN} <small class="muted">SKU</small></div><div class="l">📦 ของในคลังน้อยกว่าการใช้ 1 เดือน (AVG &gt; SOH WHS) · ไม่พอถ้าเจอเดือนพีค (MAX): <b>${gapMaxN}</b> SKU</div></div>
+  </div>
+  <div class="grid grid-2">
+    <div class="card"><h3>🔥 ต้องจัดการก่อน (15 อันดับ) <span class="small muted">เรียงตามมูลค่าการใช้</span></h3><div class="tbl-wrap"><table><thead><tr><th>สถานะ</th><th>SKU</th><th class="num">AVG/ด.</th><th class="num">คงเหลือ</th><th class="num">เหลือใช้</th><th class="num">LT</th><th class="num">แนะนำสั่ง</th></tr></thead><tbody>
+      ${critical.map(x => `<tr class="row" data-key="${x.it.company || 'SLC'}|${x.it.whs}|${x.it.code}"><td>${chip(x.r.level)}</td><td class="name" title="${esc(x.it.name)}"><b>${esc(x.it.code)}</b> <span class="tag">${esc(x.it.whs)}</span>${x.it.note ? ` <span title="ความคิดเห็น: ${esc(x.it.note).slice(0, 160)}">💬</span>` : ''}<br><span class="small muted">${esc(x.it.name)}</span></td><td class="num">${fmt(x.r.avg)}</td><td class="num">${fmt(x.r.available)}${x.r.po ? `<br><span class="small tag-po tag">+PO ${fmt(x.r.po)}</span>` : ''}</td><td class="num">${x.r.covDays === null ? '∞' : fmt(x.r.covDays) + ' วัน'}</td><td class="num">${x.r.lt} วัน</td><td class="num"><b>${fmt(x.r.suggestQty)}</b> ${esc(x.it.uom)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">ไม่มีรายการวิกฤต 🎉</td></tr>'}
+    </tbody></table></div></div>
+    <div style="display:grid;gap:14px">
+      <div class="card"><h3>สถานะแยกตาม Class</h3><div class="chart-box" style="height:260px"><canvas id="chClass"></canvas></div>
+        <div class="legend" style="margin-top:8px">${LEVEL_KEYS.map(k => `<span style="--c:${LEVELS[k].color}">${LEVELS[k].label}</span>`).join('')}</div></div>
+      <div class="card"><h3>⚡ การใช้พุ่งผิดปกติเดือนล่าสุด</h3><div class="list">
+        ${spikes.map(x => `<div class="list-row" data-key="${x.it.company || 'SLC'}|${x.it.whs}|${x.it.code}"><div><div class="t">${esc(x.it.name)}</div><div class="m">${esc(x.it.code)} · ${esc(x.it.whs)} · เดือนล่าสุด ${fmt(x.r.stats.last)} vs เฉลี่ย ${fmt(x.r.avg)}</div></div><div><b class="tr-up">×${fmt(x.r.stats.lastRatio, 1)}</b> ${sparkline(x.it.u, 80, 22, '#f07b4f')}</div></div>`).join('') || '<div class="muted">ไม่พบ spike</div>'}
+      </div></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>📅 ของใกล้หมดอายุ (Near expired)</h3><p class="small muted">${exp.length} SKU มีของใกล้หมดอายุ · ควรเบิกใช้ก่อน / ไม่ควรสั่งเพิ่มถ้าของเหล่านี้ยังพอใช้</p>
+    <div class="tbl-wrap" style="max-height:260px"><table><thead><tr><th>SKU</th><th>ชื่อ</th><th class="num">ใกล้หมดอายุ</th><th class="num">คงเหลือรวม</th><th class="num">AVG/ด.</th><th>สถานะ</th></tr></thead><tbody>
+    ${exp.sort((a, b) => b.r.expQty * (b.it.cost || 0) - a.r.expQty * (a.it.cost || 0)).slice(0, 30).map(x => `<tr class="row" data-key="${x.it.company || 'SLC'}|${x.it.whs}|${x.it.code}"><td><b>${esc(x.it.code)}</b> <span class="tag">${esc(x.it.whs)}</span></td><td class="name">${esc(x.it.name)}</td><td class="num"><b>${fmt(x.r.expQty)}</b> ${x.it.cost ? `<span class="small muted">(${fmtBaht(x.r.expQty * x.it.cost)})</span>` : ''}</td><td class="num">${fmt(x.r.available)}</td><td class="num">${fmt(x.r.avg)}</td><td>${chip(x.r.level)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">ไม่มี</td></tr>'}
+    </tbody></table></div></div>`;
+
+  bindWhsSeg(el, () => viewDashboard(el)); bindCoSeg(el, () => viewDashboard(el));
+  for (const [id, key] of [['fAbcClearD', 'abc'], ['fGapClearD', 'usageGap'], ['fPoClearD', 'poLate']]) {
+    const a = $('#' + id, el); if (a) a.onclick = e => { e.preventDefault(); S.f[key] = key === 'abc' ? '' : false; viewDashboard(el); };
+  }
+  const dRerender = () => viewDashboard(el);
+  bindAdvToggle(el, 'dashboard');
+  bindMsf(el, 'dCls', S.f, 'cls', 'ทุก Class', uniq(S.rows.map(x => x.it.class)), dRerender);
+  bindMsf(el, 'dLevel', S.f, 'level', 'ทุกสี', LEVEL_KEYS.map(k => ({ value: k, label: LEVELS[k].label })), dRerender);
+  bindMsf(el, 'dStatus', S.f, 'status', 'ทุก Status', ['PLAN', 'WAIT_PO', 'OK', 'OVER', 'DEAD'], dRerender);
+  bindMsf(el, 'dSup', S.f, 'supplier', 'ทุก Supplier', uniq(S.rows.map(x => x.it.supplier)), dRerender);
+  $('#fAutoD', el).onchange = e => { S.f.auto = e.target.value; viewDashboard(el); };
+  $('#fActive', el).onchange = async e => { S.showAll = e.target.value === '1'; await loadData(); viewDashboard(el); };
+  $('#fClear', el).onclick = () => { S.f = { co: S.f.co, whs: 'ALL', q: '', cls: [], level: [], status: [], pattern: '', supplier: [], branchOnly: false, poLate: false, usageGap: false, trend: '', auto: '', abc: '' }; viewDashboard(el); };
+  $$('.tile', el).forEach(t => t.onclick = () => { S.f.level = [t.dataset.level]; S.f.status = []; location.hash = '#/skus'; });
+  $$('.kpi', el).forEach(k => k.onclick = () => { const [a, b] = k.dataset.go.split('='); S.f.level = []; S.f.status = []; S.f.poLate = false; S.f.usageGap = false; if (a === 'status') S.f.status = [b]; if (a === 'poLate') S.f.poLate = true; if (a === 'usageGap') S.f.usageGap = true; location.hash = '#/skus'; });
+  $$('[data-key]', el).forEach(r => r.onclick = () => openDrawer(r.dataset.key));
+  $('[data-nostock]', el)?.addEventListener('click', () => { S.f = { ...S.f, level: ['red'], status: [], q: '' }; });
+
+  // class × level chart
+  const classes = uniq(rows.map(x => x.it.class));
+  const ctx = $('#chClass', el);
+  if (ctx && window.Chart) {
+    S.charts.cls = new Chart(ctx, {
+      type: 'bar',
+      data: { labels: classes, datasets: LEVEL_KEYS.map(k => ({ label: LEVELS[k].label, data: classes.map(c => rows.filter(x => x.it.class === c && x.r.level === k).length), backgroundColor: LEVELS[k].color, borderRadius: 3, borderSkipped: false, barPercentage: .7 })) },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { mode: 'index' } }, scales: { x: { stacked: true, grid: { display: false }, ticks: { color: '#898781', font: { size: 11 } } }, y: { stacked: true, grid: { color: '#e1e0d9' }, ticks: { color: '#898781' }, border: { display: false } } } },
+    });
+  }
+}
+function tileHint(k) { return { red: 'ของหมดก่อนที่จะสั่งใหม่ทัน', orange: 'ต่ำกว่า LT + safety', yellow: 'ใกล้ถึงจุดสั่ง (ROP)', green: 'ครอบคลุม LT+safety+รอบสั่ง', blue: 'เกินเพดานสต็อก', grey: 'ไม่มีการใช้ในช่วงที่ดู' }[k]; }
+
+// ============================================================
+//  Lot / วันหมดอายุ (จาก Odoo ผ่าน Auto_Approve_Odoo → ปุ่ม 🚀 ส่งขึ้น dp หรือลากไฟล์เข้าหน้าอัปเดตข้อมูล)
+// ============================================================
+const LOT_WARN_DAYS = 90, LOT_WATCH_DAYS = 180;   // เกณฑ์เดียวกับแท็บ ⏳ วันหมดอายุ ของ Auto_Approve_Odoo (config.yaml → expiry)
+// สรุป lot ของ SKU นี้ — จับคู่ด้วย code (SLC-MASTER-INV) ก่อน ไม่เจอค่อยใช้ inv_id (= default_code ของ Odoo, สินค้า Lumie/สินค้าใหม่)
+// เซลล์คอลัมน์ "พยากรณ์" — โชว์ค่าจากโมเดลและส่วนต่างจากค่าเฉลี่ยย้อนหลัง (ที่มาที่ไปต้องเห็นได้เสมอ)
+function fcCell(x) {
+  const fc = x.it.fc_next;
+  if (fc === null || fc === undefined) return '<span class="muted" title="ยังไม่มีค่าพยากรณ์ของ SKU นี้ — รัน forecast.py แล้ว push เข้ามา">–</span>';
+  const base = x.r.avgHist ?? 0;
+  const d = base > 0 ? (fc / base - 1) * 100 : null;
+  const cls = d === null ? 'muted' : Math.abs(d) < 15 ? 'muted' : d > 0 ? 'tr-up' : 'tr-down';
+  const abc = x.it.fc_abc ? ` <span class="tag" title="ชั้น ABC ตามมูลค่าการใช้ (A = 80% แรกของมูลค่า)">${esc(x.it.fc_abc)}</span>` : '';
+  return `${fmt(fc, 1)}${abc}${d === null ? '' : `<br><span class="small ${cls}" title="ต่างจากค่าเฉลี่ยย้อนหลัง ${fmt(base, 1)}">${d > 0 ? '+' : ''}${fmt(d, 0)}%</span>`}`;
+}
+function lotsOf(it) { const co = it.company || 'SLC'; return S.lots[`${co}|${it.code}`] || (it.inv_id ? S.lots[`${co}|inv:${it.inv_id}`] : null) || null; }
+// นับจาก "วันนี้จริง" ไม่ใช่วันที่ข้อมูล (asOf) — วันหมดอายุเดินตามปฏิทินไม่รอไฟล์ Master
+function lotDays(exp) { if (!exp) return null; const d = new Date(exp); if (isNaN(d)) return null; return Math.round((d - new Date(new Date().toISOString().slice(0, 10))) / 864e5); }
+function lotLevel(days) { return days == null ? 'none' : days < 0 ? 'expired' : days <= LOT_WARN_DAYS ? 'soon' : days <= LOT_WATCH_DAYS ? 'watch' : 'ok'; }
+const LOT_LBL = { expired: 'หมดอายุแล้ว', soon: `ใกล้หมดอายุ (≤${LOT_WARN_DAYS} วัน)`, watch: `เฝ้าระวัง (≤${LOT_WATCH_DAYS} วัน)`, ok: 'ปกติ', none: 'ไม่มีวันหมดอายุ' };
+function lotCell(it) {
+  const l = lotsOf(it); if (!l) return '<span class="muted" title="ยังไม่มีข้อมูล lot ของสินค้านี้จาก Odoo (กด 🚀 ส่งขึ้น dp ใน Auto_Approve_Odoo — ถ้าจำเป็นยังลากไฟล์ expiry_dp_*.csv เข้าได้ที่หน้า ตั้งค่า)">–</span>';
+  const days = lotDays(l.min_exp), lv = lotLevel(days);
+  const cls = lv === 'expired' ? 'tag-crit' : lv === 'soon' ? 'tag-warn' : lv === 'watch' ? 'tag-po' : 'tag-ok';
+  const txt = days == null ? '–' : days < 0 ? `หมดแล้ว ${-days} วัน` : `${days} วัน`;
+  const tip = `${l.n} lot · ${fmt(l.qty)} ชิ้น (ทุก location)${l.expired_qty ? ` · หมดอายุแล้ว ${fmt(l.expired_qty)}` : ''}${l.soon_qty ? ` · หมดใน ${LOT_WARN_DAYS} วัน ${fmt(l.soon_qty)}` : ''} — ${LOT_LBL[lv]} · คลิกแถวดูรายล็อต`;
+  return `<span class="tag ${cls}" title="${esc(tip)}">${esc(fmtDate(l.min_exp))}</span><br><span class="small muted">${txt} · ${l.n} lot${l.expired_qty ? ` · <span class="tr-down">หมดแล้ว ${fmt(l.expired_qty)}</span>` : ''}</span>`;
+}
+
+// ============================================================
+//  VIEW: SKU table
+// ============================================================
+const COLS = [
+  { key: 'level', label: 'สถานะ', get: x => LEVELS[x.r.level].order, render: x => chip(x.r.level) + (x.r.pooled ? ` <span class="tag tag-po" title="ครอบคลุมโดยกลุ่มสินค้าทดแทน (ตัวเดี่ยว: ${LEVELS[x.r.ownLevel].label})">⇄</span>` : x.r.pool ? ' <span class="tag" title="มีกลุ่มทดแทน">⇄</span>' : '') },
+  { key: 'img', label: '', get: x => x.it.has_img ? 0 : 1, render: x => `<span class="row-icon" title="${esc(CATEGORY_LABEL[categoryOf(x.it.name, x.it.class)])}${x.it.has_img ? ' · มีรูปจริง' : ''}">${iconFor(x.it.name, x.it.class)}${x.it.has_img ? '<i class="has-img">📷</i>' : ''}</span>` },
+  { key: 'co', label: 'บริษัท', get: x => x.it.company || 'SLC', render: x => `<span class="tag tag-co">${esc(COMPANY_LBL[x.it.company] || x.it.company || 'SLC')}</span>`, title: 'บริษัทเจ้าของสต็อกแถวนี้ — มาจาก Odoo (5 บริษัท) หรือจากไฟล์ Master ถ้านำเข้าด้วยไฟล์' },
+  { key: 'whs', label: 'WHS', get: x => x.it.whs, render: x => `<span class="tag">${esc(x.it.whs)}</span>` },
+  { key: 'code', label: 'SKU / ชื่อ', get: x => x.it.code, render: x => `<b>${esc(x.it.code)}</b>${x.custom ? ' <span title="มีการตั้งค่าเฉพาะ SKU นี้">✎</span>' : ''}${x.it.has_img ? ' <span title="มีรูปสินค้า">📷</span>' : ''}${x.it.note ? ` <span title="ความคิดเห็น: ${esc(x.it.note).slice(0, 160)}">💬</span>` : ''}<br><span class="small muted" title="${esc(descOf(x.it))}">${esc(x.it.name)}</span>`, cls: 'name' },
+  { key: 'class', mHide: true, label: 'Class', get: x => x.it.class, render: x => `${esc(x.it.class)}${isAutoPO(x.it) ? ' <span class="tag tag-po" title="Auto PO — Odoo สั่งเองตาม reordering rule">auto</span>' : ''}` },
+  { key: 'trend', label: '12 เดือน', get: x => x.r.stats.trendPct, render: x => `${sparkline(x.it.u)}<span class="small tr-${x.r.stats.trend}">${TREND_ICON[x.r.stats.trend]} ${x.r.stats.trendPct > 0 ? '+' : ''}${fmt(x.r.stats.trendPct)}%${x.r.stats.spike === 'spike' ? ' ⚡' : x.r.stats.spike === 'drop' ? ' ▽' : ''}</span>` },
+  { key: 'avg', label: 'AVG/ด.', num: true, get: x => x.r.avg, render: x => { const g = usageGap(x.r); return fmt(x.r.avg, 1) + (g.avgGap ? ` <span class="tr-down" title="ของในคลังหลัก (SOH WHS ไม่นับสาขา/PHM) = ${fmt(g.soh)} น้อยกว่าการใช้เฉลี่ยต่อเดือน ${fmt(x.r.avg, 1)} — ไม่พอใช้ 1 เดือน">📦</span>` : g.maxGap ? ` <span class="muted" title="ของในคลังหลัก (SOH WHS) = ${fmt(g.soh)} พอสำหรับเดือนปกติ แต่ไม่พอถ้าเจอเดือนที่ใช้เยอะสุด (MAX ${fmt(x.r.stats.max)})">📦</span>` : ''); }, title: 'ค่าเฉลี่ยการใช้ต่อเดือน · 📦 = ของในคลังหลักน้อยกว่าการใช้ (แดง = ไม่พอแม้แต่เดือนปกติ)' },
+  { key: 'fc', mHide: true, label: 'พยากรณ์', num: true, get: x => x.it.fc_next ?? -1, render: x => fcCell(x),
+    title: 'ค่าพยากรณ์เดือนหน้าจากโมเดล DP-Forecast (โปรเจกต์ ml) · ตัวเลขเล็กคือส่วนต่างจากค่าเฉลี่ยย้อนหลัง — ยังไม่ถูกใช้คำนวณจนกว่าจะเปิดสวิตช์ที่หน้าตั้งค่า' },
+  { key: 'available', label: 'คงเหลือ', num: true, get: x => x.r.available, render: x => `${fmt(x.r.available)}${x.r.sohBranch ? `<br><span class="small ${x.r.sohMain === 0 ? 'tr-down' : 'muted'}" title="${x.r.sohMain === 0 ? 'คลังหลัก (WHS) ไม่มีของเลย ของทั้งหมดอยู่ที่สาขา' : 'มีของอยู่ที่สาขาด้วย'}">${x.r.sohMain === 0 ? '⚠ ' : ''}สาขา ${fmt(x.r.sohBranch)}${x.r.sohMain === 0 ? ' เท่านั้น' : ''}</span>` : ''}` },
+  { key: 'po', mHide: true, label: 'PO ค้าง', num: true, get: x => x.r.po, render: x => x.r.po ? `<span class="tag tag-po">${fmt(x.r.po)}</span>` : '<span class="muted">–</span>', title: 'ของที่สั่งแล้วยังไม่ได้รับ = สั่ง − รับแล้ว จาก purchase.order.line ใน Odoo (ดูคำอธิบายในคู่มือ)' },
+  { key: 'lots', label: 'หมดอายุ (lot)', get: x => { const l = lotsOf(x.it); const d = l ? lotDays(l.min_exp) : null; return d == null ? 1e9 : d; }, render: x => lotCell(x.it), title: 'วันหมดอายุที่ใกล้ที่สุดของ lot ที่ยังมีของ (จาก Odoo Stock on hand ทุก location) · แดง = หมดอายุแล้วแต่ยังมีของ · ส้ม ≤90 วัน · ฟ้า ≤180 วัน — คลิกแถวเพื่อดูรายล็อต' },
+  { key: 'covDays', label: 'เหลือใช้', num: true, get: x => x.r.covDays ?? 1e9, render: x => covBar(x.r) },
+  { key: 'runOut', mHide: true, label: 'หมดวันที่', get: x => x.r.runOut || '9999', render: x => `<span class="small">${fmtDate(x.r.runOut)}</span>` },
+  { key: 'lt', mHide: true, label: 'LT', num: true, get: x => x.r.lt, render: x => `${x.r.lt}<span class="small muted">d</span>` },
+  { key: 'prDate', mHide: true, label: 'วันที่สั่ง', get: x => x.it.pr_date || '9999', render: x => x.it.pr_date ? `<span class="small">${fmtDate(x.it.pr_date)}</span>${x.it.pr_po ? `<br><span class="small muted">${esc(x.it.pr_po)}${x.it.pr_qty ? ' · ' + fmt(x.it.pr_qty) : ''}</span>` : ''}` : '<span class="muted">–</span>', title: 'วันที่เปิด PR/PO ล่าสุด (คอลัมน์ Date ในไฟล์)' },
+  { key: 'eta', mHide: true, label: 'คาดว่าของเข้า', get: x => etaOf(x) || '9999', render: x => { const e = etaOf(x); if (!e) return '<span class="muted">–</span>'; const d = poDueInfo(x.it, x.r); const late = !!d?.late; const fromOdoo = !!x.it.pr_eta; return `<span class="small ${late ? 'tr-down' : ''}" title="${fromOdoo ? 'วันที่ Odoo ยืนยัน (sync ล่าสุด)' : `ประมาณจากวันที่สั่ง + Lead time ${x.r.lt} วัน`}${late ? ' — มี PO ค้างส่งจริงและเลยกำหนดแล้ว ควรตาม vendor' : !d ? ' — ไม่มี PO ค้างส่งแล้ว (อาจได้ของแล้ว/ยกเลิก)' : ''}">${fmtDate(e)}${fromOdoo ? ' <span class="muted" style="font-size:.85em">(Odoo)</span>' : ''}${late ? ' ⚠' : ''}</span>`; }, title: 'วันที่ Odoo ยืนยัน ถ้ามี sync ล่าสุด ไม่งั้นประมาณจากวันที่สั่ง + Lead time (⚠ = มี PO ค้างส่งจริงและเลยกำหนด)' },
+  { key: 'rop', mHide: true, label: 'ROP', num: true, get: x => x.r.rop, render: x => fmt(x.r.rop), title: 'จุดสั่งซื้อ = ใช้/วัน × LT + safety' },
+  { key: 'unitCost', label: 'ต้นทุน/หน่วย', num: true, get: x => x.it.cost || 0, render: x => x.it.cost ? `<span class="small">${x.it.cost_src === 'shot' ? fmtPx(x.it.cost) + '/shot' : fmtBaht(x.it.cost)}</span>${x.it.cost_src && x.it.cost_src !== 'std' ? ' ' + costSrcTag(x.it) : ''}` : '<span class="muted" title="ไม่มีต้นทุนใน Odoo เลย (Cost/เฉลี่ย/PO/ผู้ขาย)">–</span>', title: 'ต้นทุนต่อหน่วยจาก Odoo — ลำดับ: ช่อง Cost → ต้นทุนเฉลี่ย → PO ล่าสุด (ป้ายสีส้ม) → ราคาผู้ขาย · ป้าย "ต่อ shot" = ปากกาที่ทีมตั้งให้คิดต่อ shot · ชี้ที่ป้ายเพื่อดูที่มา' },
+  { key: 'suggestQty', label: 'แนะนำสั่ง', num: true, get: x => x.r.suggestQty, render: x => { if (!x.r.suggestQty) return '<span class="muted">–</span>'; const pk = packText(x.it, x.r.suggestQty); return `<b>${fmt(x.r.suggestQty)}</b> <span class="small muted">${esc(x.it.uom)}</span>${x.r.capped ? ' <span class="tag tag-warn" title="ติดเพดานความจุ">cap</span>' : ''}${pk ? `<br><span class="small" style="color:var(--blue-700)">${pk}</span>` : ''}`; }, title: 'จำนวนที่ควรสั่ง (หน่วยที่ระบบนับ) · บรรทัดล่างคือจำนวนหน่วยสั่งซื้อจริง เช่น ขวด/กล่อง/แพ็ค' },
+  { key: 'suggestValue', mHide: true, label: 'มูลค่าที่ต้องจ่าย (สั่งครั้งนี้)', num: true, get: x => x.r.suggestValue, render: x => x.r.suggestValue ? `<span class="small">${fmtBaht(x.r.suggestValue)}</span>` : '<span class="muted">–</span>', title: 'ราคา/หน่วย × จำนวนที่แนะนำสั่ง' },
+  { key: 'status', label: 'Status', get: x => x.eff, render: x => statusTag(x) },
+  { key: 'cv', mHide: true, label: 'ผันผวน (CV)', num: true, get: x => x.r.stats.cv, render: x => x.r.avg > 0 ? `<span class="tnum">${fmt(x.r.stats.cv, 2)}</span> <span class="tag ${x.r.xyz === 'X' ? 'tag-ok' : x.r.xyz === 'Y' ? 'tag-warn' : 'tag-crit'}">${x.r.xyz} ${x.r.xyz === 'X' ? 'นิ่ง' : x.r.xyz === 'Y' ? 'แกว่ง' : 'ผันผวน'}</span>` : '<span class="muted">–</span>', title: 'CV = SD ÷ AVG · X < 0.5 นิ่ง · Y 0.5–1 แกว่ง · Z > 1 ผันผวน' },
+  { key: 'abc', mHide: true, label: 'ABC', get: x => (x.r.abc || 'Z') + (x.r.xyz || 'Z'), render: x => x.r.abc ? `<span class="tag">${x.r.abc}${x.r.xyz}</span>` : '<span class="muted">–</span>', title: 'A/B/C = สัดส่วนมูลค่าการใช้ · X/Y/Z = ความผันผวน' },
+  { key: 'pattern', mHide: true, label: 'รูปแบบ', get: x => x.r.stats.pattern, render: x => `<span class="small">${esc(PATTERN_LABEL[x.r.stats.pattern].split(' ')[0])}</span>` },
+  { key: 'supplier', mHide: true, label: 'Supplier', get: x => x.it.supplier, render: x => `<span class="small">${esc(x.it.supplier)}</span>` },
+];
+function viewSkus(el) {
+  const f = S.f;
+  el.innerHTML = `
+  <div class="page-head"><div><h2>รายการ SKU</h2><p class="muted">คลิกแถวเพื่อดูกราฟ แก้ตัวเลข และให้ระบบคำนวณใหม่ทันที</p></div>
+    <div style="display:flex;gap:8px"><button class="btn" id="btnCsv">⇩ Export CSV</button><label class="chk small"><input type="checkbox" id="chkAll" ${S.showAll ? 'checked' : ''}> รวม INACTIVE</label></div></div>
+  <div class="toolbar">
+    <input type="search" id="fq" placeholder="ค้นหา รหัส / ชื่อ / supplier…" value="${esc(f.q)}">
+    ${coSeg()}${whsSeg()}
+    ${msDropdown('sLevel', LEVEL_KEYS.map(k => ({ value: k, label: LEVELS[k].label })), f.level, 'ทุกสี')}
+    ${msDropdown('sStatus', ['PLAN', 'WAIT_PO', 'OK', 'OVER', 'DEAD'], f.status, 'ทุก Status')}
+    ${msDropdown('sCls', uniq(S.rows.map(x => x.it.class)), f.cls, 'ทุก Class')}
+    ${advToggle('skus', skuAdvCount(f))}
+    <button class="btn btn-sm btn-ghost" id="fClear">ล้างตัวกรอง</button>
+  </div>
+  <div class="toolbar adv-filters${advOpen('skus', skuAdvCount(f)) ? '' : ' hidden'}" id="advF">
+    <select id="fPattern"><option value="">ทุกรูปแบบ</option>${Object.entries(PATTERN_LABEL).map(([k, v]) => `<option value="${k}" ${f.pattern === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+    <select id="fTrend"><option value="">ทุก trend</option><option value="up" ${f.trend === 'up' ? 'selected' : ''}>↗ ขาขึ้น</option><option value="down" ${f.trend === 'down' ? 'selected' : ''}>↘ ขาลง</option><option value="spike" ${f.trend === 'spike' ? 'selected' : ''}>⚡ พุ่งเดือนล่าสุด</option><option value="drop" ${f.trend === 'drop' ? 'selected' : ''}>▽ ร่วงเดือนล่าสุด</option></select>
+    ${msDropdown('sSup', uniq(S.rows.map(x => x.it.supplier)), f.supplier, 'ทุก Supplier')}
+    <select id="fAuto"><option value="">Auto PO + ทั่วไป</option><option value="manual" ${f.auto === 'manual' ? 'selected' : ''}>เฉพาะ non-Auto PO</option><option value="auto" ${f.auto === 'auto' ? 'selected' : ''}>เฉพาะ Auto PO (Class AR*)</option></select>
+    ${f.abc ? `<span class="tag tag-po">ABC×XYZ = ${esc(f.abc)} <a href="#" id="fAbcClear">×</a></span>` : ''}
+    <label class="chk small" title="คลังหลัก (WHS) ไม่มีของเลย ของทั้งหมดอยู่ที่สาขาเท่านั้น"><input type="checkbox" id="fBranch" ${f.branchOnly ? 'checked' : ''}> ⚠ อยู่ที่สาขาเท่านั้น</label>
+    <label class="chk small" title="มี PO ค้างส่งจริง และวันที่สั่ง + Lead time เลยวันนี้ไปแล้ว — ควรตาม vendor"><input type="checkbox" id="fPoLate" ${f.poLate ? 'checked' : ''}> ⏰ PO เกินกำหนดส่ง</label>
+    <label class="chk small" title="ของในคลังหลัก (SOH WHS = EKW+TLH) น้อยกว่าการใช้เฉลี่ยต่อเดือน (AVG) หรือน้อยกว่าเดือนที่ใช้เยอะสุด (MAX)"><input type="checkbox" id="fGap" ${f.usageGap ? 'checked' : ''}> 📦 คลังน้อยกว่าการใช้</label>
+  </div>
+  <div id="selBar" class="selbar hidden"></div>
+  <div class="tbl-wrap" id="tblWrap"></div><div class="pager" id="pager"></div>`;
+  const rerender = () => { S.page = 0; renderTable(el); updAdvCount(el, skuAdvCount(f)); };
+  bindAdvToggle(el, 'skus');
+  $('#fq', el).oninput = e => { f.q = e.target.value; rerender(); };
+  bindWhsSeg(el, () => viewSkus(el)); bindCoSeg(el, () => viewSkus(el));
+  bindMsf(el, 'sLevel', f, 'level', 'ทุกสี', LEVEL_KEYS.map(k => ({ value: k, label: LEVELS[k].label })), rerender);
+  bindMsf(el, 'sStatus', f, 'status', 'ทุก Status', ['PLAN', 'WAIT_PO', 'OK', 'OVER', 'DEAD'], rerender);
+  bindMsf(el, 'sCls', f, 'cls', 'ทุก Class', uniq(S.rows.map(x => x.it.class)), rerender);
+  bindMsf(el, 'sSup', f, 'supplier', 'ทุก Supplier', uniq(S.rows.map(x => x.it.supplier)), rerender);
+  for (const [id, key] of [['fPattern', 'pattern'], ['fTrend', 'trend']]) $('#' + id, el).onchange = e => { f[key] = e.target.value; rerender(); };
+  $('#fBranch', el).onchange = e => { f.branchOnly = e.target.checked; rerender(); };
+  $('#fPoLate', el).onchange = e => { f.poLate = e.target.checked; rerender(); };
+  $('#fGap', el).onchange = e => { f.usageGap = e.target.checked; rerender(); };
+  $('#fAuto', el).onchange = e => { f.auto = e.target.value; rerender(); };
+  $('#fAbcClear', el) && ($('#fAbcClear', el).onclick = e => { e.preventDefault(); f.abc = ''; viewSkus(el); });
+  $('#fClear', el).onclick = () => { S.f = { co: S.f.co, whs: 'ALL', q: '', cls: [], level: [], status: [], pattern: '', supplier: [], branchOnly: false, poLate: false, usageGap: false, trend: '', auto: '', abc: '' }; viewSkus(el); };
+  $('#chkAll', el).onchange = async e => { S.showAll = e.target.checked; await loadData(); viewSkus(el); };
+  $('#btnCsv', el).onclick = () => exportCsv(sortedRows());
+  renderTable(el);
+}
+function sortedRows() {
+  const col = COLS.find(c => c.key === S.sort.key) || COLS[8];
+  const rows = filteredRows();
+  rows.sort((a, b) => { const va = col.get(a), vb = col.get(b); if (va !== vb) return (va > vb ? 1 : -1) * S.sort.dir; const ca = a.r.covDays ?? 1e9, cb = b.r.covDays ?? 1e9; if (ca !== cb) return ca - cb; return b.r.value - a.r.value; });
+  return rows;
+}
+// ค่าที่เลือกได้ของ Type (คลัง) และสถานะใช้งาน — ต้องตรงกับ WHS_VALUES/TEAM_FIELDS.active ใน src/index.js
+const WHS_OPTS = ['EKW', 'TLH', 'Both', 'PHM'];
+const ACTIVE_OPTS = ['ACTIVE', 'INACTIVE', 'ยาควบคุม', 'PHARMA'];
+const selKey = it => `${it.company || 'SLC'}|${it.whs}|${it.code}`;
+// ---------- ตรึงคอลัมน์ซ้ายของตาราง SKU ----------
+// เจ้าของขอเอง 19 ก.ย. 2569: "แถวทางขวามันยาวไป ทำเป็นตัวเลื่อนให้หน่อย"
+// ตารางนี้มี 26 คอลัมน์ กว้างเกินจอทุกเครื่อง · ของเดิม .tbl-wrap มี overflow:auto อยู่แล้ว
+// แต่แถบเลื่อนแนวนอนไปอยู่ "ใต้แถวที่ 100" คือต้องเลื่อนลงสุดหน้าก่อนถึงจะเจอ — เท่ากับไม่มี
+// แก้สองชั้น: (1) จำกัดความสูงกล่องตาราง แถบเลื่อนจึงติดอยู่ในจอเสมอ (CSS #tblWrap)
+//            (2) ตรึงคอลัมน์ซ้ายถึงช่อง "SKU / ชื่อ" ไว้ เลื่อนไปขวาแล้วยังรู้ว่าดูตัวไหนอยู่
+// ระยะ left ของแต่ละคอลัมน์วัดจากตารางจริงหลังวาดเสร็จ ไม่ fix ค่าไว้ เพราะความกว้างเปลี่ยนตามข้อมูล
+// (ช่องติ๊กมีเฉพาะสิทธิ์ planner · คอลัมน์ m-hide ถูกซ่อนบนจอเล็ก — ทั้งสองอย่างทำให้ค่าคงที่ใช้ไม่ได้)
+const FREEZE_UPTO = ['selcol', 'level', 'img', 'co', 'whs', 'code'];
+function freezeSkuCols(el) {
+  const tbl = $('#tblWrap table', el); if (!tbl) return;
+  const wrap = $('#tblWrap', el);
+  tbl.querySelectorAll('.frozen').forEach(c => { c.classList.remove('frozen', 'frozen-edge'); c.style.left = ''; });
+  if (window.innerWidth < 900) { wrap.classList.remove('has-frozen'); return; }   // จอเล็กตรึงแล้วเหลือที่ดูไม่พอ
+  const headCells = [...tbl.tHead.rows[0].cells];
+  const idx = [];
+  for (const key of FREEZE_UPTO) {
+    const i = headCells.findIndex(th => th.classList.contains(key === 'selcol' ? 'selcol' : 'c-' + key));
+    if (i >= 0 && getComputedStyle(headCells[i]).display !== 'none') idx.push(i);
+  }
+  if (!idx.length) { wrap.classList.remove('has-frozen'); return; }
+  const last = idx[idx.length - 1];
+  for (const i of idx) {
+    const left = headCells[i].offsetLeft;
+    for (const row of tbl.rows) {
+      const c = row.cells[i]; if (!c) continue;
+      c.classList.add('frozen'); if (i === last) c.classList.add('frozen-edge');
+      c.style.left = left + 'px';
+    }
+  }
+  wrap.classList.add('has-frozen');
+}
+
+function renderTable(el) {
+  const rows = sortedRows();
+  const start = S.page * S.pageSize; const pageRows = rows.slice(start, start + S.pageSize);
+  const canSel = isPlanner();   // ทีมที่ดูอย่างเดียวไม่ต้องมีช่องติ๊ก จะได้ไม่เข้าใจผิดว่าแก้ได้
+  const allOnPage = canSel && pageRows.length > 0 && pageRows.every(x => S.sel.has(selKey(x.it)));
+  $('#tblWrap', el).innerHTML = `<table class="sku-tbl"><thead><tr>${canSel ? `<th class="selcol"><input type="checkbox" id="selAll" ${allOnPage ? 'checked' : ''} title="เลือก/ไม่เลือกทุกแถวในหน้านี้"></th>` : ''}${COLS.map(c => { const on = S.sort.key === c.key; const ind = on ? (S.sort.dir > 0 ? '▲' : '▼') : '⇅';
+      return `<th data-key="${c.key}" class="c-${c.key} sortable ${c.num ? 'num' : ''} ${c.mHide ? 'm-hide' : ''} ${on ? 'sorted' : ''}" title="${esc(c.title ? c.title + ' · กดเพื่อเรียง' : 'กดเพื่อเรียงตาม' + c.label)}">${c.label}<span class="sort-ind">${ind}</span></th>`; }).join('')}</tr></thead>
+    <tbody>${pageRows.map(x => { const k = selKey(x.it); return `<tr class="row ${S.sel.has(k) ? 'picked' : ''}" data-key="${k}">${canSel ? `<td class="selcol"><input type="checkbox" class="rowsel" data-key="${k}" ${S.sel.has(k) ? 'checked' : ''}></td>` : ''}${COLS.map(c => `<td class="c-${c.key} ${c.num ? 'num' : ''} ${c.mHide ? 'm-hide' : ''} ${c.cls || ''}">${c.render(x)}</td>`).join('')}</tr>`; }).join('') || `<tr><td colspan="${COLS.length + (canSel ? 1 : 0)}" class="muted">ไม่พบรายการ</td></tr>`}</tbody></table>`;
+  freezeSkuCols(el);
+  const pages = Math.max(1, Math.ceil(rows.length / S.pageSize));
+  $('#pager', el).innerHTML = `<span>แสดง ${rows.length ? start + 1 : 0}–${Math.min(rows.length, start + S.pageSize)} จาก ${rows.length.toLocaleString()} SKU</span>
+    <span><button class="btn btn-sm" id="pgPrev" ${S.page === 0 ? 'disabled' : ''}>‹ ก่อนหน้า</button> หน้า ${S.page + 1}/${pages} <button class="btn btn-sm" id="pgNext" ${S.page >= pages - 1 ? 'disabled' : ''}>ถัดไป ›</button></span>`;
+  $$('th.sortable', el).forEach(th => th.onclick = () => { const k = th.dataset.key; if (!k) return; if (S.sort.key === k) S.sort.dir *= -1; else { S.sort.key = k; S.sort.dir = 1; } renderTable(el); });
+  $$('tr.row', el).forEach(tr => tr.onclick = () => openDrawer(tr.dataset.key));
+  $$('.rowsel', el).forEach(cb => {
+    cb.onclick = e => {   // ต้องกัน event ไม่ให้ทะลุไปเปิด drawer ของแถวนั้น
+      e.stopPropagation();
+      const k = cb.dataset.key; if (cb.checked) S.sel.add(k); else S.sel.delete(k);
+      cb.closest('tr').classList.toggle('picked', cb.checked);
+      const boxes = $$('.rowsel', el); const sa = $('#selAll', el);
+      if (sa) sa.checked = boxes.length > 0 && boxes.every(b => b.checked);
+      renderSelBar(el);
+    };
+  });
+  $('#selAll', el) && ($('#selAll', el).onchange = e => {
+    for (const x of pageRows) { const k = selKey(x.it); if (e.target.checked) S.sel.add(k); else S.sel.delete(k); }
+    renderTable(el);
+  });
+  renderSelBar(el);
+  $('#pgPrev', el).onclick = () => { S.page--; renderTable(el); window.scrollTo(0, 0); };
+  $('#pgNext', el).onclick = () => { S.page++; renderTable(el); window.scrollTo(0, 0); };
+}
+// แถบ "เลือกไว้ n รายการ" — โผล่เฉพาะตอนมีของเลือกจริง จะได้ไม่กินที่หน้าจอเปล่าๆ
+function renderSelBar(el) {
+  const bar = $('#selBar', el); if (!bar) return;
+  const n = S.sel.size;
+  if (!n || !isPlanner()) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
+  const total = filteredRows().length;
+  bar.classList.remove('hidden');
+  bar.innerHTML = `<span>เลือกไว้ <b>${fmt(n)}</b> รายการ</span>
+    <button class="btn btn-sm" id="selAllFiltered">เลือกทั้งหมดที่กรองไว้ (${fmt(total)})</button>
+    <button class="btn btn-sm btn-ghost" id="selClear">ล้างที่เลือก</button>
+    <button class="btn btn-sm btn-primary" id="selEdit" style="margin-left:auto">✏️ แก้ค่าหลายตัว (${fmt(n)})</button>`;
+  $('#selAllFiltered', el).onclick = () => { for (const x of filteredRows()) S.sel.add(selKey(x.it)); renderTable(el); };
+  $('#selClear', el).onclick = () => { S.sel.clear(); renderTable(el); };
+  $('#selEdit', el).onclick = () => openBulkEdit(el);
+}
+// ---------- แก้หลาย SKU พร้อมกัน (เฟส 2 · 17 ก.ย. 2569) ----------
+// เหตุผลที่ต้องมี: เดิมการแก้ Class/MOQ ทีละหลายร้อยแถวทำใน Excel ทีเดียวจบ ถ้าเว็บแก้ได้ทีละตัวอย่างเดียว
+// การเลิกอัปโหลดไฟล์ Master จะกลายเป็นการถอยหลัง — ตัวนี้จึงเป็นเงื่อนไขของการปิดไฟล์ Excel จริงๆ
+// **ไม่มี Type (whs) ในนี้โดยตั้งใจ** — การเปลี่ยน Type คือการย้ายกุญแจหลัก ซึ่งชนกับแถวที่มีอยู่ได้ ต้องทำทีละตัว
+const BULK_FIELDS = [
+  { k: 'class',       label: 'Class',                type: 'text',   hint: 'AR* = Auto PO' },
+  { k: 'lt_days',     label: 'Lead time (วัน)',       type: 'number' },
+  { k: 'moq',         label: 'MOQ',                  type: 'number' },
+  { k: 'mult',        label: 'สั่งเป็นทวีคูณของ',       type: 'number' },
+  { k: 'whs_max',     label: 'เพดานคลัง (WHS Max)',   type: 'number' },
+  { k: 'capacity',    label: 'Capacity ผู้ขาย',        type: 'number' },
+  { k: 'active',      label: 'สถานะใช้งาน',            type: 'select', opts: ACTIVE_OPTS },
+  { k: 'remark',      label: 'หมายเหตุ',               type: 'text' },
+  { k: 'update_note', label: 'หมายเหตุการอัปเดต',      type: 'text' },
+];
+function openBulkEdit(el) {
+  const keys = [...S.sel].map(k => { const [company, whs, code] = k.split('|'); return { company, whs, code }; });
+  if (!keys.length) return;
+  const sample = [...S.sel].slice(0, 8).map(k => k.split('|')[2]);
+  const wrap = document.createElement('div');
+  wrap.className = 'bulk-wrap';
+  wrap.innerHTML = `<div class="bulk-backdrop"></div>
+  <div class="bulk-modal card" role="dialog" aria-modal="true">
+    <h3>✏️ แก้ค่าหลายตัวพร้อมกัน <span class="small muted">${fmt(keys.length)} SKU</span></h3>
+    <p class="small muted" style="margin:0 0 10px">ติ๊กเฉพาะช่องที่ต้องการเปลี่ยน — ช่องที่ไม่ติ๊กจะไม่ถูกแตะเลย · <b>ติ๊กแล้วเว้นว่าง = ล้างค่าให้เป็นว่าง</b><br>
+      ตัวอย่างที่เลือกไว้: ${sample.map(c => `<code>${esc(c)}</code>`).join(' ')}${keys.length > sample.length ? ` …และอีก ${fmt(keys.length - sample.length)}` : ''}<br>
+      <b>Type (คลัง) เปลี่ยนหมู่ไม่ได้</b> เพราะเป็นกุญแจหลักของแถว ต้องเปิดทีละตัวที่การ์ด "ข้อมูลหลักของ SKU"</p>
+    <form id="bulkForm" onsubmit="return false">
+      ${BULK_FIELDS.map(f => `<div class="bulk-row">
+        <label class="chk"><input type="checkbox" class="bulk-on" data-k="${f.k}"> <span>${esc(f.label)}</span></label>
+        ${f.type === 'select'
+          ? `<select name="${f.k}" disabled>${f.opts.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('')}</select>`
+          : `<input type="${f.type}" name="${f.k}" ${f.type === 'number' ? 'min="0"' : 'maxlength="500"'} placeholder="${esc(f.hint || '')}" disabled>`}
+      </div>`).join('')}
+    </form>
+    <div class="callout warn hidden" id="bulkPreview" style="margin-top:10px"></div>
+    <div class="form-actions" style="margin-top:12px">
+      <button class="btn btn-ghost" id="bulkCancel">ยกเลิก</button>
+      <button class="btn btn-primary" id="bulkGo" disabled>บันทึก</button>
+    </div>
+  </div>`;
+  document.body.appendChild(wrap);
+  const close = () => wrap.remove();
+  wrap.querySelector('.bulk-backdrop').onclick = close;
+  wrap.querySelector('#bulkCancel').onclick = close;
+  const form = wrap.querySelector('#bulkForm');
+  const readBulk = () => {
+    const out = {};
+    for (const cb of wrap.querySelectorAll('.bulk-on')) if (cb.checked) out[cb.dataset.k] = form.elements[cb.dataset.k].value;
+    return out;
+  };
+  const refresh = () => {
+    for (const cb of wrap.querySelectorAll('.bulk-on')) form.elements[cb.dataset.k].disabled = !cb.checked;
+    const f = readBulk(); const ks = Object.keys(f);
+    wrap.querySelector('#bulkGo').disabled = !ks.length;
+    const pv = wrap.querySelector('#bulkPreview');
+    if (!ks.length) { pv.classList.add('hidden'); return; }
+    pv.classList.remove('hidden');
+    pv.innerHTML = `จะเปลี่ยน <b>${fmt(keys.length)}</b> SKU: ` + ks.map(k => {
+      const lbl = BULK_FIELDS.find(x => x.k === k).label;
+      return `<b>${esc(lbl)}</b> → ${f[k] === '' ? '<i>(ว่าง)</i>' : `<code>${esc(f[k])}</code>`}`;
+    }).join(' · ');
+  };
+  wrap.addEventListener('input', refresh); wrap.addEventListener('change', refresh); refresh();
+  wrap.querySelector('#bulkGo').onclick = async () => {
+    const fields = readBulk();
+    const btn = wrap.querySelector('#bulkGo'); btn.disabled = true; btn.textContent = 'กำลังบันทึก…';
+    try {
+      const r = await api('/api/items/fields-bulk', { method: 'POST', body: { keys, fields } });
+      close(); S.sel.clear();
+      await loadData(); route();
+      toast(`แก้ ${fmt(r.updated)} จาก ${fmt(r.requested)} SKU แล้ว ✓ ดูย้อนหลังได้ที่เมนู "ประวัติ"`, 4000);
+    } catch (e) { btn.disabled = false; btn.textContent = 'บันทึก'; toast('บันทึกไม่สำเร็จ: ' + e.message, 4000); }
+  };
+}
+function exportCsv(rows) {
+  const head = ['Company', 'WHS', 'Code', 'Inventory ID', 'Name', 'Class', 'UoM', 'Supplier', 'Level', 'Status', 'Manual status', 'Sheet status', 'AVG/month', 'Available', 'Branch', 'PO outstanding', 'Coverage days', 'Coverage months', 'Run-out date', 'LT days', 'Safety days', 'ROP', 'Order-up-to', 'Suggest qty', 'Suggest value', 'Cost', 'Trend %', 'Pattern', 'CV', 'Note',
+    'MOQ', 'Mult', 'WHS max', 'Capacity', 'Active', 'Remark', 'Update note'];
+  const lines = [head.join(',')].concat(rows.map(({ it, r, eff }) => [it.company || 'SLC', it.whs, it.code, it.inv_id, it.name, it.class, it.uom, it.supplier, LEVELS[r.level].label, eff, it.manual_status || '', it.sheet_status, r.avg, r.available, r.sohBranch, r.po, r.covDays ?? '', r.covMonths ?? '', r.runOut || '', r.lt, r.safetyDays, r.rop, r.orderUpTo, r.suggestQty, r.suggestValue, it.cost || '', r.stats.trendPct, r.stats.pattern, r.stats.cv, it.note || '',
+      it.moq ?? '', it.mult ?? '', it.whs_max ?? '', it.capacity ?? '', it.active || '', it.remark || '', it.update_note || ''].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')));
+  const blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `demand-plan-${S.asOf || 'export'}.csv`; a.click();
+}
+
+// ============================================================
+//  DRAWER: SKU detail + edit + what-if
+// ============================================================
+// การ์ดค่าพยากรณ์จากโมเดล ML — โชว์ทั้งค่าโมเดลและค่าเฉลี่ยย้อนหลังคู่กันเสมอ พร้อมบอกว่า "ตอนนี้ระบบใช้ตัวไหนคิด"
+const FC_SEG_LBL = { 'Smooth (นิ่ง)': 'นิ่ง — พยากรณ์ได้ดี', 'Intermittent (ใช้เป็นช่วง)': 'ใช้เป็นช่วงๆ',
+  'Erratic (แกว่ง)': 'แกว่ง — เชื่อได้ปานกลาง', 'Lumpy (กระโดด)': 'กระโดด — พยากรณ์ไม่ได้ ใช้ min–max แทน' };
+// กล่อง "AI แนะนำ" บนสุดของหน้ารายละเอียด SKU — ตอบคำถามเดียว: "ตกลงต้องสั่งไหม เท่าไร"
+// ใช้ evaluate() ตัวเดียวกับทั้งระบบ เพียงแต่บังคับเปิดค่าพยากรณ์ (เหมือนหน้า "เสนอซื้อ (AI)")
+// ตัวเลขจึงตรงกับที่หน้านั้นเสนอเป๊ะ — ถ้าไม่ตรงแปลว่ามีสูตรซ้อนอยู่ที่ไหนสักแห่ง ให้ตามหาแล้วลบทิ้ง
+function aiAdviceBox(it) {
+  if (it.fc_next === null || it.fc_next === undefined) return '';
+  const cf = confOf(it), ai = aiEval(it);
+  const qty = ai.suggestQty, pk = packText(it, qty);
+  const L = LEVELS[ai.level] || LEVELS.grey;
+  const cov = ai.covDays === null ? '∞' : `${fmt(ai.covDays)} วัน`;
+  if (!(qty > 0)) {
+    return `<div class="callout ok" style="margin-top:12px"><b>🤖 AI: ยังไม่ต้องสั่งตอนนี้</b> — ของที่มีพอใช้อีก <b>${cov}</b>
+      (โมเดลคาดว่าเดือนหน้าใช้ ${fmt(it.fc_next, 0)} ${esc(it.uom || '')}) · จะถึงจุดสั่งซื้อประมาณ ${ai.orderBy ? fmtDate(ai.orderBy) : '–'}</div>`;
+  }
+  if (cf.k === 'low') {
+    return `<div class="callout warn" style="margin-top:12px"><b>🤖 AI: ของกำลังจะไม่พอ (เหลืออีก ${cov}) แต่เชื่อค่าพยากรณ์ตัวนี้ไม่ได้</b>
+      <div class="small" style="margin-top:4px">${esc(cf.why)}</div>
+      <div class="small" style="margin-top:4px">ให้ใช้ Min/Max ที่ทีมตั้งเองตัดสินแทน · ถ้าจะสั่งตามสูตร จำนวนที่ได้คือ ${fmt(qty)} ${esc(it.uom || '')}</div></div>`;
+  }
+  const urgent = ai.level === 'red' || ai.level === 'orange';
+  // ตัวเลข "แนะนำสั่ง" ในแถบสรุปด้านบนมาจากกฎเดิม (ค่าเฉลี่ยย้อนหลัง) ถ้าสวิตช์ DP-Forecast ยังปิดอยู่
+  // จึงต้องบอกความต่างให้ชัด ไม่งั้นผู้ใช้จะเห็น 2 ตัวเลขบนจอเดียวกันแล้วงงว่าอันไหนจริง
+  const row0 = S.rows.find(x => x.it === it);
+  const oldQ = row0 && row0.r.avgSrc === 'history' ? row0.r.suggestQty : null;
+  const dq = (oldQ !== null && oldQ > 0) ? Math.round((qty / oldQ - 1) * 100) : null;
+  return `<div class="ai-advice ${urgent ? 'urgent' : ''}" style="margin-top:12px">
+    <div class="ai-advice-main">
+      <div class="ai-advice-lab">🤖 AI แนะนำให้สั่งตอนนี้ ${chip(ai.level, L.label)} <span class="chip conf-${cf.k}">มั่นใจ${CONF_LBL[cf.k]}</span></div>
+      <div class="ai-advice-qty">${fmt(qty)} <small>${esc(it.uom || '')}</small></div>
+      ${pk ? `<div class="small muted">${esc(pk)}</div>` : ''}
+      ${it.cost ? `<div class="small muted">มูลค่าประมาณ ${fmtBaht(qty * (+it.cost))}</div>` : ''}
+    </div>
+    <div class="ai-advice-why">
+      <div class="small">ของที่มีพอใช้อีก <b>${cov}</b> · Lead time ${fmt(ai.lt)} วัน · โมเดลคาดเดือนหน้าใช้ <b>${fmt(ai.fc, 0)}</b> ${esc(it.uom || '')}${ai.avgHist > 0 ? ` (เฉลี่ยย้อนหลัง ${fmt(ai.avgHist, 0)})` : ''}</div>
+      <div class="small muted" style="margin-top:3px">${esc(cf.why)}</div>
+      <div class="small muted" style="margin-top:3px">สั่งถึงระดับ ${fmt(ai.orderUpTo)} = ใช้ ${fmt(ai.lt)} วันรอของ + ${fmt(ai.safetyDays)} วันเผื่อ + รอบสั่งถัดไป · ปัด MOQ/จำนวนต่อแพ็คแล้ว</div>
+      ${dq === null ? '' : `<div class="small" style="margin-top:3px">เทียบกับกฎเดิมที่ยังใช้อยู่ในช่อง “แนะนำสั่ง” ด้านบน (<b>${fmt(oldQ)}</b>) — AI สั่ง <b class="${dq > 0 ? 'tr-up' : dq < 0 ? 'tr-down' : ''}">${dq > 0 ? 'มากกว่า' : dq < 0 ? 'น้อยกว่า' : 'เท่ากัน'} ${Math.abs(dq)}%</b> เพราะใช้ค่าพยากรณ์และตัวคูณเผื่อจากความคลาดเคลื่อนจริงแทนการเผื่อ 30 วันตายตัว</div>`}
+      ${isPlanner() ? `<button class="btn btn-sm btn-primary" id="drAiBasket" style="margin-top:8px">➕ ใส่ตะกร้าเสนอซื้อ</button>
+        <span class="small muted" style="margin-left:8px">แล้วไปกดส่งให้บอทเปิด PR ที่เมนู “เสนอซื้อ (AI)”</span>` : ''}
+    </div>
+  </div>`;
+}
+
+/* 📋 รายละเอียดใบ PR ที่คนกรอกตอนกด "เปิด PR" (23 ก.ย. 2569)
+   เจ้าของ: "Feature เปิด PR ดีมาก แต่ขอเพิ่ม Detail ตอนเปิด: Date = Today · Urgency = High · Impact = High ·
+             Target date default = Today + Lead time แต่ปรับได้ (เผื่ออยากเปิดไวขึ้น) · Delivery Location = EKW-WHS ·
+             Note ด้านล่างระบุ 'สินค้าเร่งด่วนพิเศษ' ทำเป็น textbox ให้พิมพ์ได้ และใส่ target date ลงไปด้วย"
+   ใช้ร่วมกัน 2 ที่: กล่องเปิด PR จากหน้า SKU (drawerPrDialog) และกล่องส่งเข้าคิวของหน้าเสนอซื้อ (confirmSendPr)
+   ค่าที่กรอกติดไปกับทุกแถวใน pr_queue (urgency/impact/target_date/location/pr_note) → บอท pr_create.py เอาไปใส่หัวใบ (urgency/impact/description)
+   และบรรทัด (date_required = target date · location_id = Delivery Location ตามชื่อ) · **dp ไม่คุยกับ Odoo เอง** เหมือนเดิม
+   วันที่ = เวลาไทย (UTC+7) แบบเดียวกับ pmToday — ห้ามใช้ new Date().toISOString() ตรงๆ (ตอนดึกจะกลายเป็นวันพรุ่งนี้/เมื่อวานตาม UTC) */
+const PR_LVL = { high: 'High (สูง)', medium: 'Medium (ปานกลาง)', low: 'Low (ต่ำ)' };
+const PR_DEFAULT_LOC = 'EKW-WHS';                       // คลังปลายทางที่ทีมใช้เปิด PR ปกติ (เจ้าของระบุ 23 ก.ย. 2569) — เป็นค่าตั้งต้น แก้ในกล่องได้
+const PR_NOTE_DEFAULT = 'สินค้าเร่งด่วนพิเศษ';
+const thTodayISO = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+const isoPlus = (iso, days) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + Math.max(0, Math.round(+days || 0))); return d.toISOString().slice(0, 10); };
+const prNoteAuto = target => `${PR_NOTE_DEFAULT} — ต้องการของภายใน ${fmtDate(target)} (${target})`;
+/** HTML ฟอร์มรายละเอียดใบ PR · lt = lead time (วัน) ที่ใช้คิด target date ตั้งต้น · multi = ใช้ในกล่องหลายรายการ (ว่าง = วันนี้ + LT ของแต่ละตัว) */
+function prDetailFields({ lt = 0, multi = false, ltMax = null } = {}) {
+  const today = thTodayISO(); const target = isoPlus(today, multi ? (ltMax ?? lt) : lt);
+  const sel = (id, cur) => `<select id="${id}">${Object.entries(PR_LVL).map(([k, l]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  return `<div class="card" style="margin-top:10px;padding:10px 12px;border-left:3px solid var(--brand)"><b>📋 รายละเอียดใบ PR</b> <span class="small muted">— ค่าเหล่านี้จะไปอยู่บนใบขอซื้อใน Odoo ตามที่กรอก (บอทไม่เดาเอง)</span>
+    <div class="form" style="margin-top:8px">
+      <label><span>วันที่เปิดใบ (Date)</span><input type="text" value="${fmtDate(today)} (${today})" disabled title="= วันนี้ ตามเวลาไทย (Odoo: date_start)"></label>
+      <label><span>Urgency</span>${sel('dprUrg', 'high')}</label>
+      <label><span>Impact</span>${sel('dprImp', 'high')}</label>
+      <label><span>Target date <span class="small muted">(วันที่ต้องการของ)</span></span><input type="date" id="dprTarget" value="${target}" min="${today}" data-auto="${target}">
+        <span class="small muted" id="dprTargetNote">${multi ? `ตั้งต้น = วันนี้ + LT มากสุดของรายการที่เลือก (${fmt(ltMax ?? lt)} วัน) · <b>ล้างช่องนี้ = แต่ละตัวใช้ วันนี้ + LT ของตัวเอง</b> · แก้ให้เร็วขึ้นได้ถ้ารีบ` : `= วันนี้ + Lead time ${fmt(lt)} วัน · แก้ให้เร็วขึ้นได้ถ้ารีบ (บอทใส่ที่ Request Date ของบรรทัด)`}</span></label>
+      <label><span>Delivery Location</span><input type="text" id="dprLoc" value="${PR_DEFAULT_LOC}" list="dprLocList" maxlength="80" placeholder="เช่น EKW-WHS"><datalist id="dprLocList"><option value="EKW-WHS"></option><option value="TLH-WHS"></option></datalist>
+        <span class="small muted">ชื่อคลังตามที่เห็นในช่อง Delivery Location ของ Odoo (บอทค้นด้วยชื่อนี้ ไม่เจอ = ใช้คลังจากใบล่าสุดของบริษัทแล้วบอกในผล)</span></label>
+      <label class="full"><span>Note <span class="small muted">(ไปอยู่ช่องหมายเหตุด้านล่างของใบ PR · พิมพ์แก้ได้)</span></span><textarea id="dprNote" rows="2" maxlength="500" data-auto="1" style="width:100%;resize:vertical">${esc(prNoteAuto(target))}</textarea></label>
+    </div></div>`;
+}
+/** ผูก event: เปลี่ยน target date แล้ว note ที่ยังเป็นข้อความอัตโนมัติจะอัปเดตวันที่ตาม (ถ้าคนพิมพ์แก้ note เองแล้ว ไม่ยุ่ง) */
+function bindPrDetail() {
+  const t = $('#dprTarget'), n = $('#dprNote'); if (!t || !n) return;
+  n.addEventListener('input', () => { n.dataset.auto = ''; });
+  t.addEventListener('input', () => { if (n.dataset.auto && t.value) n.value = prNoteAuto(t.value); });
+}
+/** อ่านค่าจากฟอร์ม + ตรวจ · คืน {urgency, impact, target_date, location, pr_note} · target_date เป็น null ได้เฉพาะโหมดหลายรายการ (allowEmptyTarget) */
+function readPrDetail({ allowEmptyTarget = false } = {}) {
+  const today = thTodayISO();
+  const target = ($('#dprTarget')?.value || '').trim();
+  if (!target && !allowEmptyTarget) throw new Error('กรอก Target date (วันที่ต้องการของ) ก่อน');
+  if (target && !/^\d{4}-\d{2}-\d{2}$/.test(target)) throw new Error('Target date ไม่ถูกต้อง');
+  if (target && target < today) throw new Error(`Target date ต้องไม่ก่อนวันนี้ (${fmtDate(today)})`);
+  const location = ($('#dprLoc')?.value || '').trim();
+  if (!location) throw new Error('กรอก Delivery Location ก่อน (เช่น EKW-WHS)');
+  return { urgency: $('#dprUrg')?.value || 'high', impact: $('#dprImp')?.value || 'high', target_date: target || null, location, pr_note: ($('#dprNote')?.value || '').trim().slice(0, 500) };
+}
+/** ข้อความสรุปรายละเอียด (ใช้ในเหตุผลของคิว + ตารางคิว) */
+const prDetailText = d => d ? [`Urgency ${PR_LVL[d.urgency] ? d.urgency : '-'}`, `Impact ${d.impact || '-'}`, d.target_date ? `Target ${fmtDate(d.target_date)}` : '', d.location ? `📍 ${d.location}` : ''].filter(Boolean).join(' · ') : '';
+
+/* 🛒 เปิด PR จากหน้ารายละเอียด SKU (22 ก.ย. 2569) — เจ้าของ: "ตอนดูราย SKU ให้กดออก PR ได้เลย แล้ววิ่งไป Auto approve ที่ทำไว้แล้ว"
+   ใช้คิวเดิม POST /api/pr-queue ชุดเดียวกับหน้า "เสนอซื้อ (AI)" / โปรพิเศษ / งานพิเศษ → บอท Auto_Approve_Odoo แท็บ "🛒 PR รอเปิด" หยิบไปเปิด PR ร่าง + ส่งขออนุมัติ
+   → เจ้าของ approve ในแท็บเดิมของบอทตามปกติ · **ยังคงหลัก 2 จังหวะ** (คนกดที่นี่ 1 · คนกดที่บอท 1) ไม่มีอะไรถูกสั่งจากปุ่มนี้ทันที
+   จำนวนตั้งต้น = AI แนะนำ (ถ้ามีค่าพยากรณ์) ไม่มีก็กฎเดิม (r.suggestQty) — ทั้งคู่มาจาก evaluate() ตามกฎข้อ 1 · ปัด MOQ/ทวีคูณด้วย orderRound()
+   เหตุผลในคิวต้องบอกที่มาทุกตัวเลข (กฎ "ทุกอย่างต้องมีที่มาที่ไป") + ข้อความที่คนพิมพ์เพิ่ม */
+function drawerPrDialog(row, btn) {
+  const { it, r } = row; const co = it2co(it);
+  const hasFc = it.fc_next !== null && it.fc_next !== undefined;
+  const ai = hasFc ? aiEval(it) : null, cf = hasFc ? confOf(it) : null;
+  const base = ai && ai.suggestQty > 0 ? ai.suggestQty : (r.suggestQty > 0 ? r.suggestQty : (r.minToGreen || 0));
+  const q0 = orderRound(it, base);
+  const srcQ = ai && ai.suggestQty > 0 ? 'AI แนะนำ' : r.suggestQty > 0 ? 'กฎเดิมแนะนำ' : r.minToGreen ? 'ขั้นต่ำให้เขียว' : 'ยังไม่ถึงจุดสั่ง — กรอกเอง';
+  const cov = r.covDays === null ? '∞' : `${fmt(r.covDays)} วัน`;
+  const compsFor = qty => compNeeds([{ company: co, code: it.code, qty, name: it.name || it.code }]).filter(n => n.short > 0 && n.row);
+  const compHtml = qty => { const comps = compsFor(qty); if (!comps.length) return '';
+    return `<div class="callout" style="margin-top:10px"><b>🔗 ของพ่วงที่จะไม่พอ ถ้าสั่ง ${fmt(qty)} — ${fmt(comps.length)} รายการ</b>
+      <div class="small muted">คิดจาก จำนวนที่จะสั่ง × อัตราส่วนที่ผูกไว้ − (มีอยู่ + PO ค้าง)</div>
+      ${comps.map((n, i) => `<label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;cursor:pointer"><input type="checkbox" class="pr-comp" data-i="${i}" checked style="margin-top:3px">
+        <span><b>${esc(n.row.it.name || n.code)}</b> — ต้องมี ${fmt(n.need, 1)} · มี ${fmt(n.have)}${n.po ? ` +PO ${fmt(n.po)}` : ''} → <b class="bad">ขาด ${fmt(n.short, 1)} → สั่ง ${fmt(n.order)} ${esc(n.row.it.uom || '')}</b></span></label>`).join('')}</div>`; };
+  openModal(`🛒 เปิด PR — ${it.name}`, `
+    <div class="small muted" style="margin-bottom:8px"><span class="tag tag-co">${esc(COMPANY_LBL[co] || co)}</span> ${esc(it.code)} · ${esc(it.inv_id || '')} · ${esc(it.supplier || 'ไม่ระบุผู้ขาย')} · นับเป็น <b>${esc(it.uom || '–')}</b></div>
+    <div class="facts" style="margin-bottom:10px">
+      <div class="fact"><div class="l">เหลือใช้</div><div class="v">${cov}</div><div class="s">พร้อมใช้ ${fmt(r.available)} + PO ค้าง ${fmt(r.po)} · LT ${fmt(r.lt)} วัน</div></div>
+      <div class="fact"><div class="l">ROP / ใช้เฉลี่ย</div><div class="v">${fmt(r.rop)}</div><div class="s">AVG ${fmt(r.avg, 1)}/เดือน${r.avgSrc === 'forecast' ? ' (พยากรณ์)' : ''}</div></div>
+      <div class="fact"><div class="l">🤖 AI แนะนำ</div><div class="v">${ai ? fmt(ai.suggestQty) : '–'}</div><div class="s">${ai ? `มั่นใจ${CONF_LBL[cf.k]} · คาดเดือนหน้า ${fmt(ai.fc, 0)}` : 'ไม่มีค่าพยากรณ์ของ SKU นี้'}</div></div>
+      <div class="fact"><div class="l">กฎเดิมแนะนำ</div><div class="v">${fmt(r.suggestQty)}</div><div class="s">${r.minToGreen && r.minToGreen !== r.suggestQty ? `ขั้นต่ำให้เขียว ${fmt(r.minToGreen)}` : 'สั่งถึง order-up-to'}</div></div>
+    </div>
+    <div class="form">
+      <label><span>จำนวนที่จะสั่ง <span class="small muted">(${esc(it.uom || 'หน่วย')} · ตั้งต้นจาก ${srcQ}${q0 > base ? ` ปัดตาม MOQ/ทวีคูณเป็น ${fmt(q0)}` : ''})</span></span>
+        <input type="number" id="dprQty" class="qty-in" min="0" step="any" value="${q0 || ''}" placeholder="กรอกจำนวน"></label>
+      <label><span>คิดเป็น</span><div id="dprPack" class="small" style="padding:8px 0"></div></label>
+      <label class="full"><span>เหตุผลเพิ่มเติม <span class="small muted">(ไม่บังคับ — จะติดไปกับใบ PR ให้บอทและคนอนุมัติเห็น)</span></span><input id="dprWhy" maxlength="120" placeholder="เช่น ลูกค้าจองไว้ / ผู้ขายจะขึ้นราคา / ใช้ในงานอบรม"></label>
+    </div>
+    ${prDetailFields({ lt: r.lt })}
+    <div id="dprComp">${compHtml(q0)}</div>
+    <div id="dprInQ" class="small muted" style="margin-top:8px">กำลังตรวจว่ามีในคิวอยู่แล้วหรือยัง…</div>
+    <div class="callout warn" style="margin-top:12px"><b>ยังไม่มีอะไรถูกสั่งซื้อ</b> — กดแล้วรายการจะไปรอที่คิว (ดูได้ที่เมนู “เสนอซื้อ (AI)” แท็บคิว) → บอท Auto Approve (RUN.bat ต้องเปิดอยู่) จะ<b>เปิดใบขอซื้อ + ส่งขออนุมัติให้เองภายใน ~1 นาที</b> (ตั้งแต่ 22 ก.ย. 2569 · แท็บ “🛒 PR รอเปิด” ในบอทยังกดเองได้ถ้าปิดโหมดอัตโนมัติ) → คุณกด <b>Approve ในตารางรอ approve ของบอท</b>ตามปกติ — บอทไม่ approve ให้</div>`, [
+    { label: 'ยกเลิก', ghost: true },
+    { label: 'ส่งเข้าคิวให้บอทเปิด PR', primary: true, run: async () => {
+      const qty = +$('#dprQty').value || 0;
+      if (!(qty > 0)) throw new Error('กรอกจำนวนที่จะสั่งก่อน');
+      const why = ($('#dprWhy').value || '').trim();
+      const det = readPrDetail();                       // Urgency/Impact/Target date/Delivery Location/Note — โยน Error ถ้ากรอกไม่ครบ (กล่องยังอยู่)
+      const reason = [`[หน้า SKU] สั่ง ${fmt(qty)} ${it.uom || ''}`.trim() + (ai ? ` (AI แนะนำ ${fmt(ai.suggestQty)} มั่นใจ${CONF_LBL[cf.k]} · กฎเดิม ${fmt(r.suggestQty)})` : ` (ไม่มีค่าพยากรณ์ · กฎเดิม ${fmt(r.suggestQty)})`),
+        r.covDays === null ? 'ไม่มีการใช้' : `ของที่มีพอใช้อีก ${fmt(r.covDays)} วัน (LT ${fmt(r.lt)} วัน)`,
+        `เหลือ ${fmt(r.available)} + PO ค้าง ${fmt(r.po)} · ROP ${fmt(r.rop)} · AVG ${fmt(r.avg, 1)}/เดือน`,
+        prDetailText(det),
+        why ? `เหตุผล: ${why}` : ''].filter(Boolean).join(' · ');
+      const items = [{ company: co, whs: it.whs, code: it.code, inv_id: it.inv_id, name: it.name, uom: it.uom, supplier: it.supplier, qty,
+        pack_qty: it.pack_qty ?? null, pack_label: it.pack_label ?? null, reason, fc_next: ai ? ai.fc : null, fc_mult: it.fc_mult ?? null, fc_abc: it.fc_abc ?? null, fc_seg: it.fc_seg ?? null,
+        avail: r.available, po_out: r.po, cov_days: r.covDays, suggest_qty: ai ? ai.suggestQty : r.suggestQty, cost: it.cost ?? null, ...det }];
+      const comps = compsFor(qty);
+      $$('.bulk-modal input.pr-comp:checked').forEach(cb => { const n = comps[+cb.dataset.i]; if (!n) return; const ci = n.row.it, cr = n.row.r;
+        items.push({ company: n.company, whs: ci.whs, code: ci.code, inv_id: ci.inv_id, name: ci.name, uom: ci.uom, supplier: ci.supplier, qty: n.order, pack_qty: ci.pack_qty ?? null, pack_label: ci.pack_label ?? null,
+          reason: `🔗 ของพ่วงของ ${it.name} (สั่ง ${fmt(qty)} × ${fmt(n.from[0]?.ratio ?? 0, 3)}) → ต้องมี ${fmt(n.need, 1)} · มีอยู่ ${fmt(n.have)} + PO ค้าง ${fmt(n.po)} → ขาด ${fmt(n.short, 1)}` + (n.order > Math.ceil(n.short) ? ` · ปัดขึ้นเป็น ${fmt(n.order)} ตามขั้นต่ำ/ทวีคูณของผู้ขาย` : ''),
+          avail: cr.available, po_out: cr.po, cov_days: cr.covDays, suggest_qty: n.order, cost: ci.cost ?? null, ...det }); });
+      const res = await api('/api/pr-queue', { method: 'POST', body: { items, note: `จากหน้ารายละเอียด SKU ${it.code}` } });
+      PR.queue = null;
+      toast(`ส่งเข้าคิวแล้ว ${res.n} รายการ (ชุด ${res.batch}) — บอท Auto Approve จะเปิดใบให้เองภายใน ~1 นาที (RUN.bat ต้องเปิดอยู่) แล้วไปกด Approve ที่บอท`, 7000);
+      if (btn) { btn.textContent = '✓ อยู่ในคิวแล้ว'; btn.disabled = true; }
+    } },
+  ]);
+  const qtyEl = $('#dprQty'), packEl = $('#dprPack'), compEl = $('#dprComp');
+  const upd = () => { const q = +qtyEl.value || 0; const pk = packText(it, q);
+    packEl.innerHTML = q > 0 ? `${pk ? `<b>${esc(pk)}</b> · ` : ''}${it.cost ? `มูลค่าประมาณ <b>${fmtBaht(q * (+it.cost))}</b>` : '<span class="muted">ไม่มีต้นทุน</span>'}${(+it.moq && q < +it.moq) ? ` · <span class="bad">ต่ำกว่า MOQ ${fmt(it.moq)}</span>` : ''}${(+it.mult > 1 && q % +it.mult) ? ` · <span class="bad">ไม่ใช่ทวีคูณของ ${fmt(it.mult)}</span>` : ''}` : '<span class="muted">–</span>';
+    compEl.innerHTML = compHtml(q); };
+  qtyEl.addEventListener('input', upd); upd(); qtyEl.focus(); qtyEl.select();
+  bindPrDetail();
+  // มีในคิวอยู่แล้วไหม (ยังไม่ถูกบอทหยิบ/กำลังเปิด) — บอกเพื่อกันสั่งซ้ำ แต่ไม่ห้าม (คนตัดสินเอง)
+  api('/api/pr-queue?limit=800').then(q => { const box = $('#dprInQ'); if (!box) return;
+    const dup = (q.rows || []).filter(x => x.code === it.code && (x.company || 'SLC') === co && ['queued', 'sent'].includes(x.status));
+    box.innerHTML = dup.length ? `<span class="tag tag-warn">มีในคิวอยู่แล้ว</span> ${dup.map(x => `${fmt(x.qty)} ${esc(x.uom || '')} · ชุด ${esc(x.batch)} · ${esc(PRQ_LBL[x.status] || x.status)}`).join(' / ')} — ถ้าส่งอีกจะเป็นอีกใบหนึ่ง` : 'ยังไม่มีสินค้านี้รออยู่ในคิว'; }).catch(() => { const box = $('#dprInQ'); if (box) box.textContent = ''; });
+}
+function fcCard(it, r) {
+  const meta = S.fcMeta && S.fcMeta[it.company || 'SLC'];
+  if (it.fc_next === null || it.fc_next === undefined) {
+    return `<div class="card" style="margin-top:12px"><h3>🤖 ค่าพยากรณ์จากโมเดล</h3>
+      <p class="small muted" style="margin:0">ยังไม่มีค่าพยากรณ์ของ SKU นี้${meta ? ` (ข้อมูลชุดล่าสุดคำนวณเมื่อ ${fmtDate(meta.ts)} ครอบคลุม ${fmt(meta.rows)} SKU)` : ''} — โมเดลจะข้าม SKU ที่ไม่มีการใช้เลยใน 13 เดือน</p></div>`;
+  }
+  const fc = +it.fc_next, hist = r.avgHist ?? 0, d = hist > 0 ? (fc / hist - 1) * 100 : null;
+  const lumpy = it.fc_seg === 'Lumpy (กระโดด)';
+  const using = r.avgSrc === 'forecast';
+  const safetyDays = (it.fc_mult && +it.fc_mult > 1) ? Math.min((+it.fc_mult - 1) * Math.max(r.lt, 1), S.global.forecastSafetyCap ?? 60) : null;
+  return `<div class="card" style="margin-top:12px;border-left:3px solid var(--blue)"><h3>🤖 ค่าพยากรณ์จากโมเดล <span class="small muted">DP-Forecast${meta && meta.month ? ` · เดือน ${esc(meta.month)}` : ''}</span></h3>
+    <div class="stock-grid" style="margin-top:8px">
+      <div title="ค่าที่โมเดลคาดว่าจะใช้เดือนหน้า">โมเดลว่า<b style="color:var(--blue)">${fmt(fc, 1)}</b><span class="small muted">${esc(it.uom || '')}/เดือน</span></div>
+      <div title="ค่าเฉลี่ยย้อนหลังตามการตั้งค่าปัจจุบัน — วิธีที่ระบบใช้มาตลอด">ค่าเฉลี่ยย้อนหลัง<b>${fmt(hist, 1)}</b>${d === null ? '' : `<span class="small ${Math.abs(d) < 15 ? 'muted' : d > 0 ? 'tr-up' : 'tr-down'}">ต่างกัน ${d > 0 ? '+' : ''}${fmt(d, 0)}%</span>`}</div>
+      <div title="ชั้นตามมูลค่าการใช้: A = 80% แรกของมูลค่า · B ถึง 95% · C ที่เหลือ">ชั้น ABC<b>${esc(it.fc_abc || '–')}</b></div>
+      <div title="จำแนกด้วยเกณฑ์ Syntetos–Boylan จากยอดใช้ 13 เดือน (คนละวิธีกับป้าย “รูปแบบการใช้” ด้านบน ซึ่งดูจากแนวโน้ม/ความแกว่ง)">รูปแบบ (โมเดล)<b class="small">${esc(FC_SEG_LBL[it.fc_seg] || it.fc_seg || '–')}</b></div>
+      ${it.fc_mult ? `<div title="ตัวคูณเผื่อที่คำนวณจากการกระจายตัวของความคลาดเคลื่อนจริงของโมเดล (conformal) ไม่ใช่สมมติว่าเป็นระฆังคว่ำ">เผื่อ (ตัวคูณ)<b>${fmt(it.fc_mult, 2)}×</b>${safetyDays ? `<span class="small muted">≈ ${fmt(safetyDays, 0)} วัน</span>` : ''}</div>` : ''}
+    </div>
+    <p class="small ${using ? '' : 'muted'}" style="margin:10px 0 0">
+      ${using ? '<b>ตอนนี้ระบบใช้ค่าพยากรณ์นี้คิด</b> AVG / ROP / สี / จำนวนแนะนำสั่ง' : 'ตอนนี้ระบบ<b>ยังคิดจากค่าเฉลี่ยย้อนหลัง</b> — เปิดใช้ค่าพยากรณ์ได้ที่หน้า "ตั้งค่า"'}
+      ${lumpy ? '<br><span class="tr-down">⚠ SKU นี้อยู่กลุ่ม “กระโดด” ซึ่งทดสอบแล้วว่าพยากรณ์ไม่ได้ทุกวิธี — อย่าเชื่อตัวเลขนี้ตรงๆ ให้ใช้ Min/Max ที่ตั้งเองแทน</span>' : ''}
+    </p>
+    <div class="small muted" style="margin-top:8px">ที่มา: โมเดล DP-Forecast (LightGBM + เดือนล่าสุด) โปรเจกต์ <code>ml</code> · ทดสอบย้อนหลัง 7 รอบ ความแม่นยำ 78.8% เทียบค่าเฉลี่ย 12 เดือน 64.1%${meta ? ` · คำนวณเมื่อ ${fmtDate(meta.ts)}` : ''}</div>
+  </div>`;
+}
+// ค่าที่ "ทีม Demand Planning เป็นเจ้าของ" — Odoo ไม่มีเก็บไว้เลย จึงไม่มี import ไหนมาทับ (ดู TEAM_FIELDS ใน src/index.js)
+// การ์ดนี้อยู่ **นอก** <form id="drForm"> โดยตั้งใจ: drForm เป็นของ "ปรับค่าเฉพาะ SKU" ซึ่งเขียนลงตาราง sku_settings
+// คนละตาราง คนละ endpoint — ถ้าเอามารวมฟอร์มเดียว readForm() จะกวาดช่องพวกนี้ไปปนกับ settings
+function masterCard(it) {
+  const ro = isPlanner() ? '' : 'disabled';
+  const n = v => (v === null || v === undefined || v === '') ? '' : v;
+  const pick = (name, cur, vals) => {
+    const all = vals.includes(String(cur || '')) || !cur ? vals : [String(cur), ...vals];   // ค่าเก่าที่ไม่อยู่ในรายการ (ข้อมูลเดิมจากชีท) ต้องไม่หายไปเงียบๆ
+    return `<select name="${name}" ${ro}>${all.map(v => `<option value="${esc(v)}" ${String(cur || '') === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
+  };
+  const classes = uniq(S.rows.map(x => x.it.class));
+  return `
+  <form id="drMasterForm" class="card master-card" style="margin-top:12px" onsubmit="return false">
+    <h3>🏷️ ข้อมูลหลักของ SKU <span class="small muted">(ทีมตั้งเอง — Odoo ไม่มีค่าพวกนี้ จึงไม่มีอะไรมาทับ)</span></h3>
+    <p class="small muted" style="margin:0 0 8px">ตั้งแต่ 17 ก.ย. 2569 ค่าพวกนี้แก้ที่นี่ได้เลย ไม่ต้องแก้ในไฟล์ Excel แล้ว ทุกการแก้ถูกบันทึกชื่อผู้แก้และค่าเดิมไว้ในประวัติด้านล่าง<br>
+    <b>หน่วยของ SKU นี้:</b> ${uomChip(it)}${(() => { const g = readPackFromName(it.name, it.uom); const p = packOf(it);
+      if (p && p.src === 'team') return ' · <span class="tr-up">ทีมกรอกขนาดบรรจุไว้แล้ว</span>';
+      if (g && p && p.src === 'name' && !p.usable) return ` · <b class="tr-down">หน่วยไม่ตรงกัน</b> — ชื่อสินค้าบอก ${fmt(g.qty)} ${esc(g.unit)} แต่ระบบนับเป็น ${esc(it.uom)} จึงยังแปลงเป็นจำนวน${esc(g.label)}ให้ไม่ได้ ถ้าถูกต้องให้กรอกช่อง "ขนาดบรรจุ" เอง`;
+      if (g) return ` · ระบบอ่านจากชื่อสินค้าให้ว่า <b>1 ${esc(g.label)} = ${fmt(g.qty)} ${esc(g.unit)}</b> — ถ้าถูกต้องกรอกยืนยันในช่องด้านล่างเพื่อให้ใช้ได้ถาวร`;
+      return ' · <span class="muted">อ่านขนาดบรรจุจากชื่อสินค้าไม่ได้ — กรอกเองได้ที่ช่องด้านล่าง</span>'; })()}
+    ${isPlanner() ? '' : '<br><b>ทีมของคุณดูได้อย่างเดียว</b>'}</p>
+    <div class="form">
+      <label><span>Class <span class="small muted">(A/B/C/M/AR… AR* = Auto PO)</span></span><input name="class" list="clsList" value="${esc(n(it.class))}" ${ro}></label>
+      <label><span>Type — คลังที่เก็บ <span class="small muted">(เป็นส่วนหนึ่งของกุญแจหลัก)</span></span>${pick('whs', it.whs, WHS_OPTS)}</label>
+      <label><span>Lead time (วัน) <span class="small muted">ค่าหลัก</span></span><input type="number" name="lt_days" min="0" value="${esc(n(it.lt_days))}" ${ro}></label>
+      <label><span>MOQ <span class="small muted">สั่งขั้นต่ำ</span></span><input type="number" name="moq" min="0" value="${esc(n(it.moq))}" ${ro}></label>
+      <label><span>สั่งเป็นทวีคูณของ</span><input type="number" name="mult" min="0" value="${esc(n(it.mult))}" ${ro}></label>
+      <label><span>เพดานคลัง (WHS Max)</span><input type="number" name="whs_max" min="0" value="${esc(n(it.whs_max))}" ${ro}></label>
+      <label><span>Capacity ผู้ขาย</span><input type="number" name="capacity" min="0" value="${esc(n(it.capacity))}" ${ro}></label>
+      <label><span>ขนาดบรรจุ <span class="small muted">กี่ ${esc(it.uom || 'หน่วย')} ต่อ 1 หน่วยสั่งซื้อ</span></span><input type="number" name="pack_qty" min="0" step="any" value="${esc(n(it.pack_qty))}" placeholder="${(() => { const g = readPackFromName(it.name, it.uom); return g ? g.qty : ''; })()}" ${ro}></label>
+      <label><span>ชื่อหน่วยสั่งซื้อ <span class="small muted">เช่น ขวด / กล่อง / แพ็ค / ทิป</span></span><input name="pack_label" maxlength="30" value="${esc(n(it.pack_label))}" placeholder="${(() => { const g = readPackFromName(it.name, it.uom); return g ? g.label : 'ขวด'; })()}" ${ro}></label>
+      <label><span>สถานะใช้งาน <span class="small muted">INACTIVE = ซ่อนจากทุกหน้า</span></span>${pick('active', it.active, ACTIVE_OPTS)}</label>
+      <label class="full"><span>หมายเหตุ</span><input name="remark" maxlength="500" value="${esc(n(it.remark))}" ${ro}></label>
+      <label class="full"><span>หมายเหตุการอัปเดต</span><input name="update_note" maxlength="500" value="${esc(n(it.update_note))}" ${ro}></label>
+    </div>
+    ${penSection(it, ro)}
+    <datalist id="clsList">${classes.map(v => `<option value="${esc(v)}">`).join('')}</datalist>
+    ${isPlanner() ? `<div class="form-actions" style="margin-top:10px"><span class="small muted" style="margin-right:auto" id="drMasterMsg"></span>
+      <button class="btn btn-primary" id="drMasterSave">💾 บันทึกข้อมูลหลัก</button></div>` : ''}
+  </form>`;
+}
+/** 💉 ส่วนปากกาในการ์ดข้อมูลหลัก — อยู่ใน <form id="drMasterForm"> เดียวกัน จึงบันทึกด้วยปุ่ม 💾 เดิม (TEAM_FIELDS) */
+function penSection(it, ro) {
+  const p = penInfo(it);
+  const n = v => (v === null || v === undefined || v === '') ? '' : v;
+  const open = !!p;   // ไม่ใช่ปากกา = ยุบไว้ (กางเองได้ถ้าจะตั้ง)
+  return `<details id="drPen" ${open ? 'open' : ''} style="margin-top:12px"><summary style="cursor:pointer"><b>💉 ปากกา / แบ่งฉีด — ต้นทุนต่อ shot</b> <span class="small muted">(SLC/Lumie คิดค่าปักปากกาเป็นต่อ shot)</span></summary>
+    <div class="small muted" style="margin:6px 0 8px">สูตร: <b>ต้นทุน/shot = ต้นทุนต่อแท่ง ÷ (ปักได้กี่ครั้ง × ปริมาณต่อแท่ง ÷ ปริมาณต่อครั้ง)</b> · ตั้งต้น ปัก 4 ครั้ง · 2.5 ml ต่อครั้ง (เผื่อ golden dose แก้เป็น 5 ได้) · ปริมาณต่อแท่งอ่านจากชื่อสินค้าให้ถ้าไม่กรอก</div>
+    <div class="form">
+      <label><span>ปักได้กี่ครั้งต่อแท่ง <span class="small muted">ตั้งต้น ${PEN_DEF.uses}</span></span><input type="number" name="pen_uses" min="0" step="1" value="${esc(n(it.pen_uses))}" placeholder="${PEN_DEF.uses}" ${ro}></label>
+      <label><span>ปริมาณต่อครั้ง (ml) <span class="small muted">ตั้งต้น ${PEN_DEF.dose}</span></span><input type="number" name="pen_dose" min="0" step="any" value="${esc(n(it.pen_dose))}" placeholder="${PEN_DEF.dose}" ${ro}></label>
+      <label><span>ปริมาณต่อแท่ง (ml) <span class="small muted">${p && p.volSrc === 'name' ? 'อ่านจากชื่อสินค้า' : 'ว่าง = อ่านจากชื่อสินค้า'}</span></span><input type="number" name="pen_vol" min="0" step="any" value="${esc(n(it.pen_vol))}" placeholder="${p && p.vol ? p.vol : ''}" ${ro}></label>
+      <label><span>ใช้ต้นทุน/shot คิดมูลค่าทุกหน้า <span class="small muted">${/shot/i.test(it.uom || '') ? 'หน่วยนับเป็น Shot อยู่แล้ว' : `⚠ หน่วยนับคือ ${esc(it.uom || '–')} ไม่ใช่ Shot — เปิดแล้วมูลค่าจะต่ำกว่าจริง`}</span></span><select name="pen_apply" ${ro}><option value="0" ${+it.pen_apply === 1 ? '' : 'selected'}>ไม่ (โชว์เฉยๆ)</option><option value="1" ${+it.pen_apply === 1 ? 'selected' : ''}>ใช่ — แทนต้นทุนจาก Odoo</option></select></label>
+    </div>
+    <div id="drPenCalc" class="callout" style="margin-top:8px"></div>
+  </details>`;
+}
+function renderPenCalc(it, form) {
+  const box = $('#drPenCalc'); if (!box) return;
+  const tmp = { ...it, cost: it.cost_pen ?? it.cost, cost_pen: it.cost_pen ?? it.cost,
+    pen_uses: form.pen_uses.value === '' ? null : +form.pen_uses.value, pen_dose: form.pen_dose.value === '' ? null : +form.pen_dose.value,
+    pen_vol: form.pen_vol.value === '' ? null : +form.pen_vol.value, pen_apply: +form.pen_apply.value };
+  const p = penInfo({ ...tmp, name: it.name || 'pen' });
+  if (!p || !p.costPen) { box.innerHTML = '<span class="muted">ไม่มีต้นทุนต่อแท่งจาก Odoo — คำนวณต่อ shot ไม่ได้</span>'; return; }
+  if (!p.shots) { box.innerHTML = `<span class="tr-down">ยังไม่รู้ปริมาณต่อแท่ง (ml)</span> — ชื่อสินค้าไม่มี "(Volume: N ml)" ให้กรอกช่อง "ปริมาณต่อแท่ง" เอง`; return; }
+  box.innerHTML = `<div>ต้นทุนต่อแท่ง (Odoo) <b>${fmtBaht(p.costPen)}</b> · ปัก <b>${fmt(p.uses)}</b> ครั้ง × แบ่งฉีด <b>${fmt(p.vol, 2)} ÷ ${fmt(p.dose, 2)} = ${fmt(p.perPen, 2)}</b> ครั้ง = <b>${fmt(p.shots, 2)} shot/แท่ง</b></div>
+    <div style="font-size:18px;margin-top:4px">ต้นทุนต่อ shot = <b>${fmtPx(p.costShot)}</b> <span class="small muted">(${fmtBaht(p.costPen)} ÷ ${fmt(p.shots, 2)})</span></div>
+    <div class="small muted" style="margin-top:4px">${p.apply ? '✓ กำลังใช้ค่านี้แทนต้นทุนจาก Odoo ในทุกหน้า (ป้าย "ต่อ shot")' : 'ยังโชว์เฉยๆ — เลือก "ใช่" แล้วบันทึก ถ้าจะให้มูลค่าทุกหน้าคิดต่อ shot'}${p.volSrc === 'name' ? ' · ปริมาณต่อแท่งอ่านจากชื่อสินค้า' : ''}</div>`;
+}
+/** ป้ายที่มาของต้นทุน (21 ก.ย. 2569) — ทุกตัวเลขเงินต้องบอกได้ว่ามาจากไหน */
+const COST_SRC = { std: ['Odoo', 'ช่อง Cost บนฟอร์มสินค้าใน Odoo (standard_price)'], avg: ['เฉลี่ย', 'ต้นทุนเฉลี่ยจาก stock valuation ใน Odoo (avg_cost)'],
+  po: ['PO ล่าสุด', 'ราคาที่จ่ายจริงในใบสั่งซื้อล่าสุด ÷ จำนวนหน่วยสินค้า (ไม่รวม VAT) — Odoo ไม่ได้ตั้งช่อง Cost ไว้'],
+  vendor: ['ผู้ขาย', 'ราคาในรายการผู้ขาย (supplierinfo) — Odoo ไม่ได้ตั้งช่อง Cost และไม่เคยมี PO'], sheet: ['ชีท', 'จากไฟล์ Master/ต้นทุนที่เคยอัปโหลด'],
+  shot: ['ต่อ shot', 'ต้นทุนต่อ shot ที่คำนวณจากต้นทุนต่อแท่ง ÷ (ครั้งที่ปัก × ปริมาณ ÷ ปริมาณต่อครั้ง) — ตั้งค่าที่การ์ด 💉 ปากกา ในหน้ารายละเอียด SKU'] };
+/* ==========================================================================
+   💉 ปากกา / แบ่งฉีด — ต้นทุนต่อ shot (22 ก.ย. 2569)
+   เจ้าของ: "SLC กับ Lumie คิดค่าปักปากกาเป็นต่อ Shot — ปากกา Wegovy ต้นทุน 7,479/แท่ง ปริมาณ 10 ml
+             1) ปากกา 1 ด้าม ฉีดได้ 4 ครั้ง  2) 10 ml แบ่งฉีด 2.5 ml ได้ 4 ครั้ง  → ต้นทุน/shot = 7,479 ÷ (4 × 4) = 468"
+   สูตร (ตามที่เจ้าของกำหนด — ห้ามเปลี่ยนเอง):  shot ต่อแท่ง = ปักได้กี่ครั้ง × (ml ต่อแท่ง ÷ ml ต่อครั้ง)
+                                             ต้นทุน/shot = ต้นทุนต่อแท่ง (Odoo) ÷ shot ต่อแท่ง
+   ค่าตั้งต้น: ปัก 4 ครั้ง (เผื่อ golden dose = 5 กรอกได้) · 2.5 ml ต่อครั้ง · ml ต่อแท่งอ่านจากชื่อสินค้า "(Volume: 10 ml)" ถ้าไม่กรอก
+   pen_apply = 1 → loadData() สลับ it.cost เป็นต้นทุน/shot (เก็บของเดิมไว้ที่ it.cost_pen) ทุกหน้าที่คูณมูลค่าจึงเปลี่ยนตามที่เดียว
+   ========================================================================== */
+const PEN_DEF = { uses: 4, dose: 2.5 };
+const PEN_NAME_RX = /wegovy|mounjaro|saxenda|ozempic|semaglutide|tirzepatide|liraglutide|\bpen\b|ปากกา/i;
+function penVolFromName(name) { const m = String(name || '').match(/volume\s*:\s*([\d.]+)\s*ml/i); return m ? +m[1] : null; }
+function penInfo(it) {
+  const set = it.pen_uses != null || it.pen_dose != null || it.pen_vol != null || +it.pen_apply === 1;
+  const looks = PEN_NAME_RX.test(it.name || '');
+  if (!set && !looks) return null;
+  const volName = penVolFromName(it.name);
+  const vol = it.pen_vol != null && +it.pen_vol > 0 ? +it.pen_vol : volName;
+  const uses = it.pen_uses != null && +it.pen_uses > 0 ? +it.pen_uses : PEN_DEF.uses;
+  const dose = it.pen_dose != null && +it.pen_dose > 0 ? +it.pen_dose : PEN_DEF.dose;
+  const costPen = it.cost_pen != null ? +it.cost_pen : +it.cost || 0;
+  const perPen = vol > 0 && dose > 0 ? vol / dose : null;                 // แบ่งฉีดได้กี่ครั้งจากปริมาณ
+  const shots = perPen ? uses * perPen : null;                            // shot ต่อแท่ง
+  const costShot = shots && costPen > 0 ? costPen / shots : null;
+  const uomShot = /shot/i.test(String(it.uom || ''));
+  return { isPen: set || looks, vol, volSrc: it.pen_vol != null && +it.pen_vol > 0 ? 'team' : volName ? 'name' : null, uses, dose, perPen, shots, costPen, costShot, uomShot,
+    apply: +it.pen_apply === 1 && !!costShot,
+    formula: shots ? `${fmtBaht(costPen)} ÷ (${fmt(uses)} × ${fmt(vol, 2)} ÷ ${fmt(dose, 2)}) = ${fmtBaht(costPen)} ÷ ${fmt(shots, 2)} shot = ${fmtPx(costShot)}/shot` : 'ยังไม่รู้ปริมาณต่อแท่ง (ml) — กรอกในช่อง' };
+}
+/** สลับ it.cost เป็นต้นทุน/shot เมื่อ pen_apply = 1 (idempotent — เก็บต้นทุนต่อแท่งจาก Odoo ไว้ที่ it.cost_pen) */
+function applyPenCost(it) {
+  if (it.cost_pen == null) { it.cost_pen = it.cost; it.cost_src_odoo = it.cost_src === 'shot' ? null : (it.cost_src || null); }   // จำของเดิมจาก Odoo ไว้ก่อนสลับ
+  const p = penInfo(it);
+  if (p && p.apply) { it.cost = Math.round(p.costShot * 10000) / 10000; it.cost_src = 'shot'; }
+  else if (it.cost_src === 'shot') { it.cost = it.cost_pen; it.cost_src = it.cost_src_odoo || null; }
+  return it;
+}
+function costSrcTag(it) {
+  if (!it.cost) return '';
+  const k = it.cost_src || (it.updated_at && it.updated_at < '2026-09-17' ? 'sheet' : 'std');
+  const [lbl, tip] = COST_SRC[k] || [k, ''];
+  const extra = k === 'shot' ? ` · ${(penInfo(it) || {}).formula || ''}` : it.cost_po && k !== 'po' ? ` · PO ล่าสุด ${fmtBaht(it.cost_po)}${it.cost_po_date ? ' (' + fmtDate(it.cost_po_date) + ')' : ''}` : (k === 'po' && it.cost_po_date ? ` · ${fmtDate(it.cost_po_date)}${it.cost_po_ref ? ' ' + it.cost_po_ref : ''}` : '');
+  return `<span class="tag ${k === 'std' || k === 'avg' ? '' : 'tag-warn'}" style="font-size:10px" title="${esc(tip + extra)}">${esc(lbl)}</span>`;
+}
+function openDrawer(key) {
+  const [company, whs, code] = key.split('|');
+  const row = S.rows.find(x => (x.it.company || 'SLC') === company && x.it.whs === whs && x.it.code === code); if (!row) return;
+  const it = row.it; S.drKey = key;
+  const coPath = encodeURIComponent(company);
+  const dr = $('#drawer'); dr.classList.remove('hidden'); $('#drawerBackdrop').classList.remove('hidden');
+  const g = S.global; const s = it.s || {};
+  const opt = (v, cur, l) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${l}</option>`;
+  dr.innerHTML = `
+  <div class="drawer-head"><div><div class="small muted"><span class="tag tag-co">${esc(COMPANY_LBL[it.company] || it.company || 'SLC')}</span> ${esc(it.whs)} · ${esc(it.code)} · ${esc(it.inv_id)} · Class ${esc(it.class)}</div><h2>${esc(it.name)}</h2><div class="small" style="color:var(--ink-2);margin:2px 0 4px" title="ชื่อเต็มแบบเดียวกับช่อง Description ใน Odoo: [Inventory ID] [รหัส SLC-MASTER-INV] ชื่อสินค้า">📝 <span class="muted">Description:</span> <b id="drDesc" style="font-weight:500">${esc(descOf(it))}</b> <button type="button" class="btn btn-sm btn-ghost" id="drDescCopy" title="คัดลอกชื่อเต็ม" style="padding:0 6px;font-size:11px">📋</button></div><div class="small muted">${esc(it.supplier || '')} · ${uomChip(it)}${it.cost ? ` · ต้นทุน ${it.cost_src === 'shot' ? fmtPx(it.cost) : fmtBaht(it.cost)}/${esc(it.uom)} ${costSrcTag(it)}${it.cost_src === 'shot' ? ` <span class="small muted">(แท่งละ ${fmtBaht(it.cost_pen)})</span>` : ''}` : ' · <span class="tag tag-crit" title="Odoo ไม่มีต้นทุน (Cost = 0), ไม่มีต้นทุนเฉลี่ย, ไม่เคยมี PO และไม่มีราคาผู้ขายในหน่วยเดียวกัน">ไม่มีต้นทุน</span>'}${it.moq ? ` · MOQ ${fmt(it.moq)}` : ''}${it.mult ? ` · ทวีคูณ ${fmt(it.mult)}` : ''}</div></div><div style="display:flex;gap:8px;align-items:flex-start;flex-shrink:0">${isPlanner() ? `<button class="btn btn-primary" id="drOpenPr" title="ส่งสินค้าตัวนี้เข้าคิวให้บอท Auto Approve เปิด PR ใน Odoo — กดยืนยันจำนวนก่อน ยังไม่มีอะไรถูกสั่งทันที">🛒 เปิด PR</button>` : ''}<button class="btn btn-ghost" id="drClose" title="ปิด (หรือกดปุ่ม Esc)">✕ ปิด</button></div></div>
+  <div class="drawer-inner">
+  <div class="media-row">
+    <div class="media-box" id="drMedia"><div class="media-ph">📦<br><span class="small">ยังไม่มีรูป</span></div></div>
+    <div style="flex:1;min-width:0"><div id="drSummary"></div></div>
+  </div>
+  ${aiAdviceBox(it)}
+  ${promoDrawerNote(it)}
+  <div class="dgrid">
+  <div class="dcol">
+  <div class="card" style="margin-top:12px"><h3>การใช้รายเดือน</h3><div class="chart-box"><canvas id="drChart"></canvas></div><div id="drStats" class="small muted" style="margin-top:6px"></div></div>
+  ${fcCard(it, row.r)}
+  <div class="card" style="margin-top:12px"><h3>📉 คาดการณ์สต็อกล่วงหน้า <span class="small muted">(Stock runway — ใช้ AVG ปัจจุบัน)</span></h3><div class="chart-box" style="height:260px"><canvas id="drProj"></canvas></div>
+    <div class="legend" style="margin-top:8px" id="drProjLegend"></div></div>
+  <div class="card" style="margin-top:12px"><h3>สต็อกตามที่เก็บ${(num0(it.soh_ekw) + num0(it.soh_tlh)) === 0 && (num0(it.soh_branch) + num0(it.soh_tlh_branch) + num0(it.soh_phm)) > 0 ? ' <span class="tag tag-warn" title="คลังหลักไม่มีของเลย ของทั้งหมดอยู่ที่สาขา/PHM">⚠ อยู่ที่สาขาเท่านั้น</span>' : ''}</h3><div class="stock-grid">
+    <div>คลัง (WHS)<b style="${num0(it.soh_ekw) === 0 ? 'color:var(--muted)' : ''}">${fmt(it.soh_ekw)}</b></div><div>สาขา (Branch)<b style="${num0(it.soh_branch) > 0 ? 'color:var(--critical)' : ''}">${fmt(it.soh_branch)}</b></div><div>PHM<b>${fmt(it.soh_phm)}</b></div>${it.soh_tlh || it.soh_tlh_branch ? `<div>รพ. TLH<b>${fmt(it.soh_tlh)}</b></div><div>TLH-Branch<b>${fmt(it.soh_tlh_branch)}</b></div>` : ''}
+    <div title="${it.exp_src === 'lot' ? 'นับจากรายล็อตจริงใน Odoo: หมดอายุแล้วแต่ยังมีของ + จะหมดภายใน 90 วัน' : 'จากคอลัมน์ AI ของไฟล์ Master ครั้งล่าสุด (SKU นี้ยังไม่มีข้อมูล lot จาก Odoo)'}">ใกล้หมดอายุ <span class="small muted">${it.exp_src === 'lot' ? '(lot)' : '(ชีท)'}</span><b style="color:${it.exp_qty ? 'var(--critical)' : 'inherit'}">${fmt(it.exp_qty)}</b></div><div title="ของที่สั่งแล้วยังไม่ได้รับ = สั่ง − รับแล้ว จาก purchase.order.line ใน Odoo">PO ค้างส่ง<b style="color:var(--blue)">${fmt((it.po_out_ekw || 0) + (it.po_out_tlh || 0))}</b></div>
+    ${+it.reserved > 0 ? `<div title="ของที่ถูกจองไว้ในใบเบิก/ใบส่งที่ยังไม่เสร็จ (stock.quant.reserved_quantity) — ตัวเลขคงเหลือทุกช่องข้างบนเป็น Available = On hand − จองแล้ว ตามหน้า Stock on hand ของ Odoo (23 ก.ย. 2569)">จองแล้ว (Odoo)<b style="color:var(--muted)">${fmt(it.reserved)}</b><span class="small muted">On hand ${fmt(num0(it.soh_ekw) + num0(it.soh_branch) + num0(it.soh_tlh) + num0(it.soh_tlh_branch) + num0(it.soh_phm) + +it.reserved)}</span></div>` : ''}
+    ${it.pr_po ? `<div title="เลขที่ใบ PR/PO ล่าสุด · จำนวนที่สั่ง · วันที่สั่ง (ที่มา: บอทส่งจาก Odoo purchase.order ถ้ามีป้าย Odoo ที่ช่องคาดว่าของเข้า — ไม่งั้นมาจากคอลัมน์ PR & PO ในไฟล์ Master ที่ทีมกรอก)">PR/PO ล่าสุด<b class="small">${esc(it.pr_po)}</b><span class="small muted">${fmt(it.pr_qty)} · สั่ง ${fmtDate(it.pr_date)}</span></div>` : ''}
+    ${poEtaCell(it, row.r)}
+    ${it.whs_max ? `<div>เพดานคลัง<b>${fmt(it.whs_max)}</b></div>` : ''}
+  </div>${poEtaNote(it, row.r)}${it.remark || it.update_note ? `<p class="small muted" style="margin:8px 0 0">หมายเหตุชีท: ${esc(it.remark)} ${esc(it.update_note)}</p>` : ''}</div>
+  <div class="card" style="margin-top:12px" id="drLots"><h3>⏳ Lot / วันหมดอายุ <span class="small muted">(จาก Odoo Stock on hand)</span></h3><div class="small muted">กำลังโหลด…</div></div>
+  <div class="card" style="margin-top:12px" id="drComp"></div>
+  <div class="card" style="margin-top:12px" id="drBranch"><h3>🏬 การเบิกรายสาขา</h3><div class="small muted">กำลังโหลด…</div></div>
+  <div class="card" style="margin-top:12px" id="drSubs"></div>
+  </div>
+  <div class="dcol">
+  ${masterCard(it)}
+  <form id="drForm">
+  <div class="card comment-card" style="margin-top:12px"><h3>💬 ความคิดเห็น / เหตุผลพิเศษ</h3>
+    <p class="small muted" style="margin:0 0 8px">เช่น สินค้านี้วิกฤตแต่มีเหตุผลพิเศษว่าทำไม (นอกเหนือจากสินค้าทดแทน) — ทีมอื่นที่มาดูจะได้รู้ว่าเกิดอะไรขึ้น</p>
+    ${isPlanner() ? '' : '<div class="viewer-note" style="margin-bottom:8px">ทีมของคุณดูได้อย่างเดียว — พิมพ์ดูได้ แต่บันทึกไม่ได้</div>'}
+    <textarea name="note" rows="3" style="width:100%;resize:vertical" placeholder="เช่น supplier ส่งช้าช่วงปีใหม่ / รอ QC ล็อตใหม่ / โปรฯ 100 แถม 5">${esc(it.note || '')}</textarea>
+    <div class="small muted" id="drNoteMeta" style="margin-top:6px">${it.k_updated_by ? `บันทึกล่าสุดโดย <b>${esc(it.k_updated_by)}</b> · ${fmtDate(it.k_updated_at)} ${new Date(it.k_updated_at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}` : 'ยังไม่เคยมีใครบันทึกความคิดเห็นสำหรับ SKU นี้'}</div>
+  </div>
+  <div class="card" style="margin-top:12px"><h3>ปรับค่าเฉพาะ SKU นี้ <span class="small muted">(ว่าง = ใช้ค่ากลาง)</span></h3>
+    <div class="form" style="margin-top:8px">
+      <label><span>Lead time (วัน) <b>ค่าหลัก ${it.lt_days}</b></span><input type="number" name="ltDays" value="${s.ltDays ?? ''}" placeholder="${it.lt_days}"></label>
+      <label><span>Safety stock (วัน) <b>กลาง ${g.safetyDays}</b></span><input type="number" name="safetyDays" value="${s.safetyDays ?? ''}" placeholder="${g.safetyDays}"></label>
+      <label><span>วิธีคิด AVG</span><select name="avgMethod">${opt('', s.avgMethod ?? '', `ค่ากลาง (${g.avgMethod})`)}${opt('mean', s.avgMethod, 'เฉลี่ยธรรมดา')}${opt('weighted', s.avgMethod, 'ถ่วงน้ำหนักเดือนล่าสุด')}${opt('trimmed', s.avgMethod, 'ตัดสูงสุด/ต่ำสุดทิ้ง')}${opt('median', s.avgMethod, 'มัธยฐาน')}${opt('max3', s.avgMethod, 'เฉลี่ย 3 เดือนสูงสุด (เผื่อเยอะ)')}</select></label>
+      <label><span>ช่วงเดือนที่ใช้เฉลี่ย <b>กลาง ${g.avgWindow}</b></span><select name="avgWindow">${opt('', s.avgWindow ?? '', `ค่ากลาง (${g.avgWindow} เดือน)`)}${[3, 6, 9, 12].map(n => opt(n, s.avgWindow, n + ' เดือน')).join('')}</select></label>
+      <label><span>วิธีคิด Safety</span><select name="safetyMethod">${opt('', s.safetyMethod ?? '', `ค่ากลาง (${g.safetyMethod === 'stat' ? 'สถิติ' : 'จำนวนวัน'})`)}${opt('days', s.safetyMethod, 'จำนวนวัน')}${opt('stat', s.safetyMethod, 'สถิติ (service level)')}</select></label>
+      <label><span>Service level (เมื่อใช้สถิติ)</span><select name="serviceLevel">${opt('', s.serviceLevel ?? '', `ค่ากลาง (${g.serviceLevel * 100}%)`)}${[0.8, 0.85, 0.9, 0.95, 0.975, 0.99].map(v => opt(v, s.serviceLevel, v * 100 + '%')).join('')}</select></label>
+      <label><span>รอบการสั่ง (วัน) <b>กลาง ${g.reviewDays}</b></span><input type="number" name="reviewDays" value="${s.reviewDays ?? ''}" placeholder="${g.reviewDays}"></label>
+      <label><span>เพดานสต็อก (เดือน) <b>กลาง ${g.maxMonths}</b></span><input type="number" name="maxMonths" value="${s.maxMonths ?? ''}" placeholder="${g.maxMonths}"></label>
+      <label><span>Min qty (บังคับ ROP ไม่ต่ำกว่า)</span><input type="number" name="minQty" value="${s.minQty ?? ''}" placeholder="–"></label>
+      <label><span>Max qty (เพดานสั่งถึง)</span><input type="number" name="maxQty" value="${s.maxQty ?? ''}" placeholder="–"></label>
+      <label><span>นับสต็อกสาขาเป็นของพร้อมใช้</span><select name="includeBranch">${opt('', s.includeBranch ?? '', `ค่ากลาง (${g.includeBranch ? 'นับ' : 'ไม่นับ'})`)}${opt('true', s.includeBranch, 'นับ')}${opt('false', s.includeBranch, 'ไม่นับ')}</select></label>
+      <label><span>ไม่นับเดือนที่ใช้ 0 ตอนเฉลี่ย</span><select name="excludeZeroMonths">${opt('', s.excludeZeroMonths ?? '', `ค่ากลาง (${g.excludeZeroMonths ? 'ใช่' : 'ไม่'})`)}${opt('true', s.excludeZeroMonths, 'ใช่ (สินค้าใช้เป็นช่วงๆ)')}${opt('false', s.excludeZeroMonths, 'ไม่')}</select></label>
+      <label><span>Status ที่ทีมตัดสินใจ <b>ระบบแนะนำ: <span id="drAuto"></span></b></span><select name="manual_status">${opt('', it.manual_status ?? '', 'ตามระบบ (auto)')}${['PLAN', 'WAIT_PO', 'OK', 'HOLD'].map(v => opt(v, it.manual_status, v)).join('')}</select></label>
+      <label><span>What-if: ถ้าสั่งเพิ่ม (จำนวน)</span><input type="number" name="whatif" placeholder="เช่น ${fmt(row.r.suggestQty) || 100}"></label>
+    </div>
+  </div>
+  </form>
+  <div id="drWhatIf"></div>
+  <div class="form-actions"><span class="small muted" style="margin-right:auto">${it.k_updated_by ? `แก้ล่าสุดโดย ${esc(it.k_updated_by)} · ${fmtDate(it.k_updated_at)}` : ''}</span>
+    ${isPlanner() ? `<button class="btn btn-ghost btn-danger" id="drReset">รีเซ็ตเป็นค่ากลาง</button><button class="btn btn-primary" id="drSave">💾 บันทึก</button>` : ''}</div>
+  <div class="card" style="margin-top:12px"><h3>ประวัติการแก้ไข SKU นี้</h3><div id="drLogs" class="small muted">กำลังโหลด…</div></div>
+  </div></div></div>`;
+
+  const close = () => { document.removeEventListener('keydown', onEsc); dr.classList.add('hidden'); $('#drawerBackdrop').classList.add('hidden'); S.charts.dr?.destroy(); delete S.charts.dr; S.charts.proj?.destroy(); delete S.charts.proj; };
+  $('#drClose').onclick = close; $('#drawerBackdrop').onclick = close;
+  // เต็มหน้าจอแล้วไม่มี "ข้างนอก" ให้คลิกปิด → ผูก Esc ไว้แทน (ถอด listener ตอนปิดกันซ้อนกันหลายตัว)
+  // Esc ปิดกล่อง (openModal) ที่ซ้อนอยู่ก่อน — ไม่ปิด drawer ไปพร้อมกัน (22 ก.ย. 2569: กด Esc ในกล่องเปิด PR แล้ว drawer หายทั้งแผง)
+  const onEsc = e => { if (e.key === 'Escape' && !$('#drawer').classList.contains('hidden') && !document.querySelector('.bulk-wrap')) close(); };
+  document.addEventListener('keydown', onEsc);
+  const form = $('#drForm');
+  const readForm = () => {
+    const fd = new FormData(form); const out = {};
+    for (const [k, v] of fd.entries()) { if (k === 'note' || k === 'manual_status' || k === 'whatif') continue; if (v === '') continue; out[k] = (v === 'true') ? true : (v === 'false') ? false : (isNaN(+v) ? v : +v); }
+    return out;
+  };
+  const preview = () => {
+    const cfg = mergeSettings(S.global, readForm());
+    const r = evaluate(it, it.u, cfg, S.asOf ? new Date(S.asOf) : new Date());
+    renderSummary(it, r, form.manual_status.value);
+    drawProjection(it, r, cfg, +form.whatif.value || 0);
+    $('#drAuto').textContent = STATUS_LABEL[r.status] || r.status;
+    const wq = +form.whatif.value || 0;
+    const box = $('#drWhatIf');
+    if (wq > 0 && r.daily > 0) {
+      const newPos = r.position + wq; const days = newPos / r.daily; const lvl = days < r.redDays ? 'red' : days < r.orangeDays ? 'orange' : days < r.yellowDays ? 'yellow' : days > cfg.maxMonths * 30 ? 'blue' : 'green';
+      box.innerHTML = `<div class="callout ${lvl === 'green' ? 'ok' : lvl === 'red' ? 'crit' : 'warn'}" style="margin-top:8px">ถ้าสั่งเพิ่ม <b>${fmt(wq)} ${esc(it.uom)}</b>${it.cost ? ` (≈ ${fmtBaht(wq * it.cost)})` : ''} → สต็อก+PO จะเป็น <b>${fmt(newPos)}</b> = ใช้ได้ <b>${fmt(days)} วัน (${fmt(days / 30, 1)} เดือน)</b> ${chip(lvl)} ${lvl === 'blue' ? '⚠ เกินเพดานสต็อก — ลดจำนวนลง' : lvl === 'green' ? '✓ เหมาะสม' : lvl === 'yellow' ? 'พอถึงรอบสั่งหน้า แต่ยังไม่ถึง order-up-to (แนะนำ ' + fmt(r.suggestQty) + ')' : '⚠ ยังไม่พอ ควรสั่งอย่างน้อย ' + fmt(r.minToGreen)}</div>`;
+    } else box.innerHTML = '';
+    return r;
+  };
+  form.addEventListener('input', preview);
+  preview();
+  drawChart(it, row.r);
+  loadMedia(it);
+  renderSubs(row);
+  renderLots(it, coPath, whs, code);
+  renderBranchCard(it, coPath, whs, code);
+  renderCompCard(it);
+  api(`/api/items/${coPath}/${whs}/${code}/logs`).then(logs => { $('#drLogs').innerHTML = logs.length ? logs.map(l => `<div>${fmtDate(l.ts)} ${new Date(l.ts).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} · <b>${esc(l.team)}</b> · ${esc(l.action)} · <code>${esc(l.detail).slice(0, 160)}</code></div>`).join('') : 'ยังไม่เคยแก้ไข'; }).catch(() => {});
+
+  { const mf = $('#drMasterForm'); if (mf && mf.pen_uses) { const f = () => renderPenCalc(it, mf); ['pen_uses', 'pen_dose', 'pen_vol', 'pen_apply'].forEach(k => mf[k].addEventListener('input', f)); f(); } }
+  const prBtn = $('#drOpenPr');
+  if (prBtn) prBtn.onclick = () => drawerPrDialog(row, prBtn);
+  { const cp = $('#drDescCopy'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(descOf(it)); toast('คัดลอกชื่อเต็มแล้ว ✓'); } catch { toast('คัดลอกไม่ได้ — เลือกข้อความแล้วกด Ctrl+C แทน', 4000); } }; }
+  loadSkuPrices(it).then(() => { if ($('#drawer').classList.contains('hidden') || S.drKey !== key) return; fillPxFacts(it, S.drLastR || row.r); });
+
+  const aiBtn = $('#drAiBasket');
+  if (aiBtn) aiBtn.onclick = () => {
+    const k = selKey(it);
+    PR.sel.add(k); PR.qty.set(k, aiEval(it).suggestQty);
+    toast('ใส่ตะกร้าแล้ว ✓ ไปที่เมนู “เสนอซื้อ (AI)” เพื่อส่งให้บอทเปิด PR', 4000);
+    aiBtn.textContent = '✓ อยู่ในตะกร้าแล้ว'; aiBtn.disabled = true;
+    // ถ้ากำลังอยู่หน้า "เสนอซื้อ (AI)" ให้วาดหน้าข้างล่างใหม่ด้วย จะได้เห็นแถบตะกร้าทันทีที่ปิดหน้ารายละเอียด
+    if (location.hash.startsWith('#/propose')) route();
+  };
+
+  if (isPlanner()) {
+    $('#drMasterSave').onclick = async () => {
+      const fd = new FormData($('#drMasterForm'));
+      const fields = {}; let newWhs = it.whs;
+      for (const [k, v] of fd.entries()) { if (k === 'whs') { newWhs = v; continue; } fields[k] = v; }   // ค่าว่าง = สั่งล้างเป็น NULL (ฝั่ง server แปลงให้)
+      if (newWhs !== it.whs && !confirm(`ย้าย Type ของ ${it.code} จาก ${it.whs} → ${newWhs} ?\n\nType เป็นส่วนหนึ่งของกุญแจหลัก การย้ายจะพาค่าที่ตั้งเฉพาะ SKU และรูปไปด้วย\nถ้ามีแถวรหัสนี้ที่ Type ${newWhs} อยู่แล้ว ระบบจะไม่รวมแถวให้ ต้องจัดการเอง`)) return;
+      const btn = $('#drMasterSave'); btn.disabled = true;
+      try {
+        const r = await api(`/api/items/${coPath}/${whs}/${code}/fields`, { method: 'PUT', body: { fields, whs: newWhs } });
+        Object.assign(it, r.fields); it.whs = r.whs; applyPenCost(it);
+        if (r.moved) { toast(`ย้าย Type เป็น ${r.whs} แล้ว ✓`); close(); await loadData(); route(); return; }
+        recompute();
+        toast(r.changed.length ? `บันทึกข้อมูลหลักแล้ว ✓ (${r.changed.length} ช่อง) — คำนวณใหม่แล้ว` : 'ไม่มีช่องไหนเปลี่ยน');
+        close(); route();
+      } catch (e) { toast('บันทึกไม่สำเร็จ: ' + e.message); btn.disabled = false; }
+    };
+    $('#drSave').onclick = async () => {
+      try {
+        const body = { settings: readForm(), manual_status: form.manual_status.value || null, note: form.note.value || null };
+        await api(`/api/items/${coPath}/${whs}/${code}/settings`, { method: 'PUT', body });
+        it.s = body.settings; it.manual_status = body.manual_status; it.note = body.note; it.k_updated_by = S.me.team; it.k_updated_at = new Date().toISOString();
+        recompute(); toast('บันทึกแล้ว ✓'); close(); route();
+      } catch (e) { toast('บันทึกไม่สำเร็จ: ' + e.message); }
+    };
+    $('#drReset').onclick = async () => {
+      if (!confirm('ล้างค่าที่ตั้งเฉพาะ SKU นี้ กลับไปใช้ค่ากลาง?')) return;
+      await api(`/api/items/${coPath}/${whs}/${code}/settings`, { method: 'DELETE' });
+      it.s = {}; it.manual_status = null; it.note = null; recompute(); toast('รีเซ็ตแล้ว'); close(); route();
+    };
+  }
+}
+// ตาราง lot รายละเอียดใน drawer — ดึงสดจาก /api/items/.../lots (จับคู่ด้วย code หรือ inv_id) แยกกลุ่มตามสถานะหมดอายุ
+async function renderLots(it, coPath, whs, code) {
+  const box = $('#drLots'); if (!box) return;
+  const head = `<h3>⏳ Lot / วันหมดอายุ <span class="small muted">(จาก Odoo Stock on hand ทุก location)</span></h3>`;
+  let rows = [];
+  try { rows = await api(`/api/items/${coPath}/${whs}/${code}/lots?inv=${encodeURIComponent(it.inv_id || '')}`); } catch { rows = []; }
+  if (!$('#drLots')) return;
+  const meta = S.lotsMeta && S.lotsMeta[it.company || 'SLC'];
+  if (!rows.length) { box.innerHTML = head + `<p class="small muted" style="margin:6px 0 0">${meta ? 'ไม่มี lot ที่มีของสำหรับสินค้านี้ในข้อมูลชุดล่าสุด (' + fmtDate(meta.ts) + ')' : 'ยังไม่เคยนำเข้าข้อมูล lot ของบริษัทนี้ — กดปุ่ม "🚀 ส่งขึ้น dp" ในแท็บ ⏳ วันหมดอายุ ของ Auto_Approve_Odoo (หรือลากไฟล์ expiry_dp_*.csv เข้าที่หน้า "ตั้งค่า" → นำเข้าจากไฟล์)'}</p>`; return; }
+  // --- ยุบเป็น 1 บรรทัดต่อ lot (ของ lot เดียวกันมักกระจายอยู่หลายสาขา) แล้วกางดูรายสาขาได้ ---
+  const byLot = new Map();
+  for (const l of rows) {
+    const key = String(l.lot || '—');
+    let g = byLot.get(key);
+    if (!g) { g = { lot: key, locs: [], qty: 0, reserved: 0, exps: new Set(), mfgs: new Set(), ins: [] }; byLot.set(key, g); }
+    g.locs.push(l); g.qty += +l.qty || 0; g.reserved += +l.reserved || 0;
+    if (l.exp) g.exps.add(l.exp);
+    if (l.mfg) g.mfgs.add(l.mfg);
+    if (l.in_date) g.ins.push(l.in_date);
+  }
+  const lots = [...byLot.values()].map(g => {
+    const exp = g.exps.size ? [...g.exps].sort()[0] : null;      // ถ้า lot เดียวกันมีวันหมดอายุไม่ตรงกัน (ข้อมูลเพี้ยน) ใช้วันที่ใกล้สุด
+    const days = lotDays(exp);
+    g.locs.sort((a, b) => String(a.location).localeCompare(String(b.location)));
+    g.ins.sort();
+    return { ...g, exp, days, lv: lotLevel(days), mfg: g.mfgs.size ? [...g.mfgs].sort()[0] : null,
+             inFrom: g.ins[0] || null, inTo: g.ins[g.ins.length - 1] || null, mixed: g.exps.size > 1 };
+  }).sort((a, b) => (a.exp || '9999') < (b.exp || '9999') ? -1 : (a.exp || '9999') > (b.exp || '9999') ? 1 : 0);
+  const grouped = {}; for (const g of lots) (grouped[g.lv] = grouped[g.lv] || []).push(g);
+  const total = rows.reduce((a, l) => a + (+l.qty || 0), 0);
+  const chipOf = lv => `<span class="tag ${lv === 'expired' ? 'tag-crit' : lv === 'soon' ? 'tag-warn' : lv === 'watch' ? 'tag-po' : lv === 'ok' ? 'tag-ok' : ''}">${LOT_LBL[lv]}</span>`;
+  const leftCell = d => d == null ? '<span class="muted">–</span>' : d < 0 ? `<b class="tr-down">-${-d}</b>` : d <= LOT_WARN_DAYS ? `<b style="color:var(--serious)">${d}</b>` : String(d);
+  let html = head + `<div class="small muted" style="margin:4px 0 8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <span>${lots.length} lot · ${rows.length} บรรทัด (lot × location) · รวม ${fmt(total)} ${esc(it.uom || '')}${meta ? ` · ข้อมูล lot ณ ${fmtDate(meta.ts)}` : ''} · นับวันจากวันนี้</span>
+      <button class="btn" id="drLotsAll" style="margin-left:auto">▾ กางทุก lot</button></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Lot</th><th>Location</th><th class="num">จำนวน</th><th>วันผลิต</th><th>วันหมดอายุ</th><th class="num">เหลือ (วัน)</th><th>รับเข้า</th></tr></thead><tbody>`;
+  let k = 0;
+  for (const lv of ['expired', 'soon', 'watch', 'ok', 'none']) {
+    const g = grouped[lv]; if (!g) continue;
+    html += `<tr><td colspan="7" style="background:var(--surface-2,#f3f7f9)">${chipOf(lv)} <span class="small muted">${g.length} lot · ${fmt(g.reduce((a, x) => a + x.qty, 0))} ชิ้น</span></td></tr>`;
+    for (const L of g) {
+      const many = L.locs.length > 1; const key = 'lk' + (k++);
+      const inTxt = !L.inFrom ? '' : L.inFrom === L.inTo ? fmtDate(L.inFrom) : `${fmtDate(L.inFrom)} – ${fmtDate(L.inTo)}`;
+      html += `<tr class="lot-row${many ? ' can-open' : ''}" data-lk="${key}" title="${many ? 'คลิกเพื่อดูรายสาขา' : esc(L.locs[0].location)}">
+        <td>${many ? '<span class="caret">▸</span> ' : '<span class="caret-sp"></span>'}<b>${esc(L.lot)}</b>${L.mixed ? ' <span class="tag tag-warn small" title="lot นี้มีวันหมดอายุไม่ตรงกันในแต่ละสาขา">วันหมดอายุไม่ตรงกัน</span>' : ''}</td>
+        <td>${many ? `<span class="tag">${L.locs.length} location</span>` : `<span class="tag">${esc(L.locs[0].location)}</span>`}</td>
+        <td class="num"><b>${fmt(L.qty)}</b>${L.reserved ? `<br><span class="small muted">จอง ${fmt(L.reserved)}</span>` : ''}</td>
+        <td class="small">${fmtDate(L.mfg)}</td><td class="small">${fmtDate(L.exp)}</td><td class="num">${leftCell(L.days)}</td><td class="small muted">${inTxt}</td></tr>`;
+      if (many) for (const l of L.locs) {
+        html += `<tr class="lot-sub hidden" data-lk="${key}"><td class="small muted" style="padding-left:26px">↳</td>
+          <td><span class="tag">${esc(l.location)}</span></td><td class="num">${fmt(l.qty)}${l.reserved ? `<br><span class="small muted">จอง ${fmt(l.reserved)}</span>` : ''}</td>
+          <td class="small">${fmtDate(l.mfg)}</td><td class="small">${fmtDate(l.exp)}</td><td class="num small muted">${lotDays(l.exp) ?? '–'}</td><td class="small muted">${fmtDate(l.in_date)}</td></tr>`;
+      }
+    }
+  }
+  box.innerHTML = html + '</tbody></table></div>';
+  const setOpen = (key, open) => {
+    $$(`#drLots tr.lot-sub[data-lk="${key}"]`).forEach(tr => tr.classList.toggle('hidden', !open));
+    const c = $(`#drLots tr.lot-row[data-lk="${key}"] .caret`); if (c) { c.textContent = open ? '▾' : '▸'; c.parentElement.parentElement.classList.toggle('open', open); }
+  };
+  $$('#drLots tr.lot-row.can-open').forEach(tr => tr.onclick = () => setOpen(tr.dataset.lk, !tr.classList.contains('open')));
+  const btn = $('#drLotsAll');
+  if (btn) btn.onclick = () => {
+    const open = btn.dataset.on !== '1'; btn.dataset.on = open ? '1' : '';
+    btn.textContent = open ? '▴ ย่อทุก lot' : '▾ กางทุก lot';
+    $$('#drLots tr.lot-row.can-open').forEach(tr => setOpen(tr.dataset.lk, open));
+  };
+}
+/* 💵 ราคาซื้อเฉลี่ย/หน่วย + มูลค่าที่แนะนำสั่ง — ในแถบสรุปของหน้า SKU (23 ก.ย. 2569)
+   เจ้าของ: "หน้า SKU เพิ่ม card ราคาเฉลี่ย และราคาทั้งหมดที่แนะนำให้สั่งซื้อ = จำนวนแนะนำ × ราคาเฉลี่ย"
+   ที่มา: po_prices (บรรทัด PO ที่ยืนยันแล้ว 12 เดือน บอทส่งจาก Odoo) → priceStats() ตัวเดียวกับหน้าผู้ขาย (เฉลี่ยธรรมดาต่อใบ ไม่ถ่วงจำนวน — ตรวจย้อนได้)
+   ไม่มี PO เลย → ถอยไปใช้ต้นทุนในระบบ (items.cost) และ**บอกชัดว่าใช้อะไร** · ไม่มีทั้งคู่ = "–" ไม่เดา · จำนวนที่คูณ = r.suggestQty ตัวเดียวกับช่อง "แนะนำสั่ง" ข้างๆ (กฎข้อ 1: ตัวเลขมาจาก evaluate())
+   โหลดครั้งเดียวต่อ SKU (S.px) · renderSummary วาดช่องว่างไว้ก่อน แล้ว fillPxFacts เติมเมื่อโหลดเสร็จ / ทุกครั้งที่คำนวณใหม่ */
+async function loadSkuPrices(it) {
+  const k = `${it.company || 'SLC'}|${it.code}`;
+  if (S.px[k]) return S.px[k];
+  try {
+    const r = await api('/api/prices/query', { method: 'POST', body: { company: it.company || 'SLC', keys: [it.code, it.inv_id].filter(Boolean) } });
+    const lines = (r.rows || []).filter(l => l.key === it.code || (it.inv_id && l.key === it.inv_id));
+    S.px[k] = { lines, st: priceStats(lines), meta: r.meta || null, error: r.error || null };
+  } catch (e) { S.px[k] = { lines: [], st: null, meta: null, error: e.message }; }
+  return S.px[k];
+}
+/** ราคาที่ใช้คูณ: เฉลี่ยจาก PO ถ้ามี → ไม่มีใช้ต้นทุนในระบบ → ไม่มีเลย = null (บอกที่มาเสมอ) */
+function avgPxOf(it) {
+  const px = S.px[`${it.company || 'SLC'}|${it.code}`];
+  if (px && px.st) return { px: px.st.avg, src: 'po', st: px.st, meta: px.meta };
+  if (+it.cost > 0) return { px: +it.cost, src: 'cost', st: null, loaded: !!px };
+  return { px: null, src: null, st: null, loaded: !!px };
+}
+function fillPxFacts(it, r) {
+  const a = $('#drPxAvg'), b = $('#drPxVal'); if (!a || !b) return;
+  const p = avgPxOf(it); const q = r ? r.suggestQty : 0;
+  if (p.src === 'po') {
+    const st = p.st, t = PX_TREND[st.trend.k] || PX_TREND.one;
+    a.innerHTML = `<div class="l">ราคาซื้อเฉลี่ย/หน่วย <span class="small muted">(PO)</span></div><div class="v">${fmtPx(st.avg)}</div><div class="s">${fmt(st.n)} ใบ · ${fmtDate(st.firstD)}–${fmtDate(st.lastD)} · ล่าสุด ${fmtPx(st.last)} <span class="${t[1]}">${t[0]}${st.trend.pct !== null ? ` ${st.trend.pct > 0 ? '+' : ''}${fmt(st.trend.pct * 100, 1)}%` : ''}</span>${+it.cost > 0 && Math.abs(st.avg / +it.cost - 1) >= 0.05 ? ` · <span class="${st.avg > +it.cost ? 'tr-down' : 'tr-up'}">${st.avg > +it.cost ? '+' : ''}${fmt((st.avg / +it.cost - 1) * 100, 0)}% vs ต้นทุนในระบบ</span>` : ''}</div>`;
+    a.title = `เฉลี่ยธรรมดาต่อใบจากบรรทัด PO ที่ยืนยันแล้ว (ต่อ 1 ${it.uom || 'หน่วย'} ไม่รวม VAT) · มัธยฐาน ${fmtPx(st.median)} · สูงสุด ${fmtPx(st.max)} · ต่ำสุด ${fmtPx(st.min)} · ดูรายใบได้ที่แท็บผู้ขาย`;
+  } else if (p.src === 'cost') {
+    a.innerHTML = `<div class="l">ราคาซื้อเฉลี่ย/หน่วย</div><div class="v">${fmtPx(p.px)}</div><div class="s">${p.loaded ? 'ไม่มีบรรทัด PO 12 เดือน' : 'กำลังโหลด PO…'} · ใช้ต้นทุนในระบบ ${costSrcTag(it)}</div>`;
+    a.title = 'ยังไม่มีราคาจาก PO ของสินค้านี้ในรอบ 12 เดือน จึงแสดงต้นทุนต่อหน่วยที่ระบบใช้ (items.cost) แทน';
+  } else {
+    a.innerHTML = `<div class="l">ราคาซื้อเฉลี่ย/หน่วย</div><div class="v muted">–</div><div class="s">${p.loaded ? 'ไม่มี PO และไม่มีต้นทุนในระบบ' : 'กำลังโหลด…'}</div>`;
+    a.title = '';
+  }
+  const val = p.px !== null && q > 0 ? q * p.px : null;
+  let aiLine = '';
+  if (it.fc_next !== null && it.fc_next !== undefined && p.px !== null) { try { const ai = aiEval(it); if (ai && ai.suggestQty > 0 && ai.suggestQty !== q) aiLine = ` · AI แนะนำ ${fmt(ai.suggestQty)} → <b>${fmtBaht(ai.suggestQty * p.px)}</b>`; } catch { /* ไม่มีค่าพยากรณ์ */ } }
+  b.innerHTML = `<div class="l">มูลค่าที่แนะนำสั่ง</div><div class="v" style="color:${val ? 'var(--critical)' : 'inherit'}">${val === null ? (q > 0 ? '–' : '฿0') : fmtBaht(val)}</div><div class="s">${q > 0 ? `${fmt(q)} ${esc(it.uom || '')} × ${p.px !== null ? fmtPx(p.px) : '?'}${p.src === 'po' ? ' (เฉลี่ย PO)' : p.src === 'cost' ? ' (ต้นทุนในระบบ)' : ''}` : 'ยังไม่ถึงจุดสั่ง'}${aiLine}</div>`;
+  b.title = 'จำนวนแนะนำสั่ง (ช่องซ้าย — จาก evaluate() ปัด MOQ/ทวีคูณแล้ว) × ราคาซื้อเฉลี่ยต่อหน่วย';
+}
+function renderSummary(it, r, manual) {
+  S.drLastR = r;
+  const eff = manual || r.status;
+  const reason = r.avg <= 0 ? 'ไม่มีการใช้ในช่วงที่ดู' : r.level === 'red' ? `คงเหลือใช้ได้ ${r.covDays} วัน น้อยกว่า Lead time ${r.lt} วัน — ถ้าสั่งวันนี้ของก็มาไม่ทัน` : r.level === 'orange' ? `คงเหลือใช้ได้ ${r.covDays} วัน ต่ำกว่า LT ${r.lt} + safety ${r.safetyDays} = ${r.orangeDays} วัน` : r.level === 'yellow' ? `ใกล้ถึงจุดสั่ง — เหลือ ${r.covDays} วัน (เกณฑ์เขียว ${r.yellowDays} วัน)` : r.level === 'blue' ? `สต็อกเกินเพดาน ${S.global.maxMonths} เดือน — ชะลอการสั่ง` : `พอใช้ ${r.covDays} วัน ครอบคลุม LT + safety + รอบสั่ง (${r.yellowDays} วัน)`;
+  $('#drSummary').innerHTML = `
+    <div class="callout ${r.level === 'green' ? 'ok' : r.level === 'red' ? 'crit' : r.level === 'orange' || r.level === 'yellow' ? 'warn' : ''}">${chip(r.level)} &nbsp;<b>${esc(STATUS_LABEL[eff] || eff)}</b>${manual ? ' <span class="small">(ทีมกำหนดเอง)</span>' : ''} — ${esc(reason)}
+      ${r.po > 0 ? `<br>มี PO ค้าง ${fmt(r.po)} → เมื่อของมาจะใช้ได้ ${fmt(r.covDaysPO)} วัน ${chip(r.levelPO)}` : ''}
+</div>
+    <div class="facts">
+      <div class="fact"><div class="l">ใช้เฉลี่ย/เดือน</div><div class="v">${fmt(r.avg, 1)}</div><div class="s">${fmt(r.daily, 2)}/วัน · ${mergeSettings(S.global, it.s).avgWindow} เดือนล่าสุด</div></div>
+      <div class="fact"><div class="l">พร้อมใช้ (+PO)</div><div class="v">${fmt(r.available)} <span class="small muted">+${fmt(r.po)}</span></div><div class="s">มูลค่า ${fmtBaht(r.value)}</div></div>
+      <div class="fact"><div class="l">เหลือใช้</div><div class="v">${r.covDays === null ? '∞' : fmt(r.covDays) + ' วัน'}</div><div class="s">≈ ${fmt(r.covMonths, 1)} เดือน · หมด ${fmtDate(r.runOut)}</div></div>
+      <div class="fact"><div class="l">ควรสั่งภายใน</div><div class="v">${r.daysToROP === null ? '–' : r.daysToROP <= 0 ? 'วันนี้!' : fmt(r.daysToROP) + ' วัน'}</div><div class="s">${fmtDate(r.orderBy)}</div></div>
+      <div class="fact"><div class="l">ROP (จุดสั่ง)</div><div class="v">${fmt(r.rop)}</div><div class="s">= ${fmt(r.daily, 2)} × LT ${r.lt} + SS ${fmt(r.safety)}</div></div>
+      <div class="fact"><div class="l">Order-up-to</div><div class="v">${fmt(r.orderUpTo)}</div><div class="s">LT + รอบสั่ง + safety</div></div>
+      <div class="fact"><div class="l">แนะนำสั่ง</div><div class="v" style="color:${r.suggestQty ? 'var(--critical)' : 'inherit'}">${fmt(r.suggestQty)} ${esc(it.uom)}</div><div class="s">${packText(it, r.suggestQty) ? `<b>${packText(it, r.suggestQty)}</b> · ` : ''}${r.suggestValue ? fmtBaht(r.suggestValue) : ''} ${r.capped ? '· ติดเพดาน' : ''} ${r.minToGreen && r.minToGreen !== r.suggestQty ? `· ขั้นต่ำให้เขียว ${fmt(r.minToGreen)}` : ''}</div></div>
+      <div class="fact"><div class="l">รูปแบบการใช้</div><div class="v small" style="font-size:13px">${esc(PATTERN_LABEL[r.stats.pattern])}</div><div class="s">CV ${fmt(r.stats.cv, 2)} · ${TREND_ICON[r.stats.trend]} ${r.stats.trendPct > 0 ? '+' : ''}${r.stats.trendPct}% ${SPIKE_LABEL[r.stats.spike]}</div></div>
+      <div class="fact" id="drPxAvg"></div>
+      <div class="fact" id="drPxVal"></div>
+    </div>`;
+  fillPxFacts(it, r);
+}
+function drawChart(it, r) {
+  const ctx = $('#drChart'); if (!ctx || !window.Chart) return;
+  S.charts.dr?.destroy();
+  const labels = monthsOf(it.company || 'SLC').map(fmtYM);   // เดือนของบริษัทนั้น (SLC/Lumie เก็บข้อมูลคนละช่วง)
+  const winStart = Math.max(0, it.u.length - (mergeSettings(S.global, it.s).avgWindow || 12));
+  S.charts.dr = new Chart(ctx, {
+    data: {
+      labels,
+      datasets: [
+        { type: 'bar', label: 'ใช้จริง', data: it.u, backgroundColor: it.u.map((_, i) => i >= winStart ? '#2eaeca' : '#c9ecf4'), borderRadius: 4, borderSkipped: false, barPercentage: .65 },
+        { type: 'line', label: `AVG ${fmt(r.avg, 1)}`, data: labels.map(() => r.avg), borderColor: '#f07b4f', borderWidth: 2, pointRadius: 0, borderDash: [6, 4] },
+      ],
+    },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }, scales: { x: { grid: { display: false }, ticks: { color: '#898781', font: { size: 11 } } }, y: { beginAtZero: true, grid: { color: '#e1e0d9' }, border: { display: false }, ticks: { color: '#898781' } } } },
+  });
+  const st = r.stats;
+  $('#drStats').innerHTML = `สูงสุด ${fmt(st.max)} · ต่ำสุด ${fmt(st.min)} · SD ${fmt(st.std, 1)} · เดือนที่ใช้ 0: ${st.zeroMonths} · เดือนล่าสุด ${fmt(st.last)} (${fmt(st.lastRatio, 2)}× ของ AVG) · แถบสีเข้ม = ช่วงที่ใช้คิด AVG`;
+}
+
+
+/* ==========================================================================
+   🏬 การเบิกรายสาขา  (21 ก.ย. 2569)
+   --------------------------------------------------------------------------
+   เจ้าของ: "ดึง Demand ของ Inventory ใน Odoo ได้ไหม อยากดูจากการเบิกของแต่ละสาขา"
+   ที่มา: stock.move.line ที่ปลายทางเป็นลูกค้า (นิยามเดียวกับ "การใช้ต่อเดือน" ที่ผ่านการพิสูจน์แล้ว)
+   group เพิ่มด้วย location ต้นทาง = สาขาที่ให้บริการ → บอทส่งมาเป็น items.branch_json ต่อ SKU
+   ⚠️ Σ ทุกสาขา = usage ของ SKU เสมอ — ตัวเลขที่นี่กับ AVG/ROP มาจากก้อนเดียวกัน ไม่มีสูตรที่สอง
+   ข้อมูลรายสาขาไม่ได้อยู่ใน /api/items (ก้อนใหญ่) → ดึงตอนเปิด drawer / เปิดหน้านี้เท่านั้น
+   ========================================================================== */
+const BR = { co: null, data: null, sort: 'value', dir: -1, pick: null, detail: null, loading: false };
+/** ชื่อ location → รหัสสาขา + ประเภท เช่น "CLP-CNI/PRO" → {branch:'CLP', kind:'CNI'} */
+const BR_KIND = { CNI: 'คลินิก', HCN: 'Hair', SRN: 'Wellness', LUM: 'Lumie', CLA: 'Claire', PHM: 'ห้องยา', WHS: 'คลัง', HOS: 'รพ.' };
+function brParse(name) {
+  const head = String(name || '').split('/')[0];
+  const [b, k] = head.split('-');
+  return { branch: b || head, kind: k || '', kindLbl: BR_KIND[k] || k || '' };
+}
+const brSum = a => (a || []).reduce((x, y) => x + (+y || 0), 0);
+const brLastN = (a, n) => (a || []).slice(-n);
+/** แนวโน้ม 3 เดือนล่าสุด เทียบ 3 เดือนก่อนหน้า (null = ข้อมูลไม่พอ) */
+function brTrend(a) {
+  if (!a || a.length < 6) return null;
+  const last = brSum(brLastN(a, 3)), prev = brSum(a.slice(-6, -3));
+  return prev > 0 ? last / prev - 1 : (last > 0 ? 1 : null);
+}
+
+/** การ์ดใน drawer ของ SKU */
+async function renderBranchCard(it, coPath, whs, code) {
+  const box = $('#drBranch'); if (!box) return;
+  const head = `<h3>🏬 การเบิกรายสาขา <span class="small muted">(location ต้นทางของของที่ออกไปหาลูกค้า · จาก Odoo)</span></h3>`;
+  let br = {};
+  try { br = (await api(`/api/items/${coPath}/${whs}/${code}/branches`)).branches || {}; } catch { br = {}; }
+  if (!$('#drBranch')) return;
+  const months = monthsOf(it.company || 'SLC');
+  const rows = Object.entries(br).map(([n, a]) => ({ n, a, tot: brSum(a), l3: brSum(brLastN(a, 3)), last: +(a[a.length - 1] || 0), tr: brTrend(a) }))
+    .filter(r => r.tot > 0).sort((a, b) => b.tot - a.tot);
+  if (!rows.length) {
+    box.innerHTML = head + `<p class="small muted" style="margin:6px 0 0">${it.hasBr === false || !it.hasBr
+      ? 'ยังไม่มีข้อมูลรายสาขาของ SKU นี้ — ต้องเปิด RUN.bat (Auto_Approve_Odoo รุ่น 21 ก.ย. ขึ้นไป) ให้ส่งข้อมูลรอบใหม่ก่อน'
+      : 'SKU นี้ไม่มีการเบิกจากสาขาไหนเลยในช่วงที่ดู'}</p>`;
+    return;
+  }
+  const total = rows.reduce((x, r) => x + r.tot, 0);
+  const usageTot = brSum(it.u);
+  const mismatch = usageTot > 0 && Math.abs(total - usageTot) / usageTot > 0.02;
+  const lbl = months.slice(-3).map(fmtYM);
+  box.innerHTML = head + `
+    <div class="small muted" style="margin:4px 0 6px">${fmt(rows.length)} สาขา · รวม ${fmt(total, 1)} ${esc(it.uom || '')} ใน ${fmt(months.length)} เดือน
+      ${mismatch ? `<span class="bad">· ⚠ ไม่เท่ายอดใช้รวม ${fmt(usageTot, 1)} — ข้อมูลรายสาขาอาจเป็นคนละรอบกับยอดรวม (เปิด RUN.bat ส่งใหม่)</span>` : ''}</div>
+    <div class="tbl-wrap"><table class="small"><thead><tr><th>สาขา</th><th class="num">${esc(lbl[0] || '')}</th><th class="num">${esc(lbl[1] || '')}</th><th class="num">${esc(lbl[2] || '')}</th>
+      <th class="num" title="รวมทุกเดือนที่มีข้อมูล">รวม</th><th class="num">สัดส่วน</th><th class="num" title="3 เดือนล่าสุด เทียบ 3 เดือนก่อนหน้า">แนวโน้ม</th></tr></thead><tbody>
+      ${rows.slice(0, 12).map(r => { const p = brParse(r.n); const l3 = brLastN(r.a, 3); while (l3.length < 3) l3.unshift(null);
+        return `<tr><td><b>${esc(p.branch)}</b> <span class="muted">${esc(p.kindLbl)}</span><div class="muted" style="font-size:11px"><code>${esc(r.n)}</code></div></td>
+          <td class="num">${fmt(l3[0], 1)}</td><td class="num">${fmt(l3[1], 1)}</td><td class="num">${fmt(l3[2], 1)}</td>
+          <td class="num"><b>${fmt(r.tot, 1)}</b></td><td class="num">${fmt(r.tot / total * 100)}%</td>
+          <td class="num ${r.tr === null ? 'muted' : r.tr > 0.2 ? 'bad' : ''}">${r.tr === null ? '–' : (r.tr > 0 ? '+' : '') + fmt(r.tr * 100) + '%'}</td></tr>`; }).join('')}
+      ${rows.length > 12 ? `<tr><td colspan="7" class="muted">…และอีก ${fmt(rows.length - 12)} สาขา (ดูครบได้ที่เมนู 🏬 เบิกรายสาขา)</td></tr>` : ''}
+    </tbody></table></div>
+    <p class="small muted" style="margin:6px 0 0">สาขาที่กินสัดส่วนมากและแนวโน้มขึ้นแรง = จุดที่ควรเผื่อสต็อกไว้ที่สาขานั้น (ของอยู่คลังกลางแต่ต้องไปให้ถึงสาขาทัน)</p>`;
+}
+
+/** หน้า 🏬 เบิกรายสาขา */
+function viewBranches(el) {
+  // ค่าเริ่มต้นตามบริษัทที่เลือกอยู่ในหน้าอื่น · แต่ถ้าผู้ใช้กดสลับในหน้านี้แล้ว ให้จำไว้ (อย่ารีเซ็ตทุกครั้งที่วาดใหม่)
+  if (!BR.co || !companies().includes(BR.co)) BR.co = S.f.co !== 'ALL' && companies().includes(S.f.co) ? S.f.co : (companies()[0] || 'SLC');
+  el.innerHTML = `
+  <div class="page-head"><div><h2>การเบิกรายสาขา 🏬</h2>
+    <p class="muted">ของที่แต่ละสาขาเบิกออกไปให้ลูกค้าจริง (จาก Odoo) — ดูว่า demand อยู่ที่สาขาไหน กี่ชิ้น กี่บาท และกำลังขึ้นหรือลง</p></div>
+    <div class="seg" id="brCo">${companies().map(k => `<button data-k="${k}" class="${BR.co === k ? 'on' : ''}">${esc(COMPANY_LBL[k] || k)}</button>`).join('')}</div>
+  </div>
+  <div class="callout" style="margin-bottom:12px"><b>ที่มาของตัวเลข:</b> <code>stock.move.line</code> ที่ปลายทางเป็นลูกค้า (นิยามเดียวกับ "การใช้ต่อเดือน" ที่พิสูจน์กับไฟล์ Master แล้ว 92.6%)
+    แยกตาม location ต้นทาง = สาขาที่ให้บริการ · <b>รวมทุกสาขา = ยอดใช้ของ SKU</b> ตัวเดียวกับที่ใช้คิด AVG/ROP ทั้งเว็บ
+    · มูลค่า = จำนวน × ต้นทุนต่อหน่วยปัจจุบัน · ไม่รวมการโอนคลัง→สาขา (นั่นคือการเติมสต็อก ไม่ใช่ demand)</div>
+  <div id="brBody"><div class="card"><p class="muted">กำลังโหลด…</p></div></div>`;
+  $('#brCo', el).onclick = e => { const k = e.target.dataset.k; if (!k) return; BR.co = k; BR.pick = null; BR.detail = null; viewBranches(el); };
+  renderBranches(el);
+}
+const BR_COLS = [
+  { k: 'name',  label: 'สาขา',            get: r => r.name.toLowerCase() },
+  { k: 'kind',  label: 'ประเภท',          get: r => r.p.kind },
+  { k: 'skus',  label: 'SKU ที่เบิก',      num: true, get: r => r.skus },
+  { k: 'qty',   label: 'จำนวนรวม',        num: true, get: r => r.qty },
+  { k: 'value', label: 'มูลค่ารวม',       num: true, get: r => r.value, title: 'จำนวน × ต้นทุนต่อหน่วย' },
+  { k: 'l3',    label: 'มูลค่า 3 เดือนล่าสุด', num: true, get: r => r.l3 },
+  { k: 'share', label: 'สัดส่วน',          num: true, get: r => r.value },
+  { k: 'trend', label: 'แนวโน้ม',          num: true, get: r => r.tr ?? -9, title: '3 เดือนล่าสุด เทียบ 3 เดือนก่อนหน้า (มูลค่า)' },
+];
+async function renderBranches(el) {
+  const body = $('#brBody', el);
+  let d;
+  try { d = await api(`/api/branches?company=${encodeURIComponent(BR.co)}`); } catch (e) { body.innerHTML = `<div class="card"><p class="bad">โหลดไม่สำเร็จ: ${esc(e.message)}</p></div>`; return; }
+  if (!$('#brBody', el)) return;
+  BR.data = d.summary;
+  if (!d.summary || !Object.keys(d.summary.branches || {}).length) {
+    body.innerHTML = `<div class="card"><p><b>ยังไม่มีข้อมูลรายสาขาของ ${esc(COMPANY_LBL[BR.co] || BR.co)}</b></p>
+      <p class="muted">ข้อมูลชุดนี้เพิ่งเริ่มเก็บ 21 ก.ย. 2569 — ต้องเปิด <b>RUN.bat</b> ของ Auto_Approve_Odoo (รุ่นใหม่) ให้ส่ง Master รอบใหม่ขึ้นมาก่อน 1 ครั้ง
+      ${d.companies?.length ? `· ตอนนี้มีของ: ${d.companies.map(esc).join(', ')}` : ''}</p></div><div id="brSvcList" style="margin-top:12px"></div>`;
+    renderBranchSvcList($('#brSvcList', body), BR.co);
+    return;
+  }
+  const months = d.summary.months || [];
+  const rows = Object.entries(d.summary.branches).map(([name, o]) => ({
+    name, p: brParse(name), skus: o.skus, qty: brSum(o.qty), value: brSum(o.value), l3: brSum(brLastN(o.value, 3)),
+    tr: brTrend(o.value), qtyArr: o.qty, valArr: o.value }));
+  const totV = rows.reduce((a, r) => a + r.value, 0);
+  const col = BR_COLS.find(c => c.k === BR.sort) || BR_COLS[4];
+  rows.sort((a, b) => { const x = col.get(a), y = col.get(b); return (x > y ? 1 : x < y ? -1 : 0) * BR.dir; });
+  const kinds = uniq(rows.map(r => r.p.kind)).filter(Boolean);
+  body.innerHTML = `
+  <div class="kpi-grid" style="margin-bottom:12px">
+    <div class="kpi-card"><div class="l">สาขา/จุดที่มีการเบิก</div><div class="v">${fmt(rows.length)}</div><div class="s muted">${kinds.map(k => `${BR_KIND[k] || k} ${rows.filter(r => r.p.kind === k).length}`).join(' · ')}</div></div>
+    <div class="kpi-card"><div class="l">มูลค่าที่เบิกออก ${fmt(months.length)} เดือน</div><div class="v">${fmtBaht(totV)}</div><div class="s muted">${fmtYM(months[0])} – ${fmtYM(months[months.length - 1])}</div></div>
+    <div class="kpi-card"><div class="l">สาขาอันดับ 1</div><div class="v" style="font-size:20px">${esc([...rows].sort((a, b) => b.value - a.value)[0]?.name || '–')}</div><div class="s muted">${fmt([...rows].sort((a, b) => b.value - a.value)[0]?.value / totV * 100)}% ของมูลค่าทั้งหมด</div></div>
+    <div class="kpi-card"><div class="l">ข้อมูลรอบล่าสุด</div><div class="v" style="font-size:20px">${fmtDate(d.summary.ts)}</div><div class="s muted">จาก ${fmt(d.summary.skuRows)} SKU ที่มีข้อมูลรายสาขา</div></div>
+  </div>
+  <div class="card" style="margin-bottom:12px"><h3>มูลค่าการเบิกรายเดือน — 8 สาขาแรก</h3><div style="height:260px"><canvas id="brChart"></canvas></div></div>
+  <div class="card">
+    <div class="card-head"><h3>ทุกสาขา <span class="muted">${fmt(rows.length)}</span></h3><span class="spacer"></span><span class="small muted">กดชื่อสาขาเพื่อดู SKU ที่เบิก · กดหัวคอลัมน์เพื่อเรียง</span></div>
+    <div class="tbl-wrap"><table><thead><tr>${BR_COLS.map(c => sortTh(c.k, c.label, BR.sort, BR.dir, c.num, c.title)).join('')}</tr></thead><tbody>
+      ${rows.map(r => `<tr class="row ${BR.pick === r.name ? 'sel' : ''}" data-br="${esc(r.name)}" style="cursor:pointer">
+        <td><b>${esc(r.p.branch)}</b> <span class="muted small"><code>${esc(r.name)}</code></span></td>
+        <td>${esc(r.p.kindLbl || '–')}</td>
+        <td class="num">${fmt(r.skus)}</td><td class="num">${fmt(r.qty)}</td>
+        <td class="num"><b>${fmtBaht(r.value)}</b></td><td class="num">${fmtBaht(r.l3)}</td>
+        <td class="num">${fmt(r.value / totV * 100, 1)}%</td>
+        <td class="num ${r.tr === null ? 'muted' : r.tr > 0.2 ? 'bad' : r.tr < -0.2 ? 'muted' : ''}">${r.tr === null ? '–' : (r.tr > 0 ? '+' : '') + fmt(r.tr * 100) + '%'}</td></tr>`).join('')}
+    </tbody></table></div>
+  </div>
+  <div id="brDetail" style="margin-top:12px"></div>`;
+  bindSortTh(body, BR, () => renderBranches(el));
+  $$('tr[data-br]', body).forEach(tr => tr.onclick = () => { BR.pick = tr.dataset.br; renderBranchDetail(el); $$('tr[data-br]', body).forEach(x => x.classList.toggle('sel', x.dataset.br === BR.pick)); });
+  drawBranchChart(rows, months);
+  if (BR.pick) renderBranchDetail(el);
+}
+function drawBranchChart(rows, months) {
+  const ctx = $('#brChart'); if (!ctx || !window.Chart) return;
+  killChart('br');
+  const top = [...rows].sort((a, b) => b.value - a.value).slice(0, 8);
+  const palette = ['#2eaeca', '#f07b4f', '#8e6bd6', '#3fb27f', '#e0b13a', '#d65a8e', '#5b7fd6', '#8a8f98'];
+  S.charts.br = new Chart(ctx, {
+    type: 'bar',
+    data: { labels: months.map(fmtYM), datasets: top.map((r, i) => ({ label: r.p.branch + (r.p.kind ? '-' + r.p.kind : ''), data: r.valArr, backgroundColor: palette[i % palette.length], stack: 's' })) },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmtBaht(c.raw)}` } } },
+      scales: { x: { stacked: true, grid: { display: false }, ticks: { color: '#898781', font: { size: 11 } } }, y: { stacked: true, beginAtZero: true, grid: { color: '#e1e0d9' }, border: { display: false }, ticks: { color: '#898781', callback: v => fmt(v / 1000) + 'K' } } } },
+  });
+}
+async function renderBranchDetail(el) {
+  const box = $('#brDetail', el); if (!box || !BR.pick) return;
+  box.innerHTML = `<div class="card"><p class="muted">กำลังโหลด SKU ของ ${esc(BR.pick)}…</p></div>`;
+  let d;
+  try { d = await api(`/api/branches/${encodeURIComponent(BR.co)}/${encodeURIComponent(BR.pick)}`); } catch (e) { box.innerHTML = `<div class="card"><p class="bad">${esc(e.message)}</p></div>`; return; }
+  if (!$('#brDetail', el) || BR.pick !== d.branch) return;
+  const months = BR.data?.months || [];
+  const rows = d.rows.map(r => {
+    const row = S.rows.find(x => (x.it.company || 'SLC') === BR.co && x.it.code === r.code && x.it.whs === r.whs) || S.rows.find(x => (x.it.company || 'SLC') === BR.co && x.it.code === r.code);
+    const tot = brSum(r.u);
+    return { ...r, tot, val: tot * (+r.cost || 0), l3: brSum(brLastN(r.u, 3)), tr: brTrend(r.u), row,
+      share: row ? tot / Math.max(1e-9, brSum(row.it.u)) : null };
+  }).sort((a, b) => b.val - a.val);
+  const totV = rows.reduce((a, r) => a + r.val, 0);
+  const p = brParse(d.branch), lbl = months.slice(-3).map(fmtYM);
+  box.innerHTML = `<div class="card" style="border-left:3px solid var(--brand)">
+    <div class="card-head"><h3>🏬 ${esc(p.branch)} <span class="muted">${esc(p.kindLbl)} · <code>${esc(d.branch)}</code></span> — ${fmt(rows.length)} SKU · ${fmtBaht(totV)}</h3>
+      <span class="spacer"></span><button class="btn btn-ghost btn-sm" id="brClose">✕ ปิด</button></div>
+    <p class="small muted" style="margin:0 0 8px">กดชื่อสินค้าเพื่อเปิดหน้า SKU (ROP / trend) · "สัดส่วนของ SKU" = สาขานี้กินกี่ % ของยอดใช้ทั้งหมดของ SKU นั้น (สูง = สาขานี้คือผู้ใช้หลัก ถ้าสต็อกที่นี่ขาด ยอดรวมจะหายไปด้วย)</p>
+    <div class="tbl-wrap"><table><thead><tr><th>สินค้า</th><th class="num">${esc(lbl[0] || '')}</th><th class="num">${esc(lbl[1] || '')}</th><th class="num">${esc(lbl[2] || '')}</th>
+      <th class="num">รวม</th><th class="num">มูลค่า</th><th class="num">สัดส่วนของ SKU</th><th class="num">แนวโน้ม</th><th>สถานะสต็อก</th></tr></thead><tbody>
+      ${rows.slice(0, 200).map(r => { const l3 = brLastN(r.u, 3); while (l3.length < 3) l3.unshift(null); const key = r.row ? `${r.row.it.company || 'SLC'}|${r.row.it.whs}|${r.row.it.code}` : '';
+        return `<tr>
+        <td>${key ? `<a class="br-open" href="javascript:void 0" data-key="${esc(key)}"><b>${esc(r.name || r.code)}</b> ↗</a>` : `<b>${esc(r.name || r.code)}</b>`}<div class="muted small"><code>${esc(r.code)}</code> · ${esc(r.uom || '')}</div></td>
+        <td class="num">${fmt(l3[0], 1)}</td><td class="num">${fmt(l3[1], 1)}</td><td class="num">${fmt(l3[2], 1)}</td>
+        <td class="num"><b>${fmt(r.tot, 1)}</b></td><td class="num">${fmtBaht(r.val)}</td>
+        <td class="num">${r.share === null ? '–' : fmt(Math.min(100, r.share * 100)) + '%'}</td>
+        <td class="num ${r.tr === null ? 'muted' : r.tr > 0.2 ? 'bad' : ''}">${r.tr === null ? '–' : (r.tr > 0 ? '+' : '') + fmt(r.tr * 100) + '%'}</td>
+        <td>${r.row ? chip(r.row.r.level) + ` <span class="small muted">เหลือใช้ ${r.row.r.covDays === null || r.row.r.covDays === undefined ? '–' : fmt(r.row.r.covDays) + ' วัน'}</span>` : '<span class="muted small">ไม่อยู่ในรายการ SKU</span>'}</td></tr>`; }).join('')}
+      ${rows.length > 200 ? `<tr><td colspan="9" class="muted">แสดง 200 จาก ${fmt(rows.length)} SKU</td></tr>` : ''}
+    </tbody></table></div></div>`;
+  $('#brClose', box).onclick = () => { BR.pick = null; box.innerHTML = ''; $$('tr[data-br]', el).forEach(x => x.classList.remove('sel')); };
+  $$('.br-open', box).forEach(a => a.onclick = e => { e.preventDefault(); openDrawer(a.dataset.key); });
+  box.insertAdjacentHTML('beforeend', '<div id="brSvc" style="margin-top:12px"></div>');
+  renderBranchServices($('#brSvc', box), BR.co, p.branch);
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ==========================================================================
+   🩺 บริการของสาขา (JO Master) × ของที่สาขาเบิก (Odoo) — 30 ก.ย. 2569
+   เจ้าของ: "แต่ละสาขามี Service อะไรบ้าง จาก Jo Master และเทียบว่าของที่สาขานั้นเบิก สัมพันธ์กับ Service ที่ให้บริการไหม"
+   · บริการ + "ควรใช้ตาม BOM" มาจาก scripts/export_branch_services.py (อ่าน JO + BOM_COGS ในเครื่อง) → ตาราง branch_services
+   · เบิกจริง = items.branch_json รวมทุก location ที่ขึ้นต้นด้วยรหัสสาขา (CLP-CNI + CLP-HCN …) — ชุดเดียวกับตารางด้านบน
+   · เทียบเฉพาะเดือนที่มีทั้ง 2 ฝั่ง · อัตราส่วน = เบิกจริง ÷ ควรใช้ · 0.7–1.3 = สอดคล้อง (BOM เป็นสูตรมาตรฐาน ไม่ใช่ของจริงทุกเคส)
+   ========================================================================== */
+const BSV = { cache: {}, filt: 'all', showAll: false, showAllSvc: false };
+const BSV_LO = 0.7, BSV_HI = 1.3;
+const BSV_V = {
+  ok:    { l: '✅ สอดคล้อง', c: '#2f9e6b', t: `เบิกจริงอยู่ในช่วง ${BSV_LO * 100}–${BSV_HI * 100}% ของที่ควรใช้ตาม BOM` },
+  over:  { l: '⬆ เบิกเกิน', c: '#d64545', t: `เบิกจริงมากกว่าที่ควรใช้เกิน ${Math.round((BSV_HI - 1) * 100)}% — ของหาย / ใช้เกินสูตร / บริการไม่ได้ลง JO / BOM ไม่ตรงหน้างาน` },
+  under: { l: '⬇ เบิกน้อยกว่า', c: '#d98a1f', t: `เบิกจริงน้อยกว่า ${BSV_LO * 100}% ของที่ควรใช้ — ใช้ของทดแทน / เบิกจาก location อื่น / ไม่ได้ตัดเบิกใน Odoo` },
+  nosvc: { l: '❓ เบิกแต่ไม่มีบริการ', c: '#8e6bd6', t: 'มีการเบิกออก แต่ไม่มีบริการใน JO ของสาขานี้ที่ BOM ใช้ของตัวนี้ (บริการไม่มีสูตร หรือเป็นของใช้ทั่วไป)' },
+  nouse: { l: '⚠ มีบริการแต่ไม่เบิก', c: '#d98a1f', t: 'มีบริการที่ตาม BOM ต้องใช้ของตัวนี้ แต่ไม่มีการเบิกออกจากสาขานี้เลย' },
+};
+async function renderBranchServices(box, co, branch) {
+  if (!box) return;
+  const code = String(branch || '').toUpperCase(), ck = co + '|' + code;
+  if (!BSV.cache[ck]) box.innerHTML = `<div class="card"><p class="muted">กำลังโหลดบริการของสาขา ${esc(code)}…</p></div>`;
+  let d;
+  try { d = BSV.cache[ck] || (BSV.cache[ck] = await api(`/api/branch-services/${encodeURIComponent(co)}/${encodeURIComponent(code)}`)); }
+  catch (e) { box.innerHTML = `<div class="card"><p class="bad">โหลดบริการไม่สำเร็จ: ${esc(e.message)}</p></div>`; return; }
+  const head = `<h3>🩺 บริการของสาขา ${esc(code)} × ของที่เบิก <span class="small muted">(JO Master × BOM เทียบกับการเบิกจริงใน Odoo)</span></h3>`;
+  if (!d.data) {
+    box.innerHTML = `<div class="card">${head}<p><b>ยังไม่มีข้อมูลบริการของสาขานี้</b></p>
+      <p class="small muted">รันคำสั่งนี้ใน PowerShell (ในโฟลเดอร์ <code>demand-planning-dashboard\\dp</code>) แล้วกดชื่อสาขาใหม่ — ขั้นตอนเต็มอยู่ในหน้า "คู่มือ" → 🗓 อัปเดตข้อมูลประจำวัน</p>
+      <pre class="small" style="white-space:pre-wrap">python scripts\\export_branch_services.py --pin &lt;PIN ทีม planner&gt;</pre></div>`;
+    return;
+  }
+  const M = d.months || [], BM = d.brMonths || [];
+  const common = M.filter(m => BM.includes(m));
+  const iM = common.map(m => M.indexOf(m)), iB = common.map(m => BM.indexOf(m));
+  const sumM = a => iM.reduce((t, i) => t + (+(a || [])[i] || 0), 0), sumB = a => iB.reduce((t, i) => t + (+(a || [])[i] || 0), 0);
+  const svc = (d.data.services || []).map(x => ({ ...x, tot: brSum(x.s), vis: brSum(x.v), l3: brSum(brLastN(x.s, 3)) })).sort((a, b) => b.tot - a.tot);
+  // ---- เทียบ ควรใช้ (BOM) vs เบิกจริง (Odoo) ----
+  const ex = d.data.expect || {}, byCode = new Map(), rows = new Map();
+  for (const [k, e] of Object.entries(ex)) for (const c of e.codes || []) if (!byCode.has(c)) byCode.set(c, k);
+  for (const [k, e] of Object.entries(ex)) rows.set(k, { key: k, label: e.label, codes: e.codes || [], alt: !!e.alt, uom: e.uom, qsrc: e.qsrc, via: e.via || [], exp: common.length ? sumM(e.q) : 0, act: 0, items: [] });
+  for (const a of d.actual || []) {
+    const k = byCode.get(a.inv_id) || byCode.get(a.code) || ('act:' + a.code);
+    const r = rows.get(k) || { key: k, label: a.name || a.code, codes: uniq([a.code, a.inv_id].filter(x => x && String(x) !== '0')), alt: false, uom: a.uom, qsrc: '', via: [], exp: 0, act: 0, items: [] };
+    r.act += common.length ? sumB(a.u) : 0; r.items.push(a); if (!r.uom) r.uom = a.uom; rows.set(k, r);
+  }
+  const costOf = r => {
+    const it = r.items.find(x => +x.cost); if (it) return +it.cost;
+    const x = S.rows.find(y => (y.it.company || 'SLC') === co && r.codes.some(c => c === y.it.inv_id || c === y.it.code));
+    return x ? +x.it.cost || 0 : 0;
+  };
+  const list = [...rows.values()].filter(r => r.exp > 1e-4 || r.act > 1e-4).map(r => {
+    const ratio = r.exp > 1e-4 ? r.act / r.exp : null;
+    const v = r.exp <= 1e-4 ? 'nosvc' : r.act <= 1e-4 ? 'nouse' : ratio > BSV_HI ? 'over' : ratio < BSV_LO ? 'under' : 'ok';
+    const cost = costOf(r);
+    return { ...r, ratio, v, cost, gap: Math.abs(r.act - r.exp) * cost, val: Math.max(r.act, r.exp) * cost };
+  }).sort((a, b) => b.gap - a.gap || b.val - a.val || b.act - a.act);
+  const cnt = k => list.filter(r => r.v === k).length;
+  const totVal = list.reduce((a, r) => a + r.val, 0), okVal = list.filter(r => r.v === 'ok').reduce((a, r) => a + r.val, 0);
+  const shown = list.filter(r => BSV.filt === 'all' || r.v === BSV.filt);
+  const lim = BSV.showAll ? shown : shown.slice(0, 60);
+  const svcShow = BSV.showAllSvc ? svc : svc.slice(0, 15);
+  const cov = d.data.bom_cover;
+  const pctTxt = x => x == null ? '–' : fmt(x * 100) + '%';
+  box.innerHTML = `<div class="card" style="border-left:3px solid #8e6bd6">${head}
+    <p class="small muted" style="margin:0 0 8px">บริการจาก JO Master ของ <b>${esc(d.data.name || code)}</b> · ${fmtYM(M[0])} – ${fmtYM(M[M.length - 1])} · อัปเดต ${fmtDate(d.updated_at)}
+      · ของที่เบิกรวม ${fmt(d.locations.length)} location: ${d.locations.map(l => `<code>${esc(l)}</code>`).join(' ') || '–'}</p>
+    ${!common.length ? `<div class="callout warn" style="margin-bottom:10px"><b>ยังเทียบไม่ได้</b> — ${BM.length ? 'เดือนของ JO กับเดือนของข้อมูลเบิกจาก Odoo ไม่ทับกันเลย' : 'ยังไม่มีข้อมูลการเบิกรายสาขาจาก Odoo (เปิด RUN.bat ให้บอทส่งข้อมูลก่อน)'} · ตารางบริการด้านล่างยังดูได้</div>` : ''}
+    <div class="kpi-grid" style="margin:8px 0 12px">
+      <div class="kpi-card"><div class="l">บริการที่ให้ (${fmt(M.length)} เดือน)</div><div class="v">${fmt(svc.length)}</div><div class="s muted">${fmt(svc.reduce((a, x) => a + x.vis, 0))} เคส · BOM ครอบคลุม ${pctTxt(cov)} ของหน่วยบริการ</div></div>
+      <div class="kpi-card"><div class="l">ของที่เบิกสอดคล้องกับบริการ</div><div class="v" id="bsvScore">${totVal ? fmt(okVal / totVal * 100) + '%' : '–'}</div><div class="s muted">ถ่วงด้วยมูลค่า · เทียบ ${fmt(common.length)} เดือนที่มีทั้ง 2 ฝั่ง</div></div>
+      <div class="kpi-card"><div class="l">⬆ เบิกเกิน / ⬇ เบิกน้อย</div><div class="v">${fmt(cnt('over'))} / ${fmt(cnt('under'))}</div><div class="s muted">รายการ</div></div>
+      <div class="kpi-card"><div class="l">❓ เบิกแต่ไม่มีบริการ / ⚠ มีบริการไม่เบิก</div><div class="v">${fmt(cnt('nosvc'))} / ${fmt(cnt('nouse'))}</div><div class="s muted">รายการ</div></div>
+    </div>
+    <h4 style="margin:4px 0">บริการที่สาขาทำ <span class="muted small">เรียงตามหน่วยบริการ</span></h4>
+    <div class="tbl-wrap"><table id="bsvSvc"><thead><tr><th>บริการ</th><th class="num" title="จำนวนหน่วยบริการ (ครั้ง/line/unit ตาม JO)">หน่วยบริการ</th><th class="num" title="จำนวนเคส (jobUUID)">เคส</th><th class="num">3 เดือนล่าสุด</th><th>BOM</th></tr></thead><tbody>
+      ${svcShow.map(x => `<tr><td>${esc(x.name)} <span class="muted small"><code>${esc(x.id)}</code></span></td><td class="num">${fmt(x.tot)}</td><td class="num">${fmt(x.vis)}</td><td class="num">${fmt(x.l3)}</td><td>${x.bom ? '✓' : '<span class="muted small">ไม่มีสูตร</span>'}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">ไม่มีบริการ</td></tr>'}
+    </tbody></table></div>
+    ${svc.length > 15 ? `<button class="btn btn-ghost btn-sm" id="bsvSvcAll" style="margin-top:6px">${BSV.showAllSvc ? 'ย่อ' : `ดูทั้งหมด ${fmt(svc.length)} บริการ`}</button>` : ''}
+    <h4 style="margin:14px 0 4px">ของที่ควรใช้ตามบริการ vs เบิกจริง <span class="muted small">รวม ${fmt(common.length)} เดือน · เรียงตามส่วนต่างเป็นบาทมากสุดก่อน</span></h4>
+    <div class="seg" id="bsvF" style="margin:4px 0 8px;flex-wrap:wrap">${[['all', `ทั้งหมด ${list.length}`], ...Object.entries(BSV_V).map(([k, o]) => [k, `${o.l} ${cnt(k)}`])].map(([k, l]) => `<button data-k="${k}" class="${BSV.filt === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
+    <div class="tbl-wrap"><table id="bsvCmp"><thead><tr><th>วัสดุ</th><th class="num" title="Σ หน่วยบริการ × วัสดุต่อหน่วยตาม BOM">ควรใช้</th><th class="num" title="ของที่ออกไปหาลูกค้าจาก location ของสาขานี้ (Odoo)">เบิกจริง</th><th class="num">เบิก ÷ ควรใช้</th><th>ผล</th></tr></thead><tbody>
+      ${lim.map(r => { const o = BSV_V[r.v]; const a = r.items[0]; const key = a ? `${co}|${a.whs}|${a.code}` : '';
+        return `<tr data-v="${r.v}"><td>${key ? `<a class="bsv-open" href="javascript:void 0" data-key="${esc(key)}"><b>${esc(r.label)}</b> ↗</a>` : `<b>${esc(r.label)}</b>`}
+          <div class="muted small">${r.codes.slice(0, 3).map(c => `<code>${esc(c)}</code>`).join(' ')}${r.alt ? ' <span title="BOM ให้เลือกใช้ตัวใดตัวหนึ่ง — รวมทุกรหัสในกลุ่ม">(ตัวใดตัวหนึ่ง)</span>' : ''} · ${esc(r.uom || '')}${r.qsrc === 'qty' ? ' · <span title="BOM ไม่มีต้นทุนต่อหน่วยของวัสดุนี้ ใช้ช่อง qty ของ BOM แทน อาจคลาด">≈ ประมาณ</span>' : ''}</div>
+          ${r.via.length ? `<div class="muted small" title="${esc(r.via.map(v => v[0] + ': ' + fmt(v[1], 1)).join('\n'))}">จาก: ${esc(r.via.slice(0, 2).map(v => v[0]).join(' · '))}${r.via.length > 2 ? ' …' : ''}</div>` : ''}</td>
+          <td class="num">${fmt(r.exp, 1)}</td><td class="num">${fmt(r.act, 1)}</td><td class="num">${pctTxt(r.ratio)}</td>
+          <td><span class="small" style="color:${o.c};font-weight:600" title="${esc(o.t)}">${o.l}</span>${r.cost ? `<div class="muted small">ต่าง ≈ ${fmtBaht(r.gap)}</div>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="5" class="muted">ไม่มีรายการ</td></tr>'}
+    </tbody></table></div>
+    ${shown.length > 60 ? `<button class="btn btn-ghost btn-sm" id="bsvAll" style="margin-top:6px">${BSV.showAll ? 'ย่อ' : `ดูทั้งหมด ${fmt(shown.length)} รายการ`}</button>` : ''}
+    <div class="howto mini" style="margin-top:10px"><b>อ่านยังไง</b> · <b>ควรใช้</b> = หน่วยบริการใน JO × วัสดุต่อหน่วยตาม BOM (BOM_COGS) · <b>เบิกจริง</b> = ของที่ออกไปหาลูกค้าจาก location ของสาขานี้ใน Odoo (ชุดเดียวกับตารางด้านบน)
+      · เรียงตาม "ต่าง ≈ บาท" มากสุดก่อน = เรื่องที่ควรคุยกับสาขาก่อน · BOM เป็น<b>สูตรมาตรฐาน</b> ไม่ใช่ของจริงทุกเคส จึงให้ช่วง ${BSV_LO * 100}–${BSV_HI * 100}% ถือว่าสอดคล้อง
+      · ⬆ เบิกเกิน: ของหาย/ใช้เกินสูตร/บริการไม่ได้ลง JO · ⬇ เบิกน้อย: ใช้ของทดแทน/เบิกจาก location อื่น/ไม่ได้ตัดเบิก · ❓ เบิกแต่ไม่มีบริการ: บริการนั้นไม่มีสูตรใน BOM หรือเป็นของใช้ทั่วไป</div>
+  </div>`;
+  $$('#bsvF button', box).forEach(b => b.onclick = () => { BSV.filt = b.dataset.k; BSV.showAll = false; renderBranchServices(box, co, code); });
+  const t1 = $('#bsvAll', box); if (t1) t1.onclick = () => { BSV.showAll = !BSV.showAll; renderBranchServices(box, co, code); };
+  const t2 = $('#bsvSvcAll', box); if (t2) t2.onclick = () => { BSV.showAllSvc = !BSV.showAllSvc; renderBranchServices(box, co, code); };
+  $$('.bsv-open', box).forEach(a => a.onclick = e => { e.preventDefault(); openDrawer(a.dataset.key); });
+}
+/** ยังไม่มีข้อมูลเบิกรายสาขาจาก Odoo → ยังดูบริการของสาขาจาก JO ได้ (แท็บไม่ว่างเปล่า) */
+async function renderBranchSvcList(box, co) {
+  let d; try { d = await api(`/api/branch-services?company=${encodeURIComponent(co)}`); } catch { return; }
+  if (!box || !d.branches?.length) return;
+  const rows = [...d.branches].sort((a, b) => b.sessions - a.sessions);
+  box.innerHTML = `<div class="card"><h3>🩺 บริการรายสาขาจาก JO Master <span class="muted small">อัปเดต ${fmtDate(d.meta?.ts)}</span></h3>
+    <p class="small muted">ข้อมูลเบิกจาก Odoo ยังไม่มา — ดูบริการของแต่ละสาขาไปก่อนได้ (กดชื่อสาขา) · ส่วนเทียบกับของที่เบิกจะขึ้นเองหลังบอทส่งข้อมูล</p>
+    <div class="tbl-wrap"><table><thead><tr><th>สาขา</th><th class="num">บริการ</th><th class="num">หน่วยบริการ</th></tr></thead><tbody>
+    ${rows.map(r => `<tr class="row" data-bsv="${esc(r.branch)}" style="cursor:pointer"><td><b>${esc(r.branch)}</b> <span class="muted small">${esc(r.name)}</span></td><td class="num">${fmt(r.n_services)}</td><td class="num">${fmt(r.sessions)}</td></tr>`).join('')}
+    </tbody></table></div><div id="brSvc" style="margin-top:12px"></div></div>`;
+  $$('tr[data-bsv]', box).forEach(tr => tr.onclick = () => { $$('tr[data-bsv]', box).forEach(x => x.classList.toggle('sel', x === tr)); renderBranchServices($('#brSvc', box), co, tr.dataset.bsv); });
+}
+
+
+/* ==========================================================================
+   🔗 ของพ่วง — ของที่ต้องใช้คู่กันเสมอ  (21 ก.ย. 2569)
+   --------------------------------------------------------------------------
+   เจ้าของ: "เคสขายปากกาอย่าง Wegovy / Mounjaro มันต้องมีเข็ม Needle 6, 8 ด้วย เพิ่ม feature ที่เอาของพวกนี้ไปรวมด้วย"
+
+   ทำไมต้องให้คนผูกเอง (ตรวจข้อมูลจริง backup 6 ก.ย. 2569 ก่อนทำ):
+     · BOM_COGS: สูตร Wegovy 5 เมนู มีแต่ปากกา **ไม่มีเข็มเลย** → ดึงอัตโนมัติจาก BOM ไม่ได้
+     · SLC: "Insulin Pen Needle 32G" เริ่มเบิก 0 → ~1,700/เดือน เดือนเดียวกับที่ Mounjaro (Shot) เริ่มขาย = ใช้คู่กันจริง
+     · Lumie: Wegovy ออก 823 shot/เดือน แต่เข็มออกแค่ 13 + 297 → เข็มไม่ได้ถูกเบิกออกใน Odoo ครบ
+       = ถ้าพึ่ง AVG ของเข็มอย่างเดียว ROP ของเข็มจะต่ำกว่าความจริง — นี่คือเหตุผลที่ต้องมี feature นี้
+   ratio = ของพ่วงกี่หน่วย ต่อ 1 หน่วยของตัวหลัก (ตามหน่วยที่ระบบนับ: ปากกา Shot → 1 เข็ม/shot · ปากกา pc 4 dose → 4 เข็ม/pc)
+   ใช้ 3 ที่: การ์ดหน้า SKU · หน้าโปรพิเศษ (คูปองปากกา → เข็มอัตโนมัติ) · หน้าเสนอซื้อ (สั่งปากกาแล้วเข็มพอไหม → ส่งเข้าคิวด้วย)
+   ========================================================================== */
+const rowOf = (company, code) => S.rows.find(x => (x.it.company || 'SLC') === (company || 'SLC') && x.it.code === code);
+/** ของพ่วงของสินค้าตัวนี้ (ผูกไว้ตรงๆ) → [{comp_code, ratio, note, row}] */
+function compOf(company, code) {
+  return (S.companions || []).filter(c => (c.company || 'SLC') === (company || 'SLC') && c.code === code)
+    .map(c => ({ ...c, row: rowOf(c.company, c.comp_code) }));
+}
+/** สินค้าที่ใช้ตัวนี้เป็นของพ่วง (ย้อนกลับ) → [{code, ratio, row}] */
+function compRevOf(company, code) {
+  return (S.companions || []).filter(c => (c.company || 'SLC') === (company || 'SLC') && c.comp_code === code)
+    .map(c => ({ ...c, row: rowOf(c.company, c.code) }));
+}
+/** ของพ่วงที่ต้องมี เมื่อจะสั่ง/ใช้สินค้าหลักตาม list [{company, code, qty, name}] → รวมต่อของพ่วง
+ *  short = ต้องมี − (มีอยู่ + PO ค้าง) — ไม่หัก AVG ปกติของเข็มเอง เพราะจะซ้ำกับที่ ROP ของเข็มดูอยู่แล้ว */
+function compNeeds(list) {
+  const m = new Map();
+  for (const a of list) {
+    for (const c of compOf(a.company, a.code)) {
+      const k = `${a.company || 'SLC'}|${c.comp_code}`;
+      const cur = m.get(k) || { company: a.company || 'SLC', code: c.comp_code, row: c.row, need: 0, from: [] };
+      const q = (+a.qty || 0) * (+c.ratio || 0);
+      cur.need += q; cur.from.push({ name: a.name, qty: a.qty, ratio: c.ratio, q });
+      m.set(k, cur);
+    }
+  }
+  return [...m.values()].map(n => {
+    const r = n.row?.r || {}; const have = +r.available || 0, po = +r.po || 0;
+    const short = Math.max(0, n.need - have - po);
+    return { ...n, have, po, short, order: n.row ? orderRound(n.row.it, short) : Math.ceil(short) };
+  });
+}
+/** การ์ดในหน้า SKU */
+function renderCompCard(it) {
+  const box = $('#drComp'); if (!box) return;
+  const co = it.company || 'SLC';
+  const fwd = compOf(co, it.code), rev = compRevOf(co, it.code);
+  const me = rowOf(co, it.code);
+  const head = `<h3>🔗 ของพ่วง (ใช้คู่กัน) <span class="small muted">เช่น ปากกา → เข็ม</span>
+    ${isPlanner() ? `<button class="btn btn-sm planner-only" id="drCompAdd" style="margin-left:auto">＋ ผูกของพ่วง</button>` : ''}</h3>`;
+  if (!fwd.length && !rev.length) {
+    box.innerHTML = head + `<p class="small muted" style="margin:6px 0 0">ยังไม่มีการผูก — ถ้าสินค้านี้ต้องใช้ของอื่นคู่กันเสมอ (เข็ม สาย ทิป) ผูกไว้ ระบบจะนับของพ่วงให้ทั้งหน้าโปรและหน้าเสนอซื้อ</p>`;
+  } else {
+    const avgA = +me?.r?.avg || 0;
+    box.innerHTML = head + (fwd.length ? `
+      <div class="tbl-wrap"><table class="small"><thead><tr><th>ของพ่วง</th><th class="num">ต่อ 1 ${esc(it.uom || 'หน่วย')}</th>
+        <th class="num" title="AVG ของสินค้านี้ × อัตราส่วน">ควรใช้/เดือน</th><th class="num" title="AVG จริงของของพ่วงเอง (จาก Odoo)">เบิกจริง/เดือน</th><th>สถานะของพ่วง</th><th></th></tr></thead><tbody>
+        ${fwd.map(c => { const r = c.row?.r || {}; const exp = avgA * c.ratio; const act = +r.avg || 0;
+          const pct = exp > 0 ? act / exp : null;
+          return `<tr><td>${c.row ? `<a class="comp-open" href="javascript:void 0" data-key="${esc(`${co}|${c.row.it.whs}|${c.row.it.code}`)}"><b>${esc(c.row.it.name || c.comp_code)}</b> ↗</a>` : `<b>${esc(c.comp_code)}</b> <span class="bad">ไม่พบในรายการ</span>`}
+              <div class="muted"><code>${esc(c.comp_code)}</code>${c.note ? ' · ' + esc(c.note) : ''}</div></td>
+            <td class="num">× ${fmt(c.ratio, 3)}</td>
+            <td class="num">${fmt(exp, 1)}</td>
+            <td class="num">${fmt(act, 1)}${pct !== null ? `<div class="small ${pct < 0.5 ? 'bad' : 'muted'}" title="เบิกจริง ÷ ที่ควรใช้">${fmt(pct * 100)}%${pct < 0.5 ? ' — เบิกออกไม่ครบ?' : ''}</div>` : ''}</td>
+            <td>${c.row ? `${chip(r.level)} <span class="small muted">มี ${fmt(r.available)}${r.po ? ` +PO ${fmt(r.po)}` : ''} · เหลือใช้ ${r.covDays === null || r.covDays === undefined ? '∞' : fmt(r.covDays) + ' วัน'}</span>` : '–'}</td>
+            <td>${isPlanner() ? `<button class="linkish planner-only comp-del" data-comp="${esc(c.comp_code)}" title="ลบการผูก">✕</button>` : ''}</td></tr>`; }).join('')}
+      </tbody></table></div>
+      <p class="small muted" style="margin:6px 0 0">"เบิกจริง" ต่ำกว่า "ควรใช้" มาก = ของพ่วงอาจไม่ได้ถูกเบิกออกใน Odoo ทุกครั้ง → AVG/ROP ของของพ่วงเองจะต่ำเกินจริง
+        ระบบจึงใช้ค่า "ควรใช้" นี้เป็นตัวช่วยเช็คในหน้าโปรและหน้าเสนอซื้อด้วย</p>` : '')
+      + (rev.length ? `<p class="small" style="margin:8px 0 0">↩ สินค้านี้เป็นของพ่วงของ: ${rev.map(c => c.row
+          ? `<a class="comp-open" href="javascript:void 0" data-key="${esc(`${co}|${c.row.it.whs}|${c.row.it.code}`)}">${esc(c.row.it.name || c.code)}</a> <span class="muted">(× ${fmt(c.ratio, 3)})</span>`
+          : esc(c.code)).join(' · ')}</p>` : '');
+  }
+  $$('.comp-open', box).forEach(a => a.onclick = e => { e.preventDefault(); $('#drClose').click(); openDrawer(a.dataset.key); });
+  $$('.comp-del', box).forEach(b => b.onclick = async () => {
+    try { await api('/api/companions/delete', { method: 'POST', body: { company: co, code: it.code, comp_code: b.dataset.comp } }); await reloadCompanions(); renderCompCard(it); toast('ลบการผูกแล้ว'); }
+    catch (e) { toast('ลบไม่สำเร็จ: ' + e.message, 4000); }
+  });
+  $('#drCompAdd', box)?.addEventListener('click', () => compDialog(it));
+  $$('.planner-only', box).forEach(x => x.classList.toggle('hidden', !isPlanner()));
+}
+async function reloadCompanions() {
+  const d = await api('/api/items' + (S.showAll ? '?all=1' : ''));
+  S.companions = d.companions || [];
+}
+/** กล่องผูกของพ่วง — เลือกจากสินค้าจริงของบริษัทเดียวกัน (ห้ามพิมพ์รหัสเอง) */
+function compDialog(it) {
+  const co = it.company || 'SLC';
+  const pool = S.items.filter(x => (x.company || 'SLC') === co && x.code !== it.code);
+  // ปากกา/ยาฉีด → เดาว่าของพ่วงคือเข็ม จึงเติมคำค้นให้ (แค่คำค้น ไม่ได้ผูกให้)
+  const nm = String(it.name || '').toLowerCase();
+  const guess = /pen|mounjaro|wegovy|saxenda|ozempic|tirzepatide|semaglutide|ปากกา/.test(nm) ? 'needle' : '';
+  openModal(`ผูกของพ่วงให้ “${it.name || it.code}”`, `
+    <p class="muted">ใช้ <b>${esc(it.name || it.code)}</b> 1 ${esc(it.uom || 'หน่วย')} ต้องใช้ของพ่วงกี่หน่วย (ตามหน่วยที่ระบบนับของของพ่วง)</p>
+    <div class="form"><label style="grid-column:1/-1">ค้นหาของพ่วงใน ${esc(COMPANY_LBL[co] || co)}
+      <input id="cp-q" placeholder="พิมพ์รหัสหรือชื่อ เช่น needle, เข็ม" autocomplete="off" value="${esc(guess)}"></label></div>
+    <div id="cp-list" class="mini-list" style="max-height:200px;overflow:auto;margin:6px 0"></div>
+    <div class="form">
+      <label>ของพ่วงที่เลือก<input id="cp-code" readonly placeholder="ยังไม่ได้เลือก"></label>
+      <label>จำนวนต่อ 1 ${esc(it.uom || 'หน่วย')}<input id="cp-ratio" type="number" step="0.001" min="0" value="1"></label>
+      <label style="grid-column:1/-1">หมายเหตุ<input id="cp-note" placeholder="เช่น 1 shot = 1 เข็ม · ปากกา 4 dose = 4 เข็ม"></label>
+    </div><p class="muted" id="cp-hint"></p>`,
+    [{ label: 'ยกเลิก', ghost: true }, { label: 'ผูกของพ่วง', primary: true, run: async () => {
+      const code = $('#cp-code').value, ratio = +$('#cp-ratio').value;
+      if (!code) throw new Error('ยังไม่ได้เลือกของพ่วง');
+      if (!(ratio > 0)) throw new Error('จำนวนต่อหน่วยต้องมากกว่า 0');
+      await api('/api/companions', { method: 'POST', body: { company: co, code: it.code, comp_code: code, ratio, note: $('#cp-note').value.trim() } });
+      await reloadCompanions(); toast('ผูกของพ่วงแล้ว'); renderCompCard(it);
+    } }]);
+  const draw = () => {
+    const q = $('#cp-q').value.trim().toLowerCase();
+    const hit = (q ? pool.filter(x => `${x.code} ${x.inv_id || ''} ${x.name || ''}`.toLowerCase().includes(q)) : pool).slice(0, 60);
+    $('#cp-list').innerHTML = hit.map(x => `<div class="list-row cp-pick" data-code="${esc(x.code)}" style="cursor:pointer">
+      <span class="t"><b>${esc(x.name || x.code)}</b><br><span class="muted"><code>${esc(x.code)}</code> · ${esc(x.uom || '')} · มี ${fmt(rowOf(co, x.code)?.r?.available)}</span></span></div>`).join('')
+      || '<div class="muted">ไม่เจอสินค้าที่ตรง</div>';
+    $$('.cp-pick').forEach(d => d.onclick = () => { $('#cp-code').value = d.dataset.code; const x = pool.find(p => p.code === d.dataset.code); $('#cp-hint').textContent = x ? `${x.name} · ระบบนับเป็น ${x.uom || '–'}` : ''; });
+  };
+  $('#cp-q').oninput = draw; draw();
+}
+
+
+/* ==========================================================================
+   🎪 งานพิเศษ / Event — งานประชุมวิชาการ, live demo, workshop  (22 ก.ย. 2569)
+   --------------------------------------------------------------------------
+   เจ้าของ: "มี Special Event เช่นงานประชุมวิชาการของหมอ เราต้องเสียค่า INV บางส่วนและจะไปเรียกเก็บเงิน
+             ต้องเช็คว่าของที่จะเอาไปใช้พอไหม" — เขาเคยลองใส่เป็นโปรพิเศษก่อน ซึ่งไม่เข้ากับโมเดลคูปอง × %redeem
+   งานพิเศษ = รู้รายการของแน่นอนต่อ "subject/หัตถการ" + รู้วันงาน + รู้ว่าใครรับต้นทุน (เรา / เรียกเก็บ)
+   สูตรเดียวของหน้านี้ (evNeeds): ต้องใช้ = Σ qty ทุกบรรทัดของ SKU นั้น · ขาด = max(0, ต้องใช้ − คงเหลือ − PO ค้าง)
+   · ต้นทุน = qty × items.cost (ที่มาตามป้ายต้นทุน) · ของพ่วง (🔗) เติมให้เองเหมือนหน้าโปร
+   · ตัวเลข "ใช้จริง (done)" ไว้กรอกหลังงาน → ยอดเรียกเก็บจริง = done × cost ของบรรทัด charge = bill
+   ========================================================================== */
+const EV = { data: null, ev: null, seeding: false };
+const EV_KIND = { conference: 'ประชุมวิชาการ', demo: 'Live demo / สาธิต', workshop: 'Workshop / อบรม', other: 'อื่นๆ' };
+const EV_STATUS = { planned: 'กำลังเตรียม', done: 'จบงานแล้ว', billed: 'เรียกเก็บแล้ว' };
+const EV_CHARGE = { us: 'SLC ออกเอง', bill: 'เรียกเก็บ' };
+async function loadEvents(force = false) { if (EV.data && !force) return EV.data; EV.data = await api('/api/events'); return EV.data; }
+const evLines = id => (EV.data?.lines || []).filter(l => l.event_id === id);
+const evRowOf = (co, code) => S.rows.find(x => (x.it.company || 'SLC') === (co || 'SLC') && (x.it.code === code || x.it.inv_id === code));
+
+/** รวมความต้องการต่อ SKU ของงานหนึ่ง (+ ของพ่วง) — ที่เดียว ห้ามเขียนซ้ำ */
+function evNeeds(ev) {
+  const map = new Map();
+  for (const l of evLines(ev.id)) {
+    const row = evRowOf(ev.company, l.code);
+    const key = `${ev.company}|${row ? row.it.code : l.code}`;
+    const cur = map.get(key) || { company: ev.company, code: row ? row.it.code : l.code, row, need: 0, from: [] };
+    cur.need += +l.qty || 0;
+    cur.from.push({ subject: l.subject, qty: +l.qty || 0, charge: l.charge });
+    map.set(key, cur);
+  }
+  // 🔗 ของพ่วง — ชั้นเดียว ไม่ไล่ต่อ
+  for (const v of [...map.values()]) {
+    for (const c of compOf(v.company, v.code)) {
+      const q = v.need * (+c.ratio || 0); if (!(q > 0)) continue;
+      const k = `${v.company}|${c.comp_code}`;
+      const cur = map.get(k) || { company: v.company, code: c.comp_code, row: c.row, need: 0, from: [] };
+      cur.need += q; cur.from.push({ via: v.row?.it?.name || v.code, base: v.need, ratio: +c.ratio, qty: q });
+      map.set(k, cur);
+    }
+  }
+  const out = [];
+  for (const v of map.values()) {
+    const r = v.row?.r || {}; const have = +r.available || 0, po = +r.po || 0;
+    const short = Math.max(0, v.need - have - po);
+    out.push({ ...v, it: v.row?.it || null, r, have, po, short, key: v.row ? `${v.row.it.company || 'SLC'}|${v.row.it.whs}|${v.row.it.code}` : null,
+      order: v.row ? orderRound(v.row.it, short) : Math.ceil(short), cost: +v.row?.it?.cost || 0 });
+  }
+  out.sort((a, b) => b.short - a.short || b.need - a.need);
+  return out;
+}
+/** เงิน 2 ก้อนของงาน: SLC ออกเอง vs เรียกเก็บ (ตามแผน = qty · ตามจริง = done ถ้ากรอกแล้ว) */
+function evMoney(ev) {
+  const m = { us: 0, bill: 0, usDone: 0, billDone: 0, noCost: 0, lines: 0 };
+  for (const l of evLines(ev.id)) {
+    const row = evRowOf(ev.company, l.code); const cost = +row?.it?.cost || 0;
+    if (!cost) m.noCost++;
+    const k = l.charge === 'bill' ? 'bill' : 'us';
+    m[k] += (+l.qty || 0) * cost; m[k + 'Done'] += (l.done === null || l.done === undefined ? (+l.qty || 0) : +l.done) * cost; m.lines++;
+  }
+  return m;
+}
+
+/** 💰 ยอดเงินรวมของงาน 1 งาน (22 ก.ย. 2569 — เจ้าของ: "sum ยอด amount ให้หน่อยว่าเท่าไร ใน tab งานพิเศษ") — คิดที่เดียว ใช้ทั้งการ์ด/รายชื่อ/อีเมล
+ *  needVal = Σ ต้องใช้ × ต้นทุน · shortVal = Σ ขาด × ต้นทุน · orderVal = Σ (AI แนะนำสั่ง) × ต้นทุน · us/bill จาก evMoney() */
+function evTotals(ev) {
+  const needs = evNeeds(ev), m = evMoney(ev);
+  const needVal = needs.reduce((a, n) => a + n.need * n.cost, 0);
+  const shortVal = needs.reduce((a, n) => a + n.short * n.cost, 0);
+  const orderVal = needs.reduce((a, n) => a + (n.short > 0 ? n.order * n.cost : 0), 0);
+  return { ...m, needs, needVal, shortVal, orderVal, skuN: needs.length, shortN: needs.filter(n => n.short > 0).length, noSku: needs.filter(n => !n.it).length };
+}
+/** รวมทุกงานที่ยังไม่จบ (status planned) — คืน {n, us, bill, needVal, shortVal, orderVal, noCost, shortN, byCo:{co:{...}}, evs:[{ev, t}]} */
+function evGrand(evs, includeDone = false) {
+  const g = { n: 0, us: 0, bill: 0, needVal: 0, shortVal: 0, orderVal: 0, noCost: 0, shortN: 0, byCo: {}, evs: [] };
+  for (const ev of evs) {
+    if (!includeDone && ev.status !== 'planned') continue;
+    const t = evTotals(ev); g.evs.push({ ev, t }); g.n++;
+    const co = g.byCo[ev.company] || (g.byCo[ev.company] = { n: 0, us: 0, bill: 0, needVal: 0, shortVal: 0, orderVal: 0 });
+    for (const k of ['us', 'bill', 'needVal', 'shortVal', 'orderVal']) { g[k] += t[k]; co[k] += t[k]; }
+    co.n++; g.noCost += t.noCost; g.shortN += t.shortN;
+  }
+  return g;
+}
+
+function viewEvents(el) {
+  el.innerHTML = `
+  <div class="page-head"><div><h2>งานพิเศษ / Event 🎪</h2>
+    <p class="muted">งานประชุมวิชาการ · live demo · workshop — รายการของที่ต้องเตรียมต่อหัตถการ เช็คว่าพอไหม และใครรับต้นทุน (SLC ออกเอง / เรียกเก็บ)</p></div></div>
+  <div class="callout" style="margin-bottom:14px"><b>ต่างจากโปรพิเศษยังไง</b> — โปรพิเศษคือคูปองที่ลูกค้าจะทยอยมาใช้ (ต้องเดา % ที่มาใช้)
+    ส่วนงานพิเศษ<b>รู้รายการของแน่นอน</b>ต่อ subject/หัตถการ และรู้วันงาน → คิดตรงๆ ไม่มีข้อสมมติ · ทุกบรรทัดระบุว่า <b>SLC ออกเอง</b> หรือ <b>เรียกเก็บ</b> เพื่อสรุปเป็นเงิน 2 ก้อนให้ Finance</div>
+  <div id="evBody"><div class="card"><p class="muted">กำลังโหลด…</p></div></div>`;
+  renderEvents(el);
+}
+async function renderEvents(el) {
+  const body = $('#evBody', el);
+  try { await loadEvents(); } catch (e) { body.innerHTML = `<div class="card"><p class="bad">โหลดไม่สำเร็จ: ${esc(e.message)}</p></div>`; return; }
+  const ev = EV.ev ? (EV.data.events || []).find(x => x.id === EV.ev) : null;
+  if (!ev) return renderEventList(el, body);
+  renderEvent(el, body, ev);
+}
+function renderEventList(el, body) {
+  const evs = EV.data.events || [];
+  // ใส่งานตัวอย่างให้ครั้งเดียวเมื่อยังไม่มีงานเลย (เจ้าของขอ demo 22 ก.ย. 2569) — ฝั่ง server กันซ้ำด้วยธง eventSeeded
+  if (!evs.length && isPlanner() && !EV.seeding && !EV.data?.seeded) {
+    EV.seeding = true;
+    api('/api/events/seed', { method: 'POST', body: EV_SEED_DEMO })
+      .then(async j => { if (!j.created) return; await loadEvents(true); toast('ใส่งานตัวอย่าง "ประชุมวิชาการ 3–4 ต.ค." ให้แล้ว — แก้หรือลบได้', 5000); renderEvents(el); })
+      .catch(() => {}).finally(() => { EV.seeding = false; });
+  }
+  const g = evGrand(evs);
+  const grand = evs.length ? grandCard(`💰 รวมทุกงานที่ยังไม่จบ <span class="muted">${fmt(g.n)} งาน</span>`, [
+      { l: 'SLC ออกเอง', v: fmtBaht(g.us), tip: 'Σ จำนวน × ต้นทุน ของบรรทัดที่ SLC ออกเอง' },
+      { l: 'เรียกเก็บ (คิดที่ต้นทุน)', v: fmtBaht(g.bill), tip: 'Σ จำนวน × ต้นทุน ของบรรทัดที่เรียกเก็บ' },
+      { l: 'มูลค่าวัสดุทั้งหมด', v: fmtBaht(g.needVal), tip: 'SLC ออกเอง + เรียกเก็บ + ของพ่วง' },
+      { l: 'มูลค่าของที่ยังขาด', v: fmtBaht(g.shortVal), cls: g.shortVal > 0 ? 'bad' : '', tip: 'Σ (ต้องใช้ − คงเหลือ − PO ค้าง) × ต้นทุน' },
+      { l: 'AI แนะนำให้สั่ง (มูลค่า)', v: fmtBaht(g.orderVal), tip: 'Σ จำนวนที่แนะนำสั่ง (ปัด MOQ/ทวีคูณ) × ต้นทุน' }],
+    Object.fromEntries(Object.entries(g.byCo).map(([co, x]) => [co, { fmt: `ออกเอง ${fmtBaht(x.us)} · เรียกเก็บ ${fmtBaht(x.bill)} · ขาด ${fmtBaht(x.shortVal)}` }])),
+    `${g.noCost ? `⚠ ${fmt(g.noCost)} บรรทัดไม่มีต้นทุน (ตัวเลขเงินต่ำกว่าจริง) · ` : ''}นับเฉพาะงานสถานะ “วางแผน” · ตัวเลขเดียวกับในแต่ละงาน`,
+    'evMailAll', 'ส่งอีเมลสรุปทั้งหมด') : '';
+  body.innerHTML = `
+  ${grand}
+  <div class="card-head" style="margin-bottom:10px"><button class="btn btn-primary planner-only" id="evAdd">＋ เพิ่มงาน</button></div>
+  ${evs.length ? `<div class="grid-2">${evs.map(e => {
+    const ls = evLines(e.id), t = evTotals(e), needs = t.needs, shortN = t.shortN, m = t;
+    const days = e.date_start ? pmDays(pmToday(), e.date_start) : null;
+    return `<div class="card pm-camp" data-id="${e.id}" style="cursor:pointer">
+      <h3>${esc(e.name)} <span class="chip">${esc(COMPANY_LBL[e.company] || e.company)}</span> <span class="chip">${esc(EV_STATUS[e.status] || e.status)}</span></h3>
+      <p class="muted">${esc(EV_KIND[e.kind] || e.kind || '')}${e.date_start ? ' · ' + fmtDate(e.date_start) + (e.date_end && e.date_end !== e.date_start ? ' – ' + fmtDate(e.date_end) : '') : ''}${days !== null && e.status === 'planned' ? (days >= 0 ? ` · <b>อีก ${fmt(days)} วัน</b>` : ` · <span class="bad">ผ่านมาแล้ว ${fmt(-days)} วัน</span>`) : ''}${e.venue ? ' · ' + esc(e.venue) : ''}</p>
+      <div class="facts" style="margin-top:8px">
+        <div class="fact"><span class="l">รายการของ</span><span class="v">${fmt(ls.length)}</span></div>
+        <div class="fact"><span class="l">SKU ที่จะขาด</span><span class="v ${shortN ? 'bad' : ''}">${fmt(shortN)}</span></div>
+        <div class="fact"><span class="l">SLC ออกเอง</span><span class="v">${fmtBaht(m.us)}</span></div>
+        <div class="fact"><span class="l">เรียกเก็บ</span><span class="v">${fmtBaht(m.bill)}</span></div>
+        <div class="fact" title="Σ ขาด × ต้นทุน"><span class="l">มูลค่าที่ขาด</span><span class="v ${t.shortVal > 0 ? 'bad' : ''}">${fmtBaht(t.shortVal)}</span></div>
+      </div></div>`; }).join('')}</div>`
+    : '<div class="card"><p class="muted">ยังไม่มีงาน — กด "เพิ่มงาน"</p></div>'}`;
+  $$('.pm-camp', body).forEach(c => c.onclick = () => { EV.ev = +c.dataset.id; renderEvents(el); });
+  $('#evMailAll', body)?.addEventListener('click', () => eventMail(g));
+  $('#evAdd', body)?.addEventListener('click', () => evDialog(el, null));
+  $$('.planner-only', body).forEach(x => x.classList.toggle('hidden', !isPlanner()));
+}
+function renderEvent(el, body, ev) {
+  const lines = evLines(ev.id), t = evTotals(ev), needs = t.needs, m = t;   // 💰 ยอดเงินคิดที่ evTotals() ที่เดียว (22 ก.ย. 2569)
+  const subjects = uniq(lines.map(l => l.subject || '(ไม่ระบุ)'));
+  const days = ev.date_start ? pmDays(pmToday(), ev.date_start) : null;
+  const shortVal = t.shortVal;
+  body.innerHTML = `
+  <div class="card-head" style="margin-bottom:10px">
+    <button class="btn btn-ghost" id="evBack">← กลับไปรายชื่องาน</button><span class="spacer"></span>
+    <button class="btn planner-only" id="evMail" title="ร่างอีเมลสรุปยอดงานนี้ถึง ${esc(FOCUS_TO.join(', '))}">📧 ส่งอีเมลสรุป</button>
+    <button class="btn planner-only" id="evEdit">✏️ แก้ข้อมูลงาน</button>
+    <button class="btn planner-only" id="evDel">🗑 ลบ</button></div>
+  <div class="card">
+    <h3>${esc(ev.name)} <span class="chip">${esc(COMPANY_LBL[ev.company] || ev.company)}</span> <span class="chip">${esc(EV_STATUS[ev.status] || ev.status)}</span></h3>
+    <p class="muted">${esc(EV_KIND[ev.kind] || ev.kind || '')}${ev.date_start ? ' · วันงาน ' + fmtDate(ev.date_start) + (ev.date_end && ev.date_end !== ev.date_start ? ' – ' + fmtDate(ev.date_end) : '') : ''}${days !== null ? (days >= 0 ? ` · <b>อีก ${fmt(days)} วัน</b>` : ` · ผ่านมาแล้ว ${fmt(-days)} วัน`) : ''}${ev.venue ? ' · ' + esc(ev.venue) : ''}${ev.organizer ? ' · ผู้จัด/เรียกเก็บจาก: ' + esc(ev.organizer) : ''}${ev.note ? '<br>' + esc(ev.note) : ''}</p>
+    <div class="facts" style="margin-top:10px">
+      <div class="fact"><span class="l">รายการของ</span><span class="v">${fmt(lines.length)}</span></div>
+      <div class="fact"><span class="l">SKU ที่ต้องเตรียม</span><span class="v">${fmt(needs.length)}</span></div>
+      <div class="fact" title="qty × ต้นทุน/หน่วย ของบรรทัดที่ SLC ออกเอง"><span class="l">ต้นทุนที่ SLC ออกเอง</span><span class="v">${fmtBaht(m.us)}</span></div>
+      <div class="fact" title="qty × ต้นทุน/หน่วย ของบรรทัดที่เรียกเก็บ (ตามแผน) · ยอดเรียกเก็บจริงใช้ช่อง 'ใช้จริง' หลังจบงาน"><span class="l">ยอดเรียกเก็บ (ตามแผน)</span><span class="v">${fmtBaht(m.bill)}</span>${m.billDone !== m.bill ? `<span class="small muted">ตามใช้จริง ${fmtBaht(m.billDone)}</span>` : ''}</div>
+      <div class="fact" title="Σ ต้องใช้ × ต้นทุน ทุก SKU (SLC ออกเอง + เรียกเก็บ + ของพ่วง)"><span class="l">มูลค่าวัสดุทั้งงาน</span><span class="v">${fmtBaht(t.needVal)}</span></div>
+      <div class="fact"><span class="l">มูลค่าของที่ยังขาด</span><span class="v ${shortVal > 0 ? 'bad' : ''}">${fmtBaht(shortVal)}</span></div>
+      <div class="fact" title="Σ จำนวนที่แนะนำสั่ง (ปัด MOQ/ทวีคูณ) × ต้นทุน"><span class="l">AI แนะนำให้สั่ง (มูลค่า)</span><span class="v">${fmtBaht(t.orderVal)}</span></div>
+    </div>
+    ${m.noCost ? `<div class="callout warn" style="margin-top:10px">⚠ มี <b>${fmt(m.noCost)}</b> บรรทัดที่ SKU ไม่มีต้นทุนในระบบ — ตัวเลขเงินข้างบนต่ำกว่าจริง (ดูป้าย "ไม่มีต้นทุน" ในหน้า SKU)</div>` : ''}
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="card-head"><h3>รายการของต่อ subject / หัตถการ <span class="muted">${fmt(lines.length)} บรรทัด · ${fmt(subjects.length)} subject</span></h3>
+      <span class="spacer"></span><button class="btn planner-only" id="evLineAdd">＋ เพิ่มรายการ</button></div>
+    <p class="small muted" style="margin:0 0 8px">"ใช้จริง" กรอกหลังจบงาน (ว่าง = ถือว่าใช้ตามแผน) · "ใครรับต้นทุน": <b>SLC ออกเอง</b> = ค่าใช้จ่ายของเรา · <b>เรียกเก็บ</b> = ออกใบแจ้งหนี้ให้ผู้จัด/แพทย์/subject</p>
+    ${subjects.map(sj => { const ls = lines.filter(l => (l.subject || '(ไม่ระบุ)') === sj); const proc = uniq(ls.map(l => l.procedure).filter(Boolean)).join(' · ');
+      return `<div style="margin-top:10px"><b>${esc(sj)}</b>${proc ? ` <span class="muted small">— ${esc(proc)}</span>` : ''}
+      <div class="tbl-wrap" style="margin-top:4px"><table class="small"><thead><tr><th>สินค้า</th><th class="num">จำนวน</th><th class="num">ใช้จริง</th><th>ใครรับต้นทุน</th><th class="num">ต้นทุน</th><th>หมายเหตุ</th><th></th></tr></thead><tbody>
+      ${ls.map(l => { const row = evRowOf(ev.company, l.code); const cost = +row?.it?.cost || 0;
+        return `<tr class="${row ? '' : 'row-bad'}"><td>${row ? `<a class="ev-open" href="javascript:void 0" data-key="${esc(`${row.it.company || 'SLC'}|${row.it.whs}|${row.it.code}`)}">${esc(row.it.name || l.code)} ↗</a><div class="muted" style="font-size:11px"><code>${esc(row.it.code)}</code> · ${esc(row.it.uom || '')} · มี ${fmt(row.r.available)}</div>`
+                        : `<code>${esc(l.code)}</code> <span class="bad">— ไม่พบรหัสนี้ใน ${esc(ev.company)}</span>`}</td>
+          <td class="num"><b>${fmt(l.qty, 2)}</b></td><td class="num">${l.done === null || l.done === undefined ? '<span class="muted">–</span>' : fmt(l.done, 2)}</td>
+          <td><span class="tag ${l.charge === 'bill' ? 'tag-warn' : ''}">${esc(EV_CHARGE[l.charge] || l.charge)}</span></td>
+          <td class="num">${cost ? fmtBaht((+l.qty || 0) * cost) : '<span class="muted" title="ไม่มีต้นทุน">–</span>'}</td>
+          <td class="muted">${esc(l.note || '')}</td>
+          <td><button class="btn btn-sm planner-only ev-line-edit" data-id="${l.id}">✏️</button> <button class="btn btn-sm planner-only ev-line-del" data-id="${l.id}">🗑</button></td></tr>`; }).join('')}
+      </tbody></table></div></div>`; }).join('') || '<p class="muted">ยังไม่มีรายการ</p>'}
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="card-head"><h3>ของที่ต้องเตรียมเพราะงานนี้ <span class="muted">${fmt(needs.length)} SKU</span></h3>
+      <span class="spacer"></span><button class="btn btn-primary planner-only" id="evToPr" ${needs.some(n => n.short > 0 && n.it) ? '' : 'disabled'}>🛒 ส่งของที่ขาดเข้าคิวเปิด PR</button></div>
+    <div class="tbl-wrap"><table><thead><tr><th>สินค้า <span class="small muted">(กดดู ROP / trend)</span></th><th class="num">ต้องใช้</th><th class="num">คงเหลือ</th><th class="num">PO ค้าง</th><th>พอไหม</th><th class="num">AI แนะนำให้สั่ง</th><th class="num">ใช้/เดือน (ปกติ)</th><th>ที่มา</th></tr></thead><tbody>
+      ${needs.map(n => `<tr class="${n.short > 0 ? 'row-bad' : ''}">
+        <td>${n.it ? `<a class="ev-open" href="javascript:void 0" data-key="${esc(n.key)}"><b>${esc(n.it.name || n.code)}</b> ↗</a><div class="muted"><code>${esc(n.code)}</code> · ${esc(n.it.uom || '')}</div>` : `<code>${esc(n.code)}</code> <span class="bad">— ไม่พบรหัสนี้ใน ${esc(n.company)}</span>`}</td>
+        <td class="num"><b>${fmt(n.need, 2)}</b></td><td class="num">${fmt(n.have, 1)}</td><td class="num">${fmt(n.po, 1)}</td>
+        <td>${pmVerdict(n)}</td>
+        <td class="num ${n.short > 0 ? 'bad' : ''}">${n.short > 0 ? `<b>${fmt(n.order)}</b> <span class="small muted">${esc(n.it?.uom || '')}</span>${n.cost ? `<div class="small muted">${fmtBaht(n.order * n.cost)}</div>` : ''}` : '<span class="muted">–</span>'}</td>
+        <td class="num muted">${fmt(n.r.avg, 1)}</td>
+        <td class="muted small">${n.from.map(f => f.via ? `🔗 ของพ่วงของ ${esc(f.via)}: ${fmt(f.base, 2)} × ${fmt(f.ratio, 3)}` : `${esc(f.subject || '(ไม่ระบุ)')}: ${fmt(f.qty, 2)} <span class="tag ${f.charge === 'bill' ? 'tag-warn' : ''}" style="font-size:10px">${esc(EV_CHARGE[f.charge] || '')}</span>`).join('<br>')}</td></tr>`).join('')
+        || '<tr><td colspan="8" class="muted">ยังไม่มีรายการ</td></tr>'}
+    </tbody></table></div>
+    <p class="small muted" style="margin:8px 0 0">ต้องใช้ = Σ จำนวนทุกบรรทัดของ SKU นั้น · ขาด = ต้องใช้ − คงเหลือ − PO ค้าง (ตัวเลขชุดเดียวกับหน้ารายการ SKU) · <b>ยังไม่ได้หักการใช้ปกติของสาขาระหว่างรอถึงวันงาน</b> — ถ้างานอีกหลายสัปดาห์ ให้ดูคอลัมน์ "ใช้/เดือน (ปกติ)" ประกอบ</p>
+  </div>`;
+  $('#evBack', body).onclick = () => { EV.ev = null; renderEvents(el); };
+  $('#evMail', body)?.addEventListener('click', () => eventMail(evGrand([ev], true)));
+  $('#evEdit', body)?.addEventListener('click', () => evDialog(el, ev));
+  $('#evDel', body)?.addEventListener('click', () => openModal('ลบงาน', `<p>ลบ <b>${esc(ev.name)}</b> พร้อมรายการทั้งหมด? ย้อนกลับไม่ได้</p>`,
+    [{ label: 'ยกเลิก', ghost: true }, { label: 'ลบ', primary: true, run: async () => { await api('/api/events/delete', { method: 'POST', body: { kind: 'event', id: ev.id } }); EV.ev = null; await loadEvents(true); toast('ลบแล้ว'); renderEvents(el); } }]));
+  $('#evLineAdd', body)?.addEventListener('click', () => evLineDialog(el, ev, null));
+  $$('.ev-line-edit', body).forEach(b => b.onclick = () => evLineDialog(el, ev, lines.find(l => l.id === +b.dataset.id)));
+  $$('.ev-line-del', body).forEach(b => b.onclick = async () => { await api('/api/events/delete', { method: 'POST', body: { kind: 'line', id: +b.dataset.id } }); await loadEvents(true); renderEvents(el); });
+  $$('.ev-open', body).forEach(a => a.onclick = e => { e.preventDefault(); openDrawer(a.dataset.key); });
+  $('#evToPr', body)?.addEventListener('click', () => evToQueue(ev, needs.filter(n => n.short > 0 && n.it)));
+  $$('.planner-only', body).forEach(x => x.classList.toggle('hidden', !isPlanner()));
+}
+function evDialog(el, ev) {
+  const e = ev || { company: S.f.co === 'ALL' ? 'SLC' : S.f.co, kind: 'conference', status: 'planned' };
+  openModal(ev ? 'แก้ข้อมูลงาน' : 'เพิ่มงาน', `<div class="form">
+    <label>บริษัท<select id="ev-co">${companies().map(k => `<option value="${k}"${e.company === k ? ' selected' : ''}>${esc(COMPANY_LBL[k] || k)}</option>`).join('')}</select></label>
+    <label>ประเภท<select id="ev-kind">${Object.entries(EV_KIND).map(([k, v]) => `<option value="${k}"${e.kind === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+    <label style="grid-column:1/-1">ชื่องาน<input id="ev-name" value="${esc(e.name || '')}" placeholder="เช่น งานประชุมวิชาการหมอ 3–4 ต.ค. 2569"></label>
+    <label>วันเริ่ม<input id="ev-ds" type="date" value="${esc(e.date_start || '')}"></label>
+    <label>วันจบ<input id="ev-de" type="date" value="${esc(e.date_end || '')}"></label>
+    <label>สถานที่<input id="ev-venue" value="${esc(e.venue || '')}"></label>
+    <label>ผู้จัด / เรียกเก็บจาก<input id="ev-org" value="${esc(e.organizer || '')}" placeholder="ชื่อผู้จัด แพทย์ หรือบริษัทที่จะออกใบแจ้งหนี้"></label>
+    <label>สถานะ<select id="ev-st">${Object.entries(EV_STATUS).map(([k, v]) => `<option value="${k}"${e.status === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+    <label style="grid-column:1/-1">หมายเหตุ<textarea id="ev-note" rows="2">${esc(e.note || '')}</textarea></label></div>`,
+    [{ label: 'ยกเลิก', ghost: true }, { label: 'บันทึก', primary: true, run: async () => {
+      const body = { id: ev?.id, company: $('#ev-co').value, kind: $('#ev-kind').value, name: $('#ev-name').value.trim(), date_start: $('#ev-ds').value || null, date_end: $('#ev-de').value || null,
+        venue: $('#ev-venue').value.trim(), organizer: $('#ev-org').value.trim(), status: $('#ev-st').value, note: $('#ev-note').value.trim() };
+      if (!body.name) throw new Error('ยังไม่ได้ใส่ชื่องาน');
+      const j = await api('/api/events/event', { method: 'POST', body });
+      if (!ev) EV.ev = j.id;
+      await loadEvents(true); toast('บันทึกแล้ว'); renderEvents(el);
+    } }]);
+}
+function evLineDialog(el, ev, line) {
+  const l = line || { charge: 'us', qty: 1 };
+  const co = ev.company || 'SLC';
+  const pool = S.items.filter(x => (x.company || 'SLC') === co);
+  const subjects = uniq(evLines(ev.id).map(x => x.subject).filter(Boolean));
+  openModal(line ? 'แก้รายการ' : 'เพิ่มรายการของ', `<div class="form">
+    <label>Subject / หัตถการ<input id="el-sj" list="el-sjl" value="${esc(l.subject || '')}" placeholder="เช่น Female – Subject No. 1"><datalist id="el-sjl">${subjects.map(s => `<option value="${esc(s)}">`).join('')}</datalist></label>
+    <label>ชื่อหัตถการ (ถ้ามี)<input id="el-proc" value="${esc(l.procedure || '')}" placeholder="เช่น Ladylift · PRP (O-Shot)"></label>
+    ${line ? `<label style="grid-column:1/-1">สินค้า<input id="el-code" value="${esc(l.code)}" readonly></label>` : `<label style="grid-column:1/-1">ค้นหาสินค้าใน ${esc(COMPANY_LBL[co] || co)}<input id="el-q" placeholder="พิมพ์รหัสหรือชื่อ" autocomplete="off"></label>
+      <div id="el-list" class="mini-list" style="max-height:180px;overflow:auto;grid-column:1/-1"></div><label style="grid-column:1/-1">สินค้าที่เลือก<input id="el-code" readonly placeholder="ยังไม่ได้เลือก"></label>`}
+    <label>จำนวนที่ต้องใช้<input id="el-qty" type="number" step="0.01" min="0" value="${l.qty ?? 1}"></label>
+    <label>ใช้จริง (กรอกหลังงาน)<input id="el-done" type="number" step="0.01" min="0" value="${l.done ?? ''}"></label>
+    <label>ใครรับต้นทุน<select id="el-ch">${Object.entries(EV_CHARGE).map(([k, v]) => `<option value="${k}"${(l.charge || 'us') === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+    <label>หมายเหตุ<input id="el-note" value="${esc(l.note || '')}"></label></div>`,
+    [{ label: 'ยกเลิก', ghost: true }, { label: 'บันทึก', primary: true, run: async () => {
+      const code = $('#el-code').value; if (!code) throw new Error('ยังไม่ได้เลือกสินค้า');
+      const body = { id: line?.id, event_id: ev.id, subject: $('#el-sj').value.trim(), procedure: $('#el-proc').value.trim(), company: co, code, qty: +$('#el-qty').value || 0,
+        done: $('#el-done').value === '' ? null : +$('#el-done').value, charge: $('#el-ch').value, note: $('#el-note').value.trim() };
+      await api('/api/events/line', { method: 'POST', body }); await loadEvents(true); toast('บันทึกแล้ว'); renderEvents(el);
+    } }]);
+  if (!line) {
+    const draw = () => { const q = $('#el-q').value.trim().toLowerCase();
+      const hit = (q ? pool.filter(x => `${x.code} ${x.inv_id || ''} ${x.name || ''}`.toLowerCase().includes(q)) : pool).slice(0, 60);
+      $('#el-list').innerHTML = hit.map(x => `<div class="list-row el-pick" data-code="${esc(x.code)}" style="cursor:pointer"><span class="t"><b>${esc(x.name || x.code)}</b><br><span class="muted"><code>${esc(x.code)}</code> ${esc(x.inv_id || '')} · ${esc(x.uom || '')} · มี ${fmt(evRowOf(co, x.code)?.r?.available)}</span></span></div>`).join('') || '<div class="muted">ไม่เจอ</div>';
+      $$('.el-pick').forEach(d => d.onclick = () => { $('#el-code').value = d.dataset.code; }); };
+    $('#el-q').oninput = draw; draw();
+  }
+}
+function evToQueue(ev, shorts) {
+  if (!shorts.length) return;
+  openModal('ส่งเข้าคิวเปิด PR', `<p>จะส่ง <b>${fmt(shorts.length)} รายการ</b> ที่ของขาดสำหรับงาน <b>${esc(ev.name)}</b>${ev.date_start ? ` (${fmtDate(ev.date_start)})` : ''} เข้าคิวให้บอทเปิดใบขอซื้อ</p>
+    <div class="mini-list" style="max-height:220px;overflow:auto">${shorts.map(n => `<div class="list-row"><span class="t"><b>${esc(n.it.name)}</b><br><span class="muted"><code>${esc(n.code)}</code> · ขาด ${fmt(n.short, 2)} → <b>สั่ง ${fmt(n.order)}</b> ${esc(n.it.uom || '')}</span></span></div>`).join('')}</div>`,
+    [{ label: 'ยกเลิก', ghost: true }, { label: `ส่ง ${shorts.length} รายการ`, primary: true, run: async () => {
+      const items = shorts.map(n => ({ company: n.company, whs: n.it.whs, code: n.code, inv_id: n.it.inv_id, name: n.it.name, uom: n.it.uom, supplier: n.it.supplier, qty: n.order,
+        pack_qty: n.it.pack_qty, pack_label: n.it.pack_label,
+        reason: `🎪 งาน “${ev.name}”${ev.date_start ? ' ' + ev.date_start : ''} — ${n.from.map(f => f.via ? `ของพ่วงของ ${f.via} ${fmt(f.base, 2)} × ${fmt(f.ratio, 3)}` : `${f.subject || 'ไม่ระบุ'} ${fmt(f.qty, 2)}`).join(', ')} → ต้องใช้ ${fmt(n.need, 2)} · มีอยู่ ${fmt(n.have, 1)} + PO ค้าง ${fmt(n.po, 1)} → ขาด ${fmt(n.short, 2)}` + (n.order > Math.ceil(n.short) ? ` · ปัดขึ้นเป็น ${fmt(n.order)} ตามขั้นต่ำ/ทวีคูณของผู้ขาย` : ''),
+        avail: n.have, po_out: n.po, cov_days: n.r.covDays, suggest_qty: n.order, cost: n.it.cost }));
+      const j = await api('/api/pr-queue', { method: 'POST', body: { items, note: `งาน: ${ev.name}` } });
+      toast(`ส่งเข้าคิวแล้ว ${j.n} รายการ (ชุด ${j.batch})`, 5000);
+    } }]);
+}
+/* งานตัวอย่าง — เจ้าของส่งใบเบิกของ 6 หัตถการ (Female 1–4, Male 1–2) มาให้ 22 ก.ย. 2569 · รหัสตามใบเบิก (IN… หรือ inv_id ถ้าไม่มี IN)
+   Female No.2 มีหมายเหตุในใบว่า "รายการ 1–5 Subject ซื้อเพิ่มในราคาพนักงาน ไม่เกี่ยวกับอุปกรณ์ที่ใช้ในการอบรม" → charge = bill
+   ที่เหลือตั้งเป็น SLC ออกเอง ไว้ก่อน (เจ้าของบอกจะเข้ามาตรวจเอง) */
+const EV_SEED_DEMO = {
+  company: 'SLC', name: 'งานประชุมวิชาการหมอ 3–4 ตุลาคม 2569', kind: 'conference', date_start: '2026-10-03', date_end: '2026-10-04',
+  note: 'ตัวอย่างจากใบเบิกของ 6 หัตถการ (Female Subject 1–4 · Male Subject 1–2) — จำนวนตามช่อง Demand ในใบเบิก · "ใครรับต้นทุน" ตั้งต้นเป็น SLC ออกเอง ยกเว้น Female No.2 รายการ 1–5 ที่ใบเบิกระบุว่า subject ซื้อเองในราคาพนักงาน',
+  lines: [
+    ...[['FM2-85-E18001-05', 1, 'Ladylift Ring Fiber'], ['FM1-85-G00073-04', 1, 'Disposable Vaginal Speculum S'], ['IN000002363', 3, 'Vacuum Blood Collection Tube (PRP)'], ['IN000000232', 1, 'IV Catheter 24G'],
+      ['IN000001207', 0, 'Mirror Cannula 22G — ใบเบิกระบุ 0'], ['IN000000234', 1, 'Universal Set'], ['IN000002145', 2, 'Sterile Water 10 ml']]
+      .map(([code, qty, note]) => ({ subject: 'Female – Subject No. 1', procedure: 'Ladylift · PRP Injection (O-Shot)', code, qty, charge: 'us', note })),
+    ...[['IN000000149', 10, 'Vitamin C inj.'], ['IN000000144', 2, 'FLUIMUCIL inj.'], ['IN000000225', 1, 'Infusion Set'], ['IN000000166', 1, 'NSS 0.9% 100 ml'], ['IN000000232', 1, 'IV Catheter 24G']]
+      .map(([code, qty, note]) => ({ subject: 'Female – Subject No. 2', procedure: 'Vaginal Tightening with Threads · Intimate Area Peels · Neurotoxin 50 unit', code, qty, charge: 'bill', note: note + ' — subject ซื้อเพิ่มราคาพนักงาน (ตามใบเบิก)' })),
+    ...[['IN000002551', 2, 'Ultra V Hyal Filler Medium'], ['IN000002552', 2, 'Ultra V Hyal Filler Hard'], ['FM1-85-G00073-04', 1, 'Disposable Vaginal Speculum S'], ['IN000001207', 1, 'Mirror Cannula 22G'],
+      ['IN000001208', 4, 'Mirror Cannula 23G'], ['IN000001213', 1, 'Mirror Cannula 27G'], ['IN000000234', 1, 'Universal Set'], ['IN000002145', 3, 'Sterile Water 10 ml']]
+      .map(([code, qty, note]) => ({ subject: 'Female – Subject No. 3', procedure: 'HA Filler Vaginal Augmentation · Energy-Based Vaginal Tightening (RF)', code, qty, charge: 'us', note })),
+    ...[['IN000002551', 2, 'Ultra V Hyal Filler Medium'], ['IN000002552', 2, 'Ultra V Hyal Filler Hard'], ['FM1-85-G00073-04', 1, 'Disposable Vaginal Speculum S'], ['IN000001211', 5, 'Mirror Cannula 25G'], ['IN000002145', 2, 'Sterile Water 10 ml']]
+      .map(([code, qty, note]) => ({ subject: 'Female – Subject No. 4', procedure: 'HA Filler Vaginal Augmentation · Intimate Area Rejuvenation Peels', code, qty, charge: 'us', note })),
+    ...[['IN000002363', 2, 'Vacuum Blood Collection Tube (PRP)'], ['IN000000232', 1, 'IV Catheter 24G']]
+      .map(([code, qty, note]) => ({ subject: 'Male – Subject No. 1', procedure: 'PRP Injection (P-Shot)', code, qty, charge: 'us', note })),
+    ...[['IN000002491', 1, 'Tylenol (pack of 10)'], ['IN000002632', 2.5, 'Amoxicillin/Clavulanate (pack of 4)'], ['IN000002552', 16, 'Ultra V Hyal Filler Hard'], ['IN000001207', 2, 'Mirror Cannula 22G'], ['IN000000190', 1, 'Coban 3"']]
+      .map(([code, qty, note]) => ({ subject: 'Male – Subject No. 2', procedure: 'Penile HA Filler Enhancement · Energy-Based Therapy Application', code, qty, charge: 'us', note })),
+  ],
+};
+
+// ---------- ผู้ขาย: ค่าคงที่ + ตัวช่วยเรื่องดีล ----------
+// คีย์คะแนนต้องตรงกับ VENDOR_SCORE_COLS ใน src/index.js เป๊ะๆ (ไม่งั้นบันทึกแล้วค่าหาย)
+const SCORE_KEYS = [
+  ['s_delivery', 'ส่งของตรงเวลา'],
+  ['s_price',    'ราคา / ส่วนลด'],
+  ['s_quality',  'คุณภาพของ'],
+  ['s_service',  'บริการ / ติดต่อง่าย'],
+  ['s_flex',     'ยืดหยุ่น (สั่งด่วน/แก้ของ)'],
+];
+const DEAL_LBL = { month: 'สิ้นเดือน', quarter: 'สิ้นไตรมาส', half: 'สิ้นครึ่งปี', year: 'สิ้นปี', custom: 'วันที่กำหนดเอง' };
+// เส้นตายของดีล — ถ้าทีมกรอกวันที่เองใช้วันนั้น ไม่งั้นคิดจากประเภทดีลให้อัตโนมัติ
+function dealDeadline(type, until) {
+  if (until) return String(until).slice(0, 10);
+  const d = new Date(); const y = d.getFullYear(), m = d.getMonth();
+  const end = (yy, mm) => new Date(yy, mm + 1, 0);                    // วันสุดท้ายของเดือน mm
+  let t;
+  if (type === 'month') t = end(y, m);
+  else if (type === 'quarter') t = end(y, Math.floor(m / 3) * 3 + 2);
+  else if (type === 'half') t = end(y, m < 6 ? 5 : 11);
+  else if (type === 'year') t = end(y, 11);
+  else return null;
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+}
+// เหลืออีกกี่วันถึงวันนั้น (ติดลบ = เลยมาแล้ว) · null = ไม่มีวันที่
+function daysUntil(ymd) {
+  if (!ymd) return null;
+  const t = new Date(String(ymd).slice(0, 10) + 'T00:00:00');
+  if (isNaN(t)) return null;
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  return Math.round((t - now) / 86400000);
+}
+
+// ---------- ผู้ขาย (Vendor) ----------
+// ⚠️ 19 ก.ย. 2569: เคยหายไปทั้งก้อน ทำให้หน้า #/vendors พังเงียบ (ReferenceError: VD is not defined)
+// อาการคือ กดแท็บ "ผู้ขาย" แล้วเมนูไฮไลต์ถูก แต่เนื้อหาหน้าเดิมค้างอยู่ เพราะ viewVendors() โยน error ก่อนเขียน innerHTML
+// ห้ามลบบล็อกนี้ — viewVendors / renderVendors / vendorRows / openVendor ใช้ทั้งหมด (มีเทสต์ e2e_vendors.py คุมอยู่)
+const VD = {
+  cache: null,      // { scores, docs, agg, vendorMeta } จาก GET /api/vendors
+  q: '',            // คำค้นชื่อผู้ขาย
+  sort: 'need',     // คอลัมน์ที่เรียง (ต้องตรงกับ VD_COLS[].k)
+  dir: -1,          // -1 = มากไปน้อย
+  cover: 3,         // จำนวนเดือนที่ใช้คิดในเครื่องคิดเลขดีล
+  loading: false,
+  stat: (() => { try { return localStorage.getItem('dp-vd-stat') || 'last'; } catch { return 'last'; } })(),   // สถิติราคาซื้อที่โชว์ในตาราง SKU ของผู้ขาย (22 ก.ย. 2569)
+  prices: {},       // cache ราคาซื้อรายบรรทัด: `${company}|${vendor}` → {byKey, meta}
+};
+/* ==========================================================================
+   💵 ราคาซื้อจาก PO รายบรรทัด — ในหน้าผู้ขาย (22 ก.ย. 2569)
+   เจ้าของ: "ตอนกดดู SKU ใน Vendor ขอโชว์ราคาว่าขายเท่าไร ดูสถิติว่าขึ้น/ลง/stable และเลือกดู Average, Max, Median, Min"
+   ที่มา: po_prices (บอทส่งจาก purchase.order.line ที่ยืนยันแล้ว) · unit = ราคาต่อหน่วยสินค้า ไม่รวม VAT
+   สถิติทุกตัวคิดสดฝั่งเบราว์เซอร์จากบรรทัดจริง (priceStats) — ตัวเลขตรวจย้อนได้ทุกใบใน priceHistoryDialog
+   ========================================================================== */
+const PX_STAT = { last: 'ใบล่าสุด', avg: 'เฉลี่ย', median: 'มัธยฐาน', max: 'สูงสุด', min: 'ต่ำสุด' };
+const PX_FLAT = 0.03;   // ±3% = คงที่
+const fmtPx = v => (v === null || v === undefined || isNaN(v)) ? '–' : '฿' + (+v).toLocaleString('en-US', { maximumFractionDigits: 2 });   // ราคาต่อหน่วยต้องเห็นทศนิยม (เข็ม/ml ราคาหลักหน่วย) ต่างจาก fmtBaht ที่ปัดเป็นบาทเต็ม
+const pxNorm = v => String(v || '').toLowerCase().replace(/\s+/g, ' ').trim();
+function priceStats(lines) {
+  const L = lines.filter(l => l.unit > 0).slice().sort((a, b) => (a.d || '') < (b.d || '') ? -1 : (a.d || '') > (b.d || '') ? 1 : a.line_id - b.line_id);
+  if (!L.length) return null;
+  const u = L.map(l => l.unit), srt = u.slice().sort((a, b) => a - b), n = u.length;
+  const median = n % 2 ? srt[(n - 1) / 2] : (srt[n / 2 - 1] + srt[n / 2]) / 2;
+  const last = L[n - 1], first = L[0];
+  let trend = { k: 'one', pct: null, base: null };
+  if (n >= 2) {
+    const prev = L.slice(Math.max(0, n - 4), n - 1).map(l => l.unit);   // ไม่เกิน 3 ใบก่อนหน้า
+    const base = prev.reduce((a, b) => a + b, 0) / prev.length;
+    const pct = base > 0 ? last.unit / base - 1 : 0;
+    trend = { k: pct > PX_FLAT ? 'up' : pct < -PX_FLAT ? 'down' : 'flat', pct, base, nPrev: prev.length };
+  }
+  return { n, lines: L, last: last.unit, lastD: last.d, lastPo: last.po, first: first.unit, firstD: first.d,
+    avg: u.reduce((a, b) => a + b, 0) / n, median, max: srt[n - 1], min: srt[0], qty: L.reduce((a, l) => a + (+l.qty || 0), 0), trend };
+}
+const PX_TREND = { up: ['▲ ขึ้น', 'tr-down'], down: ['▼ ลง', 'tr-up'], flat: ['→ คงที่', 'muted'], one: ['ซื้อครั้งเดียว', 'muted'] };   // ราคาขึ้น = ไม่ดี (แดง) · ลง = ดี (เขียว)
+function pxSpark(lines, w = 84, h = 22) {
+  const u = lines.map(l => l.unit); if (u.length < 2) return '';
+  const mn = Math.min(...u), mx = Math.max(...u), sp = mx - mn || 1;
+  const pts = u.map((v, i) => `${(i / (u.length - 1) * (w - 4) + 2).toFixed(1)},${(h - 3 - (v - mn) / sp * (h - 6)).toFixed(1)}`).join(' ');
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="vertical-align:middle"><polyline points="${pts}" fill="none" stroke="var(--brand)" stroke-width="1.5"/><circle cx="${pts.split(' ').pop().split(',')[0]}" cy="${pts.split(' ').pop().split(',')[1]}" r="2" fill="var(--brand)"/></svg>`;
+}
+function pxLinesFor(it, byKey) { return byKey[it.code] || byKey[it.inv_id] || []; }
+/** แยกบรรทัดของผู้ขายรายนี้ออกจากผู้ขายอื่น (ชื่อ partner ใน PO เทียบกับ items.supplier แบบไม่สนตัวพิมพ์/ช่องว่าง) */
+function pxSplit(lines, vendor) {
+  const v = pxNorm(vendor);
+  const mine = lines.filter(l => pxNorm(l.partner) === v), others = lines.filter(l => pxNorm(l.partner) !== v);
+  return { mine, others, use: mine.length ? mine : others, foreign: !mine.length && others.length > 0 };
+}
+async function renderVendorPrices(v, skus) {
+  const ck = `${v.company}|${v.vendor}`;
+  if (!VD.prices[ck]) {
+    const keys = [...new Set(skus.flatMap(x => [x.it.code, x.it.inv_id]).filter(Boolean))];
+    try {
+      const r = await api('/api/prices/query', { method: 'POST', body: { company: v.company, keys } });
+      const byKey = {};
+      for (const l of r.rows || []) (byKey[l.key] = byKey[l.key] || []).push(l);
+      VD.prices[ck] = { byKey, meta: r.meta, error: r.error || null };
+    } catch (e) { VD.prices[ck] = { byKey: {}, meta: null, error: e.message }; }
+  }
+  if (!$('#vdPriceSum')) return;   // drawer ถูกปิดไปก่อนโหลดเสร็จ
+  fillVendorPrices(v, skus);
+}
+function fillVendorPrices(v, skus) {
+  const px = VD.prices[`${v.company}|${v.vendor}`] || { byKey: {}, meta: null };
+  const cnt = { up: 0, down: 0, flat: 0, one: 0, none: 0, foreign: 0 };
+  for (const x of skus) {
+    const cellP = $(`#drawer td.vd-price[data-code="${CSS.escape(x.it.code)}"]`), cellT = $(`#drawer td.vd-trend[data-code="${CSS.escape(x.it.code)}"]`);
+    if (!cellP) continue;
+    const sp = pxSplit(pxLinesFor(x.it, px.byKey), v.vendor), st = priceStats(sp.use);
+    if (!st) { cnt.none++; cellP.innerHTML = '<span class="muted">–</span>'; cellT.innerHTML = '<span class="muted small">ไม่มี PO</span>'; continue; }
+    if (sp.foreign) cnt.foreign++;
+    cnt[st.trend.k]++;
+    const val = st[VD.stat] ?? st.last;
+    const vsCost = +x.it.cost > 0 ? (val / +x.it.cost - 1) : null;
+    cellP.innerHTML = `<a href="#" class="px-open" style="font-weight:600">${fmtPx(val)}</a>${sp.foreign ? ' <span class="tag tag-warn" style="font-size:10px" title="ไม่มี PO จากผู้ขายรายนี้ — ราคาที่เห็นมาจากผู้ขายอื่น: ' + esc([...new Set(sp.others.map(l => l.partner))].join(', ')) + '">ผู้ขายอื่น</span>' : ''}<br><span class="small muted" title="จำนวนใบ PO ที่ยืนยันแล้ว · ช่วงวันที่">${fmt(st.n)} ใบ · ${fmtDate(st.firstD)}${st.n > 1 ? ' – ' + fmtDate(st.lastD) : ''}</span>${vsCost !== null && Math.abs(vsCost) > PX_FLAT ? `<br><span class="small ${vsCost > 0 ? 'tr-down' : 'tr-up'}" title="เทียบกับต้นทุน/หน่วยที่ระบบใช้อยู่ (${fmtPx(x.it.cost)})">${vsCost > 0 ? '+' : ''}${fmt(vsCost * 100, 0)}% vs ต้นทุนในระบบ</span>` : ''}`;
+    const [lbl, cls] = PX_TREND[st.trend.k];
+    cellT.innerHTML = `<div style="display:flex;gap:8px;align-items:center"><span class="${cls}" style="white-space:nowrap" title="${st.trend.k === 'one' ? 'มีใบเดียว เทียบไม่ได้' : `ใบล่าสุด ${fmtPx(st.last)} (${fmtDate(st.lastD)}) เทียบเฉลี่ย ${st.trend.nPrev} ใบก่อนหน้า ${fmtPx(st.trend.base)}`}"><b>${lbl}</b>${st.trend.pct !== null && st.trend.k !== 'flat' ? ` <span class="small">${st.trend.pct > 0 ? '+' : ''}${fmt(st.trend.pct * 100, 1)}%</span>` : ''}</span>${pxSpark(st.lines)}</div>`;
+    cellP.querySelector('.px-open').onclick = e => { e.preventDefault(); e.stopPropagation(); priceHistoryDialog(x.it, sp, v.vendor); };
+  }
+  const sum = $('#vdPriceSum'); if (!sum) return;
+  const has = skus.length - cnt.none;
+  sum.innerHTML = px.error ? `<span class="tr-down">โหลดราคาไม่สำเร็จ: ${esc(px.error)}</span>`
+    : !has ? `ยังไม่มีราคาซื้อจาก PO สำหรับสินค้าของผู้ขายนี้${px.meta ? ' (บอทส่งราคาล่าสุด ' + fmtDate(px.meta.ts) + ')' : ' — รอบอท Auto_Approve_Odoo ส่ง "ราคาซื้อรายบรรทัด PO" (เปิด RUN.bat หลัง deploy รอบนี้)'}`
+    : `ราคาซื้อ (${esc(PX_STAT[VD.stat])}) จากบรรทัด PO ที่ยืนยันแล้ว ${px.meta ? 'ส่งจาก Odoo ' + fmtDate(px.meta.ts) : ''} · แนวโน้ม: <b class="tr-down">▲ ขึ้น ${fmt(cnt.up)}</b> · <b class="tr-up">▼ ลง ${fmt(cnt.down)}</b> · → คงที่ ${fmt(cnt.flat)} · ซื้อครั้งเดียว ${fmt(cnt.one)} · ไม่มี PO ${fmt(cnt.none)} SKU${cnt.foreign ? ` · <span class="tag tag-warn" style="font-size:10px">ผู้ขายอื่น ${fmt(cnt.foreign)}</span> (ชื่อผู้ขายในระบบไม่ตรงกับใน PO)` : ''}
+       <span class="muted">— ราคาต่อ 1 ${esc(skus[0]?.it.uom ? 'หน่วยสินค้า' : 'หน่วย')} ไม่รวม VAT · แนวโน้ม = ใบล่าสุดเทียบเฉลี่ย 3 ใบก่อน (±3% = คงที่)</span>`;
+}
+function priceHistoryDialog(it, sp, vendor) {
+  const all = [...sp.mine, ...sp.others]; const st = priceStats(sp.use);
+  if (!st) return;
+  const cost = +it.cost > 0 ? +it.cost : null;
+  const stat = (l, k) => `<div class="fact"><div class="l">${l}</div><div class="v">${fmtPx(st[k])}</div></div>`;
+  openModal(`💵 ประวัติราคาซื้อ — ${it.name}`, `
+    <div class="small muted" style="margin-bottom:8px"><span class="tag tag-co">${esc(COMPANY_LBL[it.company] || it.company || 'SLC')}</span> ${esc(it.code)} · ${esc(it.inv_id || '')} · นับเป็น <b>${esc(it.uom || '–')}</b>${cost ? ` · ต้นทุนที่ระบบใช้ ${fmtPx(cost)} ${costSrcTag(it)}` : ''}</div>
+    ${sp.foreign ? `<div class="callout warn" style="margin-bottom:8px">ไม่มี PO จาก <b>${esc(vendor)}</b> — ราคาด้านล่างมาจากผู้ขายอื่น (${esc([...new Set(sp.others.map(l => l.partner))].join(', '))}) ชื่อผู้ขายในระบบกับใน PO อาจไม่ตรงกัน</div>` : ''}
+    <div class="facts" style="margin-bottom:10px">
+      <div class="fact"><div class="l">จำนวนใบ</div><div class="v">${fmt(st.n)}</div><div class="s">${fmtDate(st.firstD)} – ${fmtDate(st.lastD)} · รวม ${fmt(st.qty)} ${esc(it.uom || '')}</div></div>
+      <div class="fact"><div class="l">ใบล่าสุด</div><div class="v">${fmtPx(st.last)}</div><div class="s">${esc(st.lastPo || '')} · ${fmtDate(st.lastD)}</div></div>
+      ${stat('เฉลี่ย', 'avg')}${stat('มัธยฐาน', 'median')}${stat('ต่ำสุด', 'min')}${stat('สูงสุด', 'max')}
+      <div class="fact"><div class="l">แนวโน้ม</div><div class="v ${PX_TREND[st.trend.k][1]}" style="font-size:16px">${PX_TREND[st.trend.k][0]}${st.trend.pct !== null ? ` ${st.trend.pct > 0 ? '+' : ''}${fmt(st.trend.pct * 100, 1)}%` : ''}</div><div class="s">${st.trend.k === 'one' ? 'มีใบเดียว' : `ล่าสุดเทียบเฉลี่ย ${st.trend.nPrev} ใบก่อน (${fmtPx(st.trend.base)})`}</div></div>
+      <div class="fact"><div class="l">ครั้งแรก → ล่าสุด</div><div class="v ${st.last > st.first * (1 + PX_FLAT) ? 'tr-down' : st.last < st.first * (1 - PX_FLAT) ? 'tr-up' : ''}" style="font-size:16px">${st.first > 0 ? (st.last / st.first - 1 > 0 ? '+' : '') + fmt((st.last / st.first - 1) * 100, 1) + '%' : '–'}</div><div class="s">${fmtPx(st.first)} → ${fmtPx(st.last)}</div></div>
+    </div>
+    <div style="margin:0 0 8px">${pxSpark(st.lines, 420, 60)}</div>
+    <div class="tbl-wrap" style="max-height:340px;overflow:auto"><table><thead><tr><th>วันที่สั่ง</th><th>ใบ PO</th><th>ผู้ขาย</th><th class="num">จำนวน</th><th class="num">ราคา/หน่วยสินค้า</th><th class="num">ราคา/หน่วยซื้อ</th><th class="num">เทียบใบก่อน</th></tr></thead>
+    <tbody>${all.slice().sort((a, b) => (b.d || '') < (a.d || '') ? -1 : (b.d || '') > (a.d || '') ? 1 : b.line_id - a.line_id).map((l, i, arr) => { const prev = arr[i + 1]; const d = prev && prev.unit > 0 ? l.unit / prev.unit - 1 : null;
+      return `<tr class="${sp.foreign || pxNorm(l.partner) === pxNorm(vendor) ? '' : 'muted'}"><td class="small">${fmtDate(l.d)}</td><td class="small">${esc(l.po || '')}</td><td class="small">${esc(l.partner || '')}${pxNorm(l.partner) !== pxNorm(vendor) ? ' <span class="tag tag-warn" style="font-size:10px">อื่น</span>' : ''}</td>
+        <td class="num small">${fmt(l.qty)}</td><td class="num"><b>${fmtPx(l.unit)}</b></td><td class="num small muted">${l.price_po ? `${fmtPx(l.price_po)}/${esc(l.uom_po || '')}` : '–'}</td>
+        <td class="num small ${d === null ? 'muted' : d > PX_FLAT ? 'tr-down' : d < -PX_FLAT ? 'tr-up' : 'muted'}">${d === null ? '–' : (d > 0 ? '+' : '') + fmt(d * 100, 1) + '%'}</td></tr>`; }).join('')}</tbody></table></div>
+    <p class="small muted" style="margin:8px 0 0">ที่มา: Odoo purchase.order.line ที่ยืนยันแล้ว (purchase/done) · ราคา/หน่วยสินค้า = ยอดบรรทัด ÷ จำนวนในหน่วยสินค้า ไม่รวม VAT · สถิติทุกตัวคิดจากแถวในตารางนี้${sp.foreign ? '' : sp.others.length ? ` · ผู้ขายอื่นอีก ${fmt(sp.others.length)} ใบ (แถวจาง) ไม่นับในสถิติ` : ''}</p>`,
+    [{ label: 'ปิด', ghost: true }]);
+}
+async function loadVendors() {
+  if (VD.loading) return VD.cache;
+  VD.loading = true;
+  try {
+    const d = await api('/api/vendors');
+    VD.cache = d;
+    // คะแนน/ดีลเก็บเข้า S ให้ vendorRows() หยิบต่อ (key = company|vendor ตัวเดียวกับที่ตารางใช้)
+    S.vendorScores = {};
+    for (const sc of (d.scores || [])) S.vendorScores[`${sc.company}|${sc.vendor}`] = sc;
+    return d;
+  } catch (e) {
+    VD.cache = { scores: [], docs: [], agg: [], vendorMeta: null, error: e.message };
+    S.vendorScores = S.vendorScores || {};
+    return VD.cache;
+  } finally { VD.loading = false; }
+}
+
+// รวมข้อมูลรายผู้ขายจาก S.rows (SKU) + คะแนน/ดีล + ประวัติเอกสาร
+function vendorRows() {
+  const co = S.f.co === 'ALL' ? null : S.f.co;
+  const by = new Map();
+  for (const x of S.rows) {
+    const c = x.it.company || 'SLC'; if (co && c !== co) continue;
+    const name = (x.it.supplier || '').trim() || '(ไม่ระบุผู้ขาย)';
+    const k = `${c}|${name}`;
+    let v = by.get(k);
+    if (!v) { v = { company: c, vendor: name, key: k, skus: [], n: 0, monthlyValue: 0, crit: 0, needQty: 0, needValue: 0, poQty: 0, poValue: 0, ltSum: 0, ltN: 0, lastOrder: '' }; by.set(k, v); }
+    v.skus.push(x); v.n++;
+    const cost = +x.it.cost || 0;
+    v.monthlyValue += (x.r.avg || 0) * cost;
+    if (x.r.level === 'red' || x.eff === 'PLAN') v.crit++;
+    v.needQty += x.r.suggestQty || 0;
+    v.needValue += x.r.suggestValue || 0;
+    v.poQty += x.r.po || 0;
+    v.poValue += (x.r.po || 0) * cost;
+    if (x.r.lt > 0) { v.ltSum += x.r.lt; v.ltN++; }
+    if (x.it.pr_date && x.it.pr_date > v.lastOrder) v.lastOrder = x.it.pr_date;
+  }
+  const aggBy = {};
+  for (const a of (VD.cache?.agg || [])) { const k = `${a.company}|${a.vendor}`; (aggBy[k] = aggBy[k] || {})[a.kind] = a; }
+  const out = [...by.values()].map(v => {
+    const sc = S.vendorScores?.[v.key] || {};
+    const vals = SCORE_KEYS.map(([k]) => sc[k] == null ? 5 : +sc[k]);     // ยังไม่เคยให้คะแนน = 5 เต็ม (ค่าตั้งต้นตามที่เจ้าของสั่ง)
+    const po = aggBy[v.key]?.PO, pr = aggBy[v.key]?.PR;
+    return {
+      ...v, sc, scores: vals, score: vals.reduce((a, b) => a + b, 0) / vals.length,
+      scored: SCORE_KEYS.some(([k]) => sc[k] != null),
+      lt: v.ltN ? v.ltSum / v.ltN : null,
+      onTime: po && po.n_rated ? po.n_on_time / po.n_rated : null,
+      avgLate: po ? po.avg_late : null,
+      poDocs: po ? po.n : null, prDocs: pr ? pr.n : null,
+      spend24: po ? po.amount : null,
+      dealType: sc.deal_type || '', dealPct: +sc.deal_pct || 0,
+      deadline: sc.deal_type ? dealDeadline(sc.deal_type, sc.deal_until) : null,
+    };
+  });
+  const q = VD.q.toLowerCase().trim();
+  return q ? out.filter(v => v.vendor.toLowerCase().includes(q)) : out;
+}
+const VD_COLS = [
+  { k: 'vendor', label: 'ผู้ขาย', get: v => v.vendor, render: v => `<b>${esc(v.vendor)}</b>${v.dealType ? ` <span class="tag tag-po" title="มีดีลส่วนลด ${v.dealPct}% (${DEAL_LBL[v.dealType] || v.dealType})">🎁 ${fmt(v.dealPct)}%</span>` : ''}` },
+  { k: 'n', label: 'SKU', num: true, get: v => v.n, render: v => fmt(v.n) },
+  { k: 'monthlyValue', label: 'มูลค่าใช้/เดือน', num: true, get: v => v.monthlyValue, render: v => v.monthlyValue ? fmtBaht(v.monthlyValue) : '<span class="muted">–</span>', title: 'ค่าเฉลี่ยการใช้ต่อเดือน × ต้นทุนต่อหน่วย รวมทุก SKU ของผู้ขายนี้ — ใช้จัดลำดับความสำคัญ' },
+  { k: 'crit', label: 'วิกฤต', num: true, get: v => v.crit, render: v => v.crit ? `<span class="tag tag-crit">${v.crit}</span>` : '<span class="muted">0</span>', title: 'จำนวน SKU ที่สีแดงหรือสถานะ PLAN' },
+  { k: 'need', label: 'ต้องสั่งรอบนี้', num: true, get: v => v.needValue, render: v => v.needValue ? `<b>${fmtBaht(v.needValue)}</b><br><span class="small muted">${fmt(v.needQty)} หน่วย</span>` : '<span class="muted">–</span>', title: 'รวมมูลค่าที่ระบบแนะนำให้สั่งตอนนี้ของ SKU ทั้งหมดจากผู้ขายนี้' },
+  { k: 'po', label: 'PO ค้างรับ', num: true, get: v => v.poValue, render: v => v.poValue ? `${fmtBaht(v.poValue)}<br><span class="small muted">${fmt(v.poQty)} หน่วย</span>` : '<span class="muted">–</span>' },
+  { k: 'onTime', label: 'ส่งตรงเวลา', num: true, get: v => v.onTime ?? -1, render: v => v.onTime == null ? '<span class="muted" title="ยังไม่มีประวัติ PO จาก Odoo — ให้บอทส่งข้อมูลก่อน">–</span>' : `<span class="${v.onTime >= .9 ? 'tr-up' : v.onTime < .7 ? 'tr-down' : ''}">${fmt(v.onTime * 100)}%</span><br><span class="small muted">${v.poDocs} ใบ${v.avgLate != null ? ` · ช้าเฉลี่ย ${fmt(v.avgLate)} วัน` : ''}</span>`, title: 'สัดส่วนใบ PO ที่ของมาถึงไม่เกินวันที่นัด (จากประวัติ 24 เดือนใน Odoo)' },
+  { k: 'lt', label: 'LT เฉลี่ย', num: true, get: v => v.lt ?? 9999, render: v => v.lt == null ? '<span class="muted">–</span>' : `${fmt(v.lt)} วัน` },
+  { k: 'score', label: 'คะแนน', num: true, get: v => v.score, render: v => `<span title="${SCORE_KEYS.map(([k, l], i) => `${l} ${v.scores[i]}`).join(' · ')}">${'★'.repeat(Math.round(v.score))}${'☆'.repeat(5 - Math.round(v.score))}</span><br><span class="small ${v.scored ? 'muted' : 'tr-down'}">${fmt(v.score, 1)}/5${v.scored ? '' : ' · ยังไม่ให้คะแนน'}</span>` },
+];
+function viewVendors(el) {
+  const ready = !!VD.cache;
+  el.innerHTML = `
+  <div class="page-head"><div><h2>ผู้ขาย / Vendor</h2><p class="muted">ใครขายอะไรให้เรา ของค้างเท่าไร ส่งตรงเวลาแค่ไหน และมีดีลอะไรที่ควรใช้</p></div>
+    <div style="display:flex;gap:8px"><button class="btn" id="vdCsv">⇩ Export CSV</button></div></div>
+  <div class="toolbar">${coSeg()}<input type="search" id="vdq" placeholder="ค้นหาชื่อผู้ขาย…" value="${esc(VD.q)}"></div>
+  <div id="vdDeals"></div>
+  <div id="vdKpi" class="kpis"></div>
+  <div class="tbl-wrap" id="vdTbl">${ready ? '' : '<div class="muted" style="padding:14px">กำลังโหลด…</div>'}</div>
+  <p class="small muted" style="margin-top:10px">ที่มา: ชื่อผู้ขายและต้นทุนมาจาก Odoo (ผูกกับสินค้าแต่ละตัว) · ตัวเลข "ต้องสั่งรอบนี้" คำนวณจากสูตรเดียวกับหน้ารายการ SKU ทุกประการ · คะแนนและเงื่อนไขดีลเป็นค่าที่ทีมกรอกเอง${VD.cache?.vendorMeta ? ' · ประวัติ PR/PO จาก Odoo ณ ' + Object.values(VD.cache.vendorMeta).map(m => fmtDate(m.ts)).join(', ') : ' · <b>ยังไม่มีประวัติ PR/PO จาก Odoo</b> (คอลัมน์ “ส่งตรงเวลา” จะว่างจนกว่าบอทจะส่งข้อมูล)'}</p>`;
+  bindCoSeg(el, () => viewVendors(el));
+  $('#vdq', el).oninput = e => { VD.q = e.target.value; renderVendors(el); };
+  $('#vdCsv', el).onclick = () => exportVendorCsv(vendorRows());
+  if (!ready) loadVendors().then(() => renderVendors(el)); else renderVendors(el);
+}
+function renderVendors(el) {
+  const rows = vendorRows();
+  const col = VD_COLS.find(c => c.k === VD.sort) || VD_COLS[4];
+  rows.sort((a, b) => { const x = col.get(a), y = col.get(b); return x === y ? 0 : (x > y ? 1 : -1) * VD.dir; });
+  // --- แถบดีลที่ใกล้หมดเวลา ---
+  const deals = rows.filter(v => v.dealType && v.deadline).map(v => ({ ...v, left: daysUntil(v.deadline) }))
+    .filter(v => v.left != null && v.left >= 0 && v.left <= 120).sort((a, b) => a.left - b.left);
+  $('#vdDeals', el).innerHTML = deals.length ? deals.map(v => `
+    <div class="callout ${v.left <= 14 ? 'warn' : ''}" style="margin-bottom:10px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+      <span style="font-size:22px">🎁</span>
+      <div style="flex:1;min-width:240px"><b>${esc(v.vendor)}</b> — ส่วนลด <b>${fmt(v.dealPct)}%</b> ถ้าสั่งก่อน <b>${fmtDate(v.deadline)}</b>
+        <span class="tag ${v.left <= 14 ? 'tag-crit' : 'tag-po'}">เหลือ ${v.left} วัน</span>
+        ${v.sc.deal_note ? `<div class="small muted">${esc(v.sc.deal_note)}</div>` : ''}</div>
+      <div class="small" style="text-align:right">ถ้าสั่งตามที่ระบบแนะนำตอนนี้<br><b>${fmtBaht(v.needValue)}</b> → ประหยัด <b class="tr-up">${fmtBaht(v.needValue * v.dealPct / 100)}</b></div>
+      <button class="btn btn-sm btn-primary" data-deal="${esc(v.key)}">คิดให้ละเอียด →</button>
+    </div>`).join('') : '';
+  $$('[data-deal]', el).forEach(b => b.onclick = () => openVendor(b.dataset.deal, 'deal'));
+  // --- KPI ---
+  const sum = (f) => rows.reduce((a, v) => a + (f(v) || 0), 0);
+  const rated = rows.filter(v => v.onTime != null);
+  $('#vdKpi', el).innerHTML = `
+    <div class="kpi"><div class="l">ผู้ขายทั้งหมด</div><div class="v">${fmt(rows.length)}</div><div class="s">${fmt(sum(v => v.n))} SKU</div></div>
+    <div class="kpi"><div class="l">ต้องสั่งรอบนี้</div><div class="v">${fmtBaht(sum(v => v.needValue))}</div><div class="s">${rows.filter(v => v.needValue > 0).length} ผู้ขาย</div></div>
+    <div class="kpi"><div class="l">PO ค้างรับ</div><div class="v">${fmtBaht(sum(v => v.poValue))}</div><div class="s">${rows.filter(v => v.poValue > 0).length} ผู้ขาย</div></div>
+    <div class="kpi"><div class="l">ส่งตรงเวลาเฉลี่ย</div><div class="v">${rated.length ? fmt(rated.reduce((a, v) => a + v.onTime, 0) / rated.length * 100) + '%' : '–'}</div><div class="s">${rated.length ? `จาก ${rated.length} ผู้ขายที่มีประวัติ` : 'ยังไม่มีประวัติจาก Odoo'}</div></div>`;
+  // --- ตาราง ---
+  $('#vdTbl', el).innerHTML = `<table><thead><tr>${VD_COLS.map(c => `<th data-k="${c.k}" class="${c.num ? 'num' : ''} ${VD.sort === c.k ? 'sorted' : ''}" title="${esc(c.title || '')}">${c.label}${VD.sort === c.k ? (VD.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(v => `<tr class="row" data-key="${esc(v.key)}">${VD_COLS.map(c => `<td class="${c.num ? 'num' : ''}">${c.render(v)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${VD_COLS.length}" class="muted">ไม่พบผู้ขาย</td></tr>`}</tbody></table>`;
+  $$('#vdTbl th', el).forEach(th => th.onclick = () => { const k = th.dataset.k; if (VD.sort === k) VD.dir *= -1; else { VD.sort = k; VD.dir = -1; } renderVendors(el); });
+  $$('#vdTbl tr.row', el).forEach(tr => tr.onclick = () => openVendor(tr.dataset.key));
+}
+function exportVendorCsv(rows) {
+  const head = ['Company', 'Vendor', 'SKU', 'Monthly usage value', 'Critical SKU', 'Need now (qty)', 'Need now (value)',
+    'PO outstanding (qty)', 'PO outstanding (value)', 'On-time %', 'Avg late days', 'PO docs 24m', 'PR docs 24m',
+    'Avg LT', 'Score', ...SCORE_KEYS.map(([, l]) => l), 'Deal', 'Deal %', 'Deal note', 'Note'];
+  const lines = [head.join(',')].concat(rows.map(v => [v.company, v.vendor, v.n, Math.round(v.monthlyValue), v.crit,
+    Math.round(v.needQty), Math.round(v.needValue), Math.round(v.poQty), Math.round(v.poValue),
+    v.onTime == null ? '' : Math.round(v.onTime * 100), v.avgLate == null ? '' : Math.round(v.avgLate),
+    v.poDocs ?? '', v.prDocs ?? '', v.lt == null ? '' : Math.round(v.lt), v.score.toFixed(1), ...v.scores,
+    DEAL_LBL[v.dealType] || '', v.dealPct || '', v.sc.deal_note || '', v.sc.note || ''
+  ].map(x => `"${String(x ?? '').replace(/"/g, '""')}"`).join(',')));
+  const url = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = `vendors_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+// ---------- หน้ารายละเอียดผู้ขาย (ใช้ drawer เต็มจอตัวเดียวกับ SKU) ----------
+function openVendor(key, focus) {
+  const v = vendorRows().find(x => x.key === key); if (!v) return;
+  const dr = $('#drawer'); dr.classList.remove('hidden'); $('#drawerBackdrop').classList.remove('hidden');
+  const ro = !isPlanner();
+  const docs = (VD.cache?.docs || []).filter(d => d.company === v.company && (d.vendor || '') === v.vendor);
+  const po = docs.filter(d => d.kind === 'PO'), pr = docs.filter(d => d.kind === 'PR');
+  const skus = v.skus.slice().sort((a, b) => (b.r.suggestValue || 0) - (a.r.suggestValue || 0) || (b.r.avg * (+b.it.cost || 0)) - (a.r.avg * (+a.it.cost || 0)));
+  dr.innerHTML = `
+  <div class="drawer-head"><div><div class="small muted"><span class="tag tag-co">${esc(COMPANY_LBL[v.company] || v.company)}</span> ผู้ขาย · ${fmt(v.n)} SKU${v.lt != null ? ` · Lead time เฉลี่ย ${fmt(v.lt)} วัน` : ''}</div>
+    <h2>${esc(v.vendor)}</h2>
+    <div class="small muted">มูลค่าการใช้ ${fmtBaht(v.monthlyValue)}/เดือน${v.spend24 ? ` · ยอดสั่งซื้อ 24 เดือน ${fmtBaht(v.spend24)}` : ''}${v.onTime != null ? ` · ส่งตรงเวลา ${fmt(v.onTime * 100)}%` : ''}</div></div>
+    <button class="btn btn-ghost" id="drClose" title="ปิด (หรือกดปุ่ม Esc)">✕ ปิด</button></div>
+  <div class="drawer-inner">
+  <div class="kpis" style="margin-bottom:4px">
+    <div class="kpi"><div class="l">ต้องสั่งรอบนี้</div><div class="v" style="color:${v.needValue ? 'var(--critical)' : 'inherit'}">${fmtBaht(v.needValue)}</div><div class="s">${fmt(v.needQty)} หน่วย · ${skus.filter(x => x.r.suggestQty > 0).length} SKU</div></div>
+    <div class="kpi"><div class="l">PO ค้างรับ</div><div class="v">${fmtBaht(v.poValue)}</div><div class="s">${fmt(v.poQty)} หน่วย</div></div>
+    <div class="kpi"><div class="l">SKU วิกฤต</div><div class="v" style="color:${v.crit ? 'var(--critical)' : 'inherit'}">${fmt(v.crit)}</div><div class="s">จาก ${fmt(v.n)} SKU</div></div>
+    <div class="kpi"><div class="l">คะแนนรวม</div><div class="v">${fmt(v.score, 1)}<span class="muted" style="font-size:.6em">/5</span></div><div class="s">${v.scored ? 'ทีมให้คะแนนแล้ว' : 'ยังใช้ค่าตั้งต้น 5'}</div></div>
+  </div>
+  <div class="dgrid">
+  <div class="dcol">
+    <div class="card" style="margin-top:12px" id="vdDeal"></div>
+    <div class="card" style="margin-top:12px"><div class="card-head"><h3 style="margin:0">📦 สินค้าที่ซื้อจากผู้ขายนี้ <span class="small muted">${fmt(v.n)} SKU · เรียงตามมูลค่าที่ต้องสั่ง</span></h3>
+      <label class="small" style="display:flex;gap:6px;align-items:center;white-space:nowrap">💵 ราคาซื้อที่โชว์ <select id="vdStat">${Object.entries(PX_STAT).map(([k, l]) => `<option value="${k}" ${VD.stat === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+      <div id="vdPriceSum" class="small muted" style="margin:6px 0 8px">กำลังโหลดราคาซื้อจาก PO…</div>
+      <div class="tbl-wrap" style="max-height:560px;overflow:auto"><table><thead><tr><th>สถานะ</th><th>SKU</th><th class="num">ใช้/เดือน</th><th class="num">คงเหลือ</th><th class="num">PO ค้าง</th><th class="num">แนะนำสั่ง</th><th class="num" title="ราคาต่อ 1 หน่วยสินค้า (หน่วยเดียวกับที่ระบบนับ) จากบรรทัด PO ที่ยืนยันแล้วใน Odoo ไม่รวม VAT — เลือกสถิติได้ที่กล่องด้านบน · กดที่ราคาเพื่อดูประวัติทุกใบ">ราคาซื้อ/หน่วย</th><th title="เทียบราคาใบล่าสุดกับค่าเฉลี่ยของ 3 ใบก่อนหน้า: ต่างเกิน ±3% = ขึ้น/ลง ไม่เกิน = คงที่">แนวโน้มราคา</th></tr></thead>
+      <tbody>${skus.map(x => `<tr class="row" data-sku="${esc((x.it.company || 'SLC') + '|' + x.it.whs + '|' + x.it.code)}">
+        <td>${chip(x.r.level)}</td>
+        <td><b class="small">${esc(x.it.code)}</b><br><span class="small muted">${esc(String(x.it.name || '').slice(0, 44))}</span></td>
+        <td class="num">${fmt(x.r.avg, 1)}</td><td class="num">${fmt(x.r.available)}</td>
+        <td class="num">${x.r.po ? `<span class="tag tag-po">${fmt(x.r.po)}</span>` : '<span class="muted">–</span>'}</td>
+        <td class="num">${x.r.suggestQty ? `<b>${fmt(x.r.suggestQty)}</b> <span class="small muted">${esc(x.it.uom || '')}</span>${packText(x.it, x.r.suggestQty) ? `<br><span class="small" style="color:var(--blue-700)">${packText(x.it, x.r.suggestQty)}</span>` : ''}<br><span class="small muted">${fmtBaht(x.r.suggestValue)}</span>` : '<span class="muted">–</span>'}</td>
+        <td class="num vd-price" data-code="${esc(x.it.code)}"><span class="muted small">…</span></td><td class="vd-trend" data-code="${esc(x.it.code)}"></td></tr>`).join('')}</tbody></table></div>
+      <p class="small muted" style="margin:8px 0 0">คลิกแถวเพื่อเปิดหน้ารายละเอียดของ SKU นั้น · คลิกที่ราคาเพื่อดูประวัติราคาทุกใบ</p></div>
+  </div>
+  <div class="dcol">
+    <div class="card" style="margin-top:12px"><h3>⭐ คะแนนผู้ขาย <span class="small muted">(ทีมให้เอง · เต็ม 5)</span></h3>
+      <p class="small muted" style="margin:0 0 10px">ยังไม่มีสูตรคำนวณอัตโนมัติ — ค่าตั้งต้นคือ <b>5 ทุกด้าน</b> ให้ทีมปรับเอง${v.onTime != null ? `<br>ข้อมูลอ้างอิง: ส่งตรงเวลาจริง <b>${fmt(v.onTime * 100)}%</b> จาก ${v.poDocs} ใบ PO${v.avgLate != null ? ` · ช้าเฉลี่ย ${fmt(v.avgLate)} วัน` : ''}` : ''}</p>
+      <form id="vdScoreForm" onsubmit="return false"><div class="form">
+        ${SCORE_KEYS.map(([k, l]) => `<label><span>${l}</span><select name="${k}" ${ro ? 'disabled' : ''}>${[5, 4, 3, 2, 1, 0].map(n => `<option value="${n}" ${String(v.sc[k] == null ? 5 : +v.sc[k]) === String(n) ? 'selected' : ''}>${n} ${'★'.repeat(n)}</option>`).join('')}</select></label>`).join('')}
+        <label class="full"><span>หมายเหตุเกี่ยวกับผู้ขาย</span><input name="note" maxlength="500" value="${esc(v.sc.note || '')}" ${ro ? 'disabled' : ''}></label>
+      </div></form>
+      <h3 style="margin-top:18px">🎁 ดีล / ส่วนลดพิเศษ</h3>
+      <p class="small muted" style="margin:0 0 10px">เช่น Galderma ให้ส่วนลดถ้าสั่งก่อนสิ้นไตรมาส — กรอกไว้แล้วระบบจะนับถอยหลังและคิดให้ว่าควรดึงของอะไรมาสั่งก่อน</p>
+      <form id="vdDealForm" onsubmit="return false"><div class="form">
+        <label><span>ประเภทดีล</span><select name="deal_type" ${ro ? 'disabled' : ''}>
+          <option value="" ${!v.dealType ? 'selected' : ''}>ไม่มีดีล</option>
+          ${Object.entries(DEAL_LBL).map(([k, l]) => `<option value="${k}" ${v.dealType === k ? 'selected' : ''}>สั่งก่อน${l}</option>`).join('')}</select></label>
+        <label><span>ส่วนลด (%)</span><input type="number" name="deal_pct" min="0" max="100" step="0.5" value="${v.sc.deal_pct ?? ''}" ${ro ? 'disabled' : ''}></label>
+        <label><span>ยอดสั่งขั้นต่ำ (บาท)</span><input type="number" name="deal_min" min="0" value="${v.sc.deal_min ?? ''}" ${ro ? 'disabled' : ''}></label>
+        <label><span>เส้นตาย <span class="small muted">(ว่าง = คิดจากประเภทดีลให้เอง)</span></span><input type="date" name="deal_until" value="${esc(v.sc.deal_until || '')}" ${ro ? 'disabled' : ''}></label>
+        <label class="full"><span>เงื่อนไข / หมายเหตุของดีล</span><input name="deal_note" maxlength="500" value="${esc(v.sc.deal_note || '')}" placeholder="เช่น ลด 7% ถ้าสั่งครบ 500,000 ก่อนสิ้นไตรมาส" ${ro ? 'disabled' : ''}></label>
+      </div></form>
+      ${ro ? '' : `<div class="form-actions" style="margin-top:12px"><button class="btn btn-primary" id="vdSave">💾 บันทึกคะแนนและดีล</button></div>`}
+      <div class="small muted" style="margin-top:8px">${v.sc.updated_by ? `แก้ล่าสุดโดย <b>${esc(v.sc.updated_by)}</b> · ${fmtDate(v.sc.updated_at)}` : 'ยังไม่เคยมีใครบันทึก'}</div>
+    </div>
+    <div class="card" style="margin-top:12px"><h3>📜 ประวัติ PR / PO <span class="small muted">24 เดือนล่าสุด</span></h3>
+      ${docs.length ? `<div class="small muted" style="margin-bottom:8px">PO ${po.length} ใบ${v.spend24 ? ` รวม ${fmtBaht(v.spend24)}` : ''} · PR ${pr.length} ใบ</div>
+      <div class="tbl-wrap" style="max-height:420px;overflow:auto"><table><thead><tr><th>เลขที่</th><th>วันที่สั่ง</th><th>สถานะ</th><th class="num">มูลค่า</th><th>รับของ</th></tr></thead>
+      <tbody>${docs.slice(0, 200).map(d => `<tr><td><span class="tag ${d.kind === 'PR' ? '' : 'tag-po'}">${esc(d.kind)}</span> <span class="small">${esc(d.doc_no)}</span></td>
+        <td class="small">${fmtDate(d.date_order)}</td><td class="small">${esc(d.state || '')}</td>
+        <td class="num small">${d.amount ? fmtBaht(d.amount) : '–'}</td>
+        <td class="small">${d.date_done ? `${fmtDate(d.date_done)} ${d.on_time ? '<span class="tr-up">ตรงเวลา</span>' : d.on_time === 0 ? `<span class="tr-down">ช้า ${fmt(d.late_days)} วัน</span>` : ''}` : d.date_planned ? `<span class="muted">นัด ${fmtDate(d.date_planned)}</span>` : '<span class="muted">–</span>'}</td></tr>`).join('')}</tbody></table></div>`
+        : `<p class="small muted" style="margin:0">ยังไม่มีประวัติ PR/PO จาก Odoo สำหรับผู้ขายนี้<br>ให้รันโปรแกรม <b>Auto_Approve_Odoo</b> เพื่อส่งข้อมูลเข้ามา (ดูคู่มือ) — ตารางอื่นๆ ในหน้านี้ใช้งานได้ตามปกติ</p>`}
+    </div>
+  </div></div></div>`;
+  const close = () => { document.removeEventListener('keydown', onEsc); dr.classList.add('hidden'); $('#drawerBackdrop').classList.add('hidden'); };
+  const onEsc = e => { if (e.key === 'Escape' && !dr.classList.contains('hidden') && !document.querySelector('.bulk-wrap')) close(); };   // Esc ปิดกล่อง openModal ที่ซ้อนอยู่ก่อน ไม่ปิดแผงนี้พร้อมกัน
+  document.addEventListener('keydown', onEsc);
+  $('#drClose').onclick = close; $('#drawerBackdrop').onclick = close;
+  $$('#drawer tr[data-sku]').forEach(tr => tr.onclick = () => { close(); openDrawer(tr.dataset.sku); });
+  renderDealCalc(v);
+  renderVendorPrices(v, skus);
+  $('#vdStat').onchange = e => { VD.stat = e.target.value; try { localStorage.setItem('dp-vd-stat', VD.stat); } catch {} fillVendorPrices(v, skus); };
+  if (!ro) $('#vdSave').onclick = async () => {
+    const body = {};
+    for (const [k, val] of new FormData($('#vdScoreForm')).entries()) body[k] = val;
+    for (const [k, val] of new FormData($('#vdDealForm')).entries()) body[k] = val;
+    try {
+      await api(`/api/vendors/${encodeURIComponent(v.company)}/${encodeURIComponent(v.vendor)}`, { method: 'PUT', body });
+      await loadVendors(); toast('บันทึกแล้ว ✓'); close(); route();
+    } catch (e) { toast('บันทึกไม่สำเร็จ: ' + e.message); }
+  };
+  if (focus === 'deal') setTimeout(() => $('#vdDeal')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200);
+}
+// เครื่องคิด "ดีลสิ้นไตรมาส" — ถ้าจะสั่งตุนก่อนเส้นตาย ควรสั่งอะไรเท่าไร คุ้มไหม และจะบวมแค่ไหน
+function renderDealCalc(v) {
+  const box = $('#vdDeal'); if (!box) return;
+  const deadline = v.deadline, left = daysUntil(deadline);
+  if (!v.dealType) {
+    box.innerHTML = `<h3>🎁 ดีล / ส่วนลดพิเศษ</h3><p class="small muted" style="margin:0">ยังไม่ได้ตั้งเงื่อนไขดีลของผู้ขายนี้ — กรอกที่การ์ด "🎁 ดีล / ส่วนลดพิเศษ" ทางขวา แล้วระบบจะคำนวณให้ว่าควรดึงของอะไรมาสั่งก่อนเส้นตาย</p>`;
+    return;
+  }
+  const g = S.global, cover = VD.cover;
+  // ของที่ควรดึงมาสั่งก่อนเส้นตาย = สั่งให้พอใช้ถึง (Lead time + cover เดือน) แทนที่จะสั่งแค่รอบปกติ
+  const items = v.skus.map(x => {
+    const r = x.r, it = x.it, cost = +it.cost || 0;
+    if (!(r.daily > 0)) return null;
+    const target = r.daily * (r.lt + cover * 30) + r.safety;
+    const need = orderRound(it, Math.max(0, target - r.position));
+    if (!need) return null;
+    const after = (r.position + need) / r.daily / 30;
+    const l = lotsOf(it);
+    // เสี่ยงหมดอายุ: ของที่มีอยู่ตอนนี้ยังมีล็อตใกล้หมดอายุค้างอยู่ แล้วยังจะตุนเพิ่มจนครอบคลุมนานกว่าที่ล็อตนั้นจะหมดอายุ
+    const dExp = l && l.min_exp ? lotDays(l.min_exp) : null;
+    const expRisk = !!(l && (l.soon_qty > 0 || l.expired_qty > 0) && dExp != null && after * 30 > dExp);
+    return { x, need, value: need * cost, extra: need - (r.suggestQty || 0), after, dExp,
+             over: after > (g.maxMonths || 6), expRisk };
+  }).filter(Boolean).sort((a, b) => b.value - a.value);
+  const total = items.reduce((a, i) => a + i.value, 0);
+  const save = total * (v.dealPct || 0) / 100;
+  const normal = v.needValue, extra = Math.max(0, total - normal);
+  // เงินที่จ่ายเร็วขึ้นไม่ได้หายไป แค่จ่ายก่อนกำหนด — ต้นทุนจริงคือ "ดอกเบี้ยของเงินก้อนนั้นระหว่างที่จม"
+  // ของทยอยถูกใช้จนหมด เงินจึงจมเฉลี่ยประมาณครึ่งหนึ่งของช่วงที่ตุน → ผลตอบแทนต่อปี = (ส่วนลด ÷ เงินที่จ่ายเร็วขึ้น) ÷ (เดือนที่จมเฉลี่ย ÷ 12)
+  const holdMonths = Math.max(0.5, cover / 2);
+  const roi = extra > 0 ? (save / extra) / (holdMonths / 12) : null;
+  const minOk = !v.sc.deal_min || total >= +v.sc.deal_min;
+  const over = items.filter(i => i.over), expR = items.filter(i => i.expRisk);
+  box.innerHTML = `<h3>🎁 ดีล ${esc(DEAL_LBL[v.dealType] || v.dealType)} — ส่วนลด ${fmt(v.dealPct)}%
+      ${left != null ? `<span class="tag ${left <= 14 ? 'tag-crit' : 'tag-po'}">เหลือ ${left} วัน (ถึง ${fmtDate(deadline)})</span>` : ''}</h3>
+    ${v.sc.deal_note ? `<p class="small" style="margin:0 0 10px">${esc(v.sc.deal_note)}</p>` : ''}
+    <div class="form" style="margin:10px 0 14px"><label><span>สั่งให้พอใช้ถึงกี่เดือน <span class="small muted">(นอกเหนือจาก Lead time)</span></span>
+      <select id="vdCover">${[1, 2, 3, 4, 6].map(n => `<option value="${n}" ${cover === n ? 'selected' : ''}>${n} เดือน</option>`).join('')}</select></label></div>
+    <div class="stock-grid">
+      <div title="รวมมูลค่าถ้าสั่งตามแผนตุนนี้">ต้องสั่งรวม<b>${fmtBaht(total)}</b><span class="small muted">${items.length} SKU</span></div>
+      <div title="ส่วนลดที่จะได้จากดีล">ส่วนลดที่ได้<b class="tr-up">${fmtBaht(save)}</b><span class="small muted">${fmt(v.dealPct)}% ของยอดสั่ง</span></div>
+      <div title="ส่วนที่สั่งเกินจากแผนปกติ = เงินที่ต้องจ่ายเร็วขึ้น">จ่ายเร็วขึ้น<b>${fmtBaht(extra)}</b><span class="small muted">แผนปกติ ${fmtBaht(normal)}</span></div>
+      <div title="ส่วนลดที่ได้ เทียบกับเงินที่ต้องจ่ายเร็วขึ้นและระยะเวลาที่เงินจม — เอาไปเทียบกับต้นทุนเงินของบริษัทได้ตรงๆ">ผลตอบแทน (ต่อปี)<b class="${roi == null ? '' : roi >= 0.12 ? 'tr-up' : roi < 0.06 ? 'tr-down' : ''}">${roi == null ? '—' : fmt(roi * 100) + '%'}</b><span class="small muted">เงินจมเฉลี่ย ~${fmt(holdMonths, 1)} เดือน</span></div>
+    </div>
+    ${!minOk ? `<div class="callout warn" style="margin-top:12px">⚠ ยอดสั่ง ${fmtBaht(total)} <b>ยังไม่ถึงขั้นต่ำ ${fmtBaht(+v.sc.deal_min)}</b> ของดีลนี้ — ต้องเพิ่มอีก ${fmtBaht(+v.sc.deal_min - total)} หรือเพิ่มเดือนที่ครอบคลุม</div>` : ''}
+    ${over.length ? `<div class="callout warn" style="margin-top:12px">⚠ <b>${over.length} SKU</b> จะมีของเกินเพดาน ${g.maxMonths} เดือนหลังรับของ (มูลค่า ${fmtBaht(over.reduce((a, i) => a + i.value, 0))}) — ${over.slice(0, 5).map(i => esc(i.x.it.code)).join(', ')}${over.length > 5 ? ` และอีก ${over.length - 5}` : ''}</div>` : ''}
+    ${expR.length ? `<div class="callout crit" style="margin-top:12px">⛔ <b>${expR.length} SKU</b> มีล็อตใกล้/เลยวันหมดอายุค้างอยู่แล้ว และแผนตุนนี้จะครอบคลุมนานกว่าที่ล็อตนั้นจะหมดอายุ — เสี่ยงใช้ไม่ทัน ควรเคลียร์ของเก่าก่อน: ${expR.slice(0, 5).map(i => `${esc(i.x.it.code)} (หมดอายุใน ${fmt(i.dExp)} วัน)`).join(', ')}${expR.length > 5 ? ` และอีก ${expR.length - 5}` : ''}</div>` : ''}
+    <div class="tbl-wrap" style="max-height:420px;overflow:auto;margin-top:12px"><table><thead><tr><th>SKU</th><th class="num">แผนปกติ</th><th class="num">แผนตุน</th><th class="num">มูลค่า</th><th class="num">ครอบคลุมหลังรับ</th></tr></thead>
+      <tbody>${items.slice(0, 120).map(i => `<tr class="row" data-sku="${esc((i.x.it.company || 'SLC') + '|' + i.x.it.whs + '|' + i.x.it.code)}">
+        <td><b class="small">${esc(i.x.it.code)}</b><br><span class="small muted">${esc(String(i.x.it.name || '').slice(0, 40))}</span></td>
+        <td class="num small">${fmt(i.x.r.suggestQty)}</td>
+        <td class="num"><b>${fmt(i.need)}</b> <span class="small muted">${esc(i.x.it.uom || '')}</span>${packText(i.x.it, i.need) ? `<br><span class="small" style="color:var(--blue-700)">${packText(i.x.it, i.need)}</span>` : ''}${i.extra > 0 ? `<br><span class="small tr-up">+${fmt(i.extra)}</span>` : ''}</td>
+        <td class="num small">${fmtBaht(i.value)}</td>
+        <td class="num small ${i.over ? 'tr-down' : ''}">${fmt(i.after, 1)} เดือน${i.expRisk ? ' ⛔' : i.over ? ' ⚠' : ''}</td></tr>`).join('') || `<tr><td colspan="5" class="muted">ไม่มี SKU ที่ต้องสั่งเพิ่มในแผนนี้</td></tr>`}</tbody></table></div>
+    <div class="small muted" style="margin-top:10px"><b>วิธีคิด</b> — แผนตุน = ใช้/วัน × (Lead time + ${cover} เดือน) + safety stock − (คงเหลือ + PO ค้าง) แล้วปัดตาม MOQ/ทวีคูณ · ใช้สูตรและค่าตั้งเดียวกับหน้ารายการ SKU ทุกประการ<br>
+      <b>"จ่ายเร็วขึ้น"</b> = เงินที่ต้องจ่ายรอบนี้แทนที่จะทยอยจ่ายเดือนถัดๆ ไป ไม่ใช่เงินที่เสียเปล่า · <b>ผลตอบแทนต่อปี</b> = (ส่วนลด ÷ เงินที่จ่ายเร็วขึ้น) ÷ (${fmt(holdMonths, 1)} เดือน ÷ 12)
+      → <b>เทียบกับต้นทุนเงินของบริษัท</b> ถ้าสูงกว่าก็คุ้ม ถ้าต่ำกว่าอย่าตุน · ตัวเลขนี้<b>ยังไม่รวม</b>ความเสี่ยงของหมดอายุ ค่าเก็บรักษา และพื้นที่คลัง ซึ่งต้องชั่งใจเพิ่มเอง</div>`;
+  $('#vdCover').onchange = e => { VD.cover = +e.target.value; renderDealCalc(v); };
+  $$('#vdDeal tr[data-sku]').forEach(tr => tr.onclick = () => { $('#drClose').click(); openDrawer(tr.dataset.sku); });
+}
+
+// ============================================================
+//  VIEW: Expiry — แท็บ "⏳ วันหมดอายุ" (lot ทุกตัวจาก sku_lots ที่ใกล้หมดอายุ)
+// ============================================================
+const XP = { co: null, days: '180', loc: '', q: '', risk: false, cache: null, year: '' };   // year = ปีที่หมดอายุ (พ.ศ. แสดงผล / ค.ศ. ในข้อมูล) · '' = ทุกปี   // state ของแท็บ (คงอยู่ระหว่างสลับหน้า) · cache = ผลล่าสุดจาก /api/lots
+const XP_DAYS = [['expired', 'หมดอายุแล้วเท่านั้น'], ['30', '≤ 30 วัน'], ['90', `≤ ${LOT_WARN_DAYS} วัน`], ['180', `≤ ${LOT_WATCH_DAYS} วัน`], ['365', '≤ 1 ปี'], ['all', 'ทุก lot']];
+// หา SKU ใน dp ที่ตรงกับแถว lot — code (SLC-MASTER-INV) ก่อน ไม่เจอค่อย inv_id (= product_code ของ Odoo)
+function rowOfLot(l) {
+  const co = l.company || 'SLC';
+  return S.rows.find(x => (x.it.company || 'SLC') === co && l.code && x.it.code === l.code)
+    || S.rows.find(x => (x.it.company || 'SLC') === co && l.product_code && x.it.inv_id === l.product_code) || null;
+}
+// ============================================================
+//  🛒 เสนอซื้อ (AI) — 18 ก.ย. 2569
+// ============================================================
+// เจ้าของสั่ง: "AI ประเมินแล้วว่าสินค้า xxx ขายแน่นอน ให้มีปุ่มกดเปิด PR อัตโนมัติใน Odoo"
+// ทางที่เลือก: **dp ไม่คุยกับ Odoo เอง** (คุยไม่ได้ด้วย) → หน้านี้ทำหน้าที่ "ตะกร้า" เท่านั้น
+//   คนเลือก/แก้จำนวนที่นี่ → ส่งเข้าคิว (`pr_queue`) → บอท Auto_Approve_Odoo ดึงไปให้คน **กดยืนยันอีกจังหวะ**
+//   → เปิด PR เป็น **ร่าง (draft)** ใน Odoo → ส่งเลขที่ PR กลับมา
+//   = โครงเดียวกับ Auto Approve PR/PO ที่ใช้อยู่ ทุกการเขียนเข้า Odoo ต้องมีคนกด
+// หน้านี้ **ใช้ค่าพยากรณ์ AI เสมอ** แม้สวิตช์ "DP-Forecast" ในหน้าตั้งค่าจะยังปิดอยู่ (ตั้งใจ — ให้ลองดูก่อนเปิดใช้ทั้งระบบ)
+const PR = { q: '', co: null, conf: 'good', lvl: '', sel: new Set(), qty: new Map(), tab: 'propose', queue: null, loading: false, sort: 'urgent', dir: -1 };
+const FC_OK_SEG = /^(Smooth|Intermittent)/i;
+const CONF_LBL = { high: 'สูง', mid: 'ปานกลาง', low: 'ต่ำ', none: 'ไม่มีค่าพยากรณ์' };
+const PRQ_LBL = { queued: 'รอบอทหยิบ', sent: 'บอทหยิบไปแล้ว', done: 'เปิด PR แล้ว', failed: 'ล้มเหลว', cancelled: 'ยกเลิก' };
+const PRQ_TAG = { queued: 'tag-po', sent: 'tag-warn', done: '', failed: 'tag-crit', cancelled: '' };
+
+// ประเมินด้วยค่าพยากรณ์ AI (บังคับเปิด) — ยังเรียก evaluate() ตัวเดียวกับทั้งระบบ ไม่มีสูตรซ้อนใน app.js
+function aiEval(it) {
+  const cfg = mergeSettings(S.global, it.s);
+  return evaluate(it, it.u, { ...cfg, useForecast: true, useForecastSafety: true }, S.asOf ? new Date(S.asOf) : new Date());
+}
+// "AI มั่นใจแค่ไหนว่าของตัวนี้จะขายจริง" — อิงผล backtest ล้วน ไม่ใช่ความรู้สึก
+//   กลุ่ม Erratic/Lumpy → backtest ได้ความแม่นยำ 38% และ −5% ตามลำดับ = ใช้ค่าพยากรณ์ตรงๆ ไม่ได้
+//   fc_mult = ตัวคูณเผื่อ conformal · ยิ่งต่ำ แปลว่าความคลาดเคลื่อนของกลุ่มนั้นแคบ = เชื่อได้มากกว่า
+function confOf(it) {
+  const seg = String(it.fc_seg || ''), mult = (it.fc_mult === null || it.fc_mult === undefined) ? null : +it.fc_mult;
+  // ⚠️ 19 ก.ย. 2569 — เคยเช็ค `!it.fc_month` ตรงนี้ด้วย ทำให้หน้าเสนอซื้อว่างเปล่าทั้งหน้า
+  // ที่มา: push_to_dp.py มี --month ค่าปริยายเป็น '' → dp เก็บ fc_month = '' → ทุก SKU ตกเป็น 'none'
+  // ตัวเลขพยากรณ์ที่ส่งมาไม่ได้ผิด แค่ไม่ได้บอกว่าเป็นของเดือนไหน จึงไม่ใช่เหตุผลที่จะทิ้งทั้งแถว
+  // (ฝั่งเซิร์ฟเวอร์เติมเดือนถัดไปให้แล้วถ้าไม่ได้ส่งมา — ตรงนี้กันไว้อีกชั้นสำหรับข้อมูลเก่าที่ค้างอยู่)
+  if (it.fc_next === null || it.fc_next === undefined)
+    return { k: 'none', why: 'โมเดลยังไม่ได้ส่งค่าพยากรณ์ของ SKU นี้มา' };
+  if (!FC_OK_SEG.test(seg))
+    return { k: 'low', why: `กลุ่ม ${seg || 'ไม่ทราบ'} — backtest บอกว่ากลุ่มนี้พยากรณ์ไม่แม่น ใช้กฎ min–max แทน` };
+  const win = (it.u || []).slice(-12), nz = win.filter(v => v > 0).length;
+  if (nz < 6) return { k: 'low', why: `ใช้จริงแค่ ${nz} เดือนจาก 12 เดือนล่าสุด — ประวัติสั้นเกินกว่าจะเชื่อ` };
+  if (/^Smooth/i.test(seg) && nz >= 10 && mult !== null && mult <= 2.2)
+    return { k: 'high', why: `ใช้สม่ำเสมอ ${nz}/12 เดือน · กลุ่ม Smooth (backtest 78.9%) · ตัวคูณเผื่อแค่ ${fmt(mult, 2)}×` };
+  if (mult === null || mult <= 3.5)
+    return { k: 'mid', why: `ใช้ ${nz}/12 เดือน · กลุ่ม ${seg.split(' ')[0]}${mult !== null ? ` · ตัวคูณเผื่อ ${fmt(mult, 2)}×` : ''}` };
+  return { k: 'low', why: `ตัวคูณเผื่อสูงถึง ${fmt(mult, 2)}× — ความคลาดเคลื่อนในอดีตกว้างมาก` };
+}
+function proposeRows() {
+  const co = PR.co || S.f.co;
+  const q = PR.q.trim().toLowerCase();
+  const out = [];
+  for (const it of S.items) {
+    if (co !== 'ALL' && (it.company || 'SLC') !== co) continue;
+    if (it.active === 'INACTIVE') continue;
+    const cf = confOf(it);
+    if (cf.k === 'none') continue;
+    if (PR.conf === 'good' && cf.k === 'low') continue;
+    if (PR.conf === 'high' && cf.k !== 'high') continue;
+    const r = aiEval(it);
+    if (!(r.suggestQty > 0)) continue;
+    if (PR.lvl && r.level !== PR.lvl) continue;
+    if (q && !(`${it.code} ${it.inv_id || ''} ${it.name} ${it.supplier || ''}`.toLowerCase().includes(q))) continue;
+    const old = evalOf(S.rows.find(x => x.it === it) || { r: {} });
+    out.push({ it, r, cf, old, key: selKey(it), value: (+it.cost || 0) * r.suggestQty });
+  }
+  if (PR.sort === 'urgent' && PR.dir === -1) {
+    // ค่าเริ่มต้น: วิกฤตก่อน แล้วค่อยเรียงด้วยมูลค่าในระดับเดียวกัน — ของแพงที่จะหมดพร้อมกันควรได้ความสนใจก่อน
+    out.sort((a, b) => (LEVELS[a.r.level].order - LEVELS[b.r.level].order) || (b.value - a.value));
+    return out;
+  }
+  const col = PR_COLS.find(c => c.k === PR.sort);
+  const f = col ? col.get : (x => x.value);
+  out.sort((a, b) => { const x = f(a), y = f(b); return x === y ? 0 : (x > y ? 1 : -1) * PR.dir; });
+  return out;
+}
+const prQty = x => { const v = PR.qty.get(x.key); return v === undefined ? x.r.suggestQty : v; };
+function prReason(x) {
+  const { it, r } = x;
+  const avg12 = r.avgHist, fc = r.fc;
+  const d = fc > 0 && avg12 > 0 ? Math.round((fc / avg12 - 1) * 100) : null;
+  return [
+    r.covDays === null ? 'ไม่มีการใช้' : `ของที่มีพอใช้อีก ${fmt(r.covDays)} วัน (LT ${fmt(r.lt)} วัน)`,
+    `AI คาดเดือนหน้าใช้ ${fmt(fc)} ${it.uom || ''}`.trim() + (d === null ? '' : ` (${d >= 0 ? '+' : ''}${d}% เทียบเฉลี่ย 12 เดือน)`),
+    `เหลือ ${fmt(r.available)} + PO ค้าง ${fmt(r.po)}`,
+    x.cf.why,
+  ].join(' · ');
+}
+
+/* ==========================================================================
+   🎁 โปรพิเศษ / แคมเปญ — "ความต้องการที่ผูกพันแล้ว" (committed demand)  19 ก.ย. 2569
+   --------------------------------------------------------------------------
+   ทำไมต้องมี: คูปองที่ขายในไลฟ์คือของที่ถูกจองไว้แล้วแต่ยังไม่ถูกเบิก
+   โมเดลพยากรณ์เรียนจากการเบิกย้อนหลัง มันจะเห็นก็ต่อเมื่อลูกค้ามา redeem แล้ว = สายไป
+   หน้านี้ **ไม่ใช่การพยากรณ์** เป็นการคำนวณตรงๆ จากจำนวนคูปองจริง
+   ========================================================================== */
+/* ==========================================================================
+   📊 KPI · 💡 บันทึกสิ่งที่พบ · 😊 เสียงจากหน้างาน  (19 ก.ย. 2569)
+   --------------------------------------------------------------------------
+   หลักการ: ตัวเลขทุกตัวในหน้า KPI คำนวณจาก S.rows ชุดเดียวกับหน้ารายการ SKU
+   ห้ามเขียนสูตรใหม่ที่นี่ (กฎข้อ 1 ของโปรเจกต์) · KPI เป็นภาพนิ่ง จึงต้องเก็บ
+   snapshot รายวันถึงจะทำ trend ได้ — เก็บผ่าน POST /api/kpi/snapshot
+   ========================================================================== */
+const KP = { data: null, loaded: false, tab: 'kpi', saving: false };
+// ⚠️ ต้องมี `loaded` แยกจาก `data` — เทสต์จับได้ 19 ก.ย. 2569 (รอบเย็น)
+// เพราะ fillBundledMetrics() สร้าง KP.data ขึ้นมาเองได้ (ใส่ผล backtest สำรองลงไป)
+// ถ้า loadKpi() เช็คแค่ `if (KP.data)` มันจะคิดว่าโหลดเสร็จแล้วตั้งแต่ยังไม่เคยยิง /api/kpi เลยสักครั้ง
+// → หน้า KPI จะว่างเปล่าตลอดกาลโดยไม่มี error ให้เห็น
+
+/** KPI ณ วันนี้ของบริษัทหนึ่ง — คืนค่าที่เอาไปเก็บ snapshot ได้ตรงๆ */
+function kpiNow(co) {
+  const rows = S.rows.filter(x => (co === 'ALL' || (x.it.company || 'SLC') === co) && x.it.active !== 'INACTIVE');
+  const moving = rows.filter(x => (x.r.avg || 0) > 0);          // เฉพาะของที่มีการใช้จริง
+  const outNow = moving.filter(x => (x.r.available || 0) <= 0);  // ของหมดจริง ณ ตอนนี้
+  const red = rows.filter(x => x.r.level === 'red').length;
+  const stockValue = rows.reduce((a, x) => a + (x.r.available || 0) * (+x.it.cost || 0), 0);
+  const useValue = moving.reduce((a, x) => a + (x.r.avg || 0) * (+x.it.cost || 0), 0);   // มูลค่าที่ใช้ต่อเดือน
+  let expVal = 0, soonVal = 0;
+  for (const x of rows) {
+    const l = lotsOf(x.it); if (!l) continue;
+    const cost = +x.it.cost || 0;
+    expVal += (+l.expired_qty || 0) * cost;
+    soonVal += (+l.soon_qty || 0) * cost;
+  }
+  return {
+    skus: rows.length, moving: moving.length, outNow: outNow.length, red,
+    fillPct: moving.length ? Math.round((moving.length - outNow.length) / moving.length * 1000) / 10 : null,
+    stockValue: Math.round(stockValue), useValue: Math.round(useValue),
+    dosDays: useValue > 0 ? Math.round(stockValue / useValue * 30) : null,
+    expiredValue: Math.round(expVal), soonValue: Math.round(soonVal),
+  };
+}
+
+/** ดึงตัวเลข FVA จาก metrics.json ที่ push เข้ามา — "กระบวนการเราดีกว่าเดามั่วแค่ไหน" */
+function fvaRows(m) {
+  const o = m?.overall; if (!o) return null;
+  const pick = (k, label, note) => o[k] ? { key: k, label, note, acc: o[k].Accuracy, bias: o[k].Bias, mase: o[k].MASE } : null;
+  return [
+    pick('p50', 'โมเดลของเรา', 'ค่าที่ใช้จริงใน dp'),
+    pick('ml', 'ML อย่างเดียว', 'ยังไม่รวม calibration'),
+    pick('naive', 'เดาว่าเดือนหน้า = เดือนนี้', 'เส้นฐานที่ต้องชนะให้ได้'),
+    pick('ma3_b', 'เฉลี่ย 3 เดือน', ''),
+    pick('avg12', 'เฉลี่ย 12 เดือน', 'สูตรเดิมของ dp'),
+  ].filter(Boolean);
+}
+
+async function loadKpi(force = false) {
+  if (KP.loaded && !force) return KP.data;
+  const d = await api('/api/kpi?days=180');
+  KP.data = { ...(KP.data || {}), ...d };     // ของสดทับของสำรอง แต่ไม่ล้างคีย์อื่นที่เคยใส่ไว้
+  KP.loaded = true;
+  if (d.fcMetrics?.by_origin) KP.data.fcMetricsBundled = null;   // มีของสดแล้ว ป้าย "ฝังมากับเว็บ" ต้องหายไป
+  await fillBundledMetrics();
+  return KP.data;
+}
+// ⚠️ 19 ก.ย. 2569 (รอบเย็น) — บทเรียนราคาแพง: เคยวางการเรียก fillBundledMetrics() ไว้ "หลัง" api('/api/kpi')
+// ใน loadKpi() เท่านั้น · พอ /api/kpi ล้ม (เน็ตสะดุด / D1 ชนโควตา / 500) ทั้งบรรทัดถูกโยนทิ้ง
+// → ผลสำรองที่ฝังมากับเว็บก็ไม่ถูกโหลดตามไปด้วย ทั้งที่มันเป็นไฟล์นิ่งที่ไม่เกี่ยวกับฐานข้อมูลเลย
+// เจ้าของจึงยังเห็น "ยังไม่มีผล backtest" ทั้งที่ deploy ไฟล์ไปแล้ว
+// กฎ: **ตัวสำรองห้ามผูกชะตากับตัวหลัก** — ต้องโหลดได้เองโดยไม่สน endpoint ไหนทั้งสิ้น
+// และเทสต์ต้องล้าง fcMetrics ใน D1 ก่อนเสมอ ไม่งั้นจะผ่านเพราะของสด ไม่ใช่เพราะตัวสำรองทำงาน (เคยผ่านแบบนั้นมาแล้ว)
+// ---------- ผล backtest สำรองที่ฝังมากับเว็บ ----------
+// ⚠️ 19 ก.ย. 2569: เจ้าของเปิดแท็บ "ความแม่นของ AI" แล้วเจอข้อความ "ยังไม่มีผล backtest — ลากไฟล์ metrics.json มาวาง"
+// ทั้งที่ไฟล์อยู่ในเครื่องตัวเองมาตลอด · การบังคับให้นำเข้าเองก่อนถึงจะเห็นกราฟ = ฟีเจอร์ที่ไม่มีใครได้ใช้
+// จึงฝังผลรอบล่าสุดไว้ที่ public/data/metrics.json ให้กราฟขึ้นทันทีหลัง deploy
+// **ลำดับความสำคัญ: ของที่นำเข้าผ่านหน้า KPI (อยู่ใน D1) ชนะเสมอ** ตัวฝังใช้เฉพาะตอนที่ D1 ยังว่าง
+// และต้องติดป้ายบอกที่มาทุกครั้ง ห้ามทำเนียนว่าเป็นข้อมูลสด (กฎ "ทุกอย่างต้องมีที่มาที่ไป")
+let _bundled;                       // undefined = ยังไม่เคยลองโหลด · null = ลองแล้วไม่มี · object = ได้ผลมาแล้ว
+async function fillBundledMetrics() {
+  if (KP.data?.fcMetrics?.by_origin) return;              // มีของสดแล้ว ไม่ต้องใช้ตัวสำรอง
+  if (_bundled === undefined) {                           // ยิงเน็ตครั้งเดียวต่อการเปิดหน้าเว็บ แต่ "ยัดค่า" ได้ทุกครั้งที่เรียก
+    _bundled = null;
+    try {
+      const r = await fetch('/data/metrics.json', { cache: 'no-cache' });
+      if (r.ok) {
+        const ct = r.headers.get('content-type') || '';
+        // ⚠️ wrangler ตั้ง not_found_handling = single-page-application ไว้
+        // ไฟล์ที่ไม่มีจริงจะได้ index.html กลับมาพร้อมสถานะ 200 — เช็คแค่ r.ok ไม่พอ ต้องดูชนิดด้วย
+        if (ct.includes('json')) { const m = await r.json(); if (m && m.by_origin) _bundled = m; }
+      }
+    } catch (e) { /* ไม่มีไฟล์ก็ปล่อยว่างตามเดิม */ }
+  }
+  if (!_bundled) return;
+  KP.data = KP.data || {};
+  KP.data.fcMetrics = _bundled;
+  KP.data.fcMetricsTs = null;
+  KP.data.fcMetricsBundled = _bundled._bundled || { ts: '', src: 'public/data/metrics.json' };
+}
+
+function viewKpi(el) {
+  el.innerHTML = `
+  <div class="page-head"><div><h2>KPI ทีม Demand Planning 📊</h2>
+    <p class="muted">ตัวเลขที่ใช้วัดว่าทีมทำงานได้ดีแค่ไหน — ทุกตัวคำนวณจากสูตรชุดเดียวกับหน้ารายการ SKU</p></div>${coSeg()}</div>
+  <div id="kpBody"><div class="card"><p class="muted">กำลังโหลด…</p></div></div>`;
+  bindCoSeg(el, () => viewKpi(el));
+  renderKpi(el);
+}
+
+async function renderKpi(el) {
+  const body = $('#kpBody', el);
+  try { await loadKpi(); } catch (e) { body.innerHTML = `<div class="card"><p class="bad">โหลดไม่สำเร็จ: ${esc(e.message)}</p></div>`; return; }
+  const co = S.f.co, now = kpiNow(co);
+  const d = KP.data;
+  const snaps = (d.snapshots || []).filter(s => co === 'ALL' || s.company === co);
+  const today = new Date().toISOString().slice(0, 10);
+  const surv = (d.surveys || []).filter(s => co === 'ALL' || s.company === co);
+  const so = (d.stockouts || []).filter(s => co === 'ALL' || s.company === co);
+  const soOpen = so.filter(s => s.status === 'open');
+  const d30 = new Date(Date.now() - 30 * 86400000).toISOString();
+  const so30 = so.filter(s => (s.created_at || '') >= d30);
+  const surv90 = surv.filter(s => (s.created_at || '') >= new Date(Date.now() - 90 * 86400000).toISOString());
+  const avgScore = surv90.length ? surv90.reduce((a, s) => a + (+s.score || 0), 0) / surv90.length : null;
+  const fva = fvaRows(d.fcMetrics);
+
+  const card = (icon, label, value, sub, cls = '') => `<div class="kpi-card ${cls}">
+    <div class="l">${icon} ${esc(label)}</div><div class="v">${value}</div><div class="s muted">${sub}</div></div>`;
+
+  body.innerHTML = `
+  <div class="kpi-grid">
+    ${card('📦', 'ของขาดตอนนี้', `${fmt(now.outNow)} <small class="muted">SKU</small>`,
+      `จากของที่มีการใช้ ${fmt(now.moving)} ตัว · fill rate ${now.fillPct === null ? '–' : now.fillPct + '%'}`, now.outNow ? 'bad' : '')}
+    ${card('🔴', 'วิกฤต (ของจะหมดก่อนของใหม่มา)', `${fmt(now.red)} <small class="muted">SKU</small>`, 'ของที่ต้องสั่งวันนี้', now.red ? 'warn' : '')}
+    ${card('💰', 'เงินจมในสต็อก', fmtBaht(now.stockValue),
+      now.dosDays === null ? 'ยังคำนวณไม่ได้' : `พอใช้อีก ~${fmt(now.dosDays)} วัน · ใช้เดือนละ ${fmtBaht(now.useValue)}`)}
+    ${card('⏳', 'ของหมดอายุแล้ว (มูลค่า)', fmtBaht(now.expiredValue),
+      `ใกล้หมดอายุ ≤90 วันอีก ${fmtBaht(now.soonValue)}`, now.expiredValue > 0 ? 'bad' : '')}
+    ${card('🚨', 'ของขาดจนทำงานไม่ได้ (30 วัน)', `${fmt(so30.length)} <small class="muted">ครั้ง</small>`,
+      soOpen.length ? `ยังค้างอยู่ ${fmt(soOpen.length)} เรื่อง` : 'ไม่มีเรื่องค้าง', soOpen.length ? 'bad' : '')}
+    ${card('😊', 'ความพึงพอใจหน้างาน (90 วัน)', avgScore === null ? '–' : `${fmt(avgScore, 1)}<small class="muted">/10</small>`,
+      surv90.length ? `จาก ${fmt(surv90.length)} คำตอบ` : 'ยังไม่มีใครตอบ — ส่งลิงก์หน้า “เสียงจากหน้างาน” ให้ทีม')}
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="card-head"><h3>🎯 โมเดลของเราดีกว่าการเดามั่วแค่ไหน <span class="muted">(Forecast Value Added)</span></h3>
+      <span class="spacer"></span>
+      ${d.fcMetricsTs ? `<span class="muted small">ข้อมูล ณ ${fmtDate(d.fcMetricsTs)}</span>` : ''}
+      <label class="btn btn-sm planner-only">📄 วางไฟล์ metrics.json<input type="file" id="kpMetrics" accept=".json" class="hidden"></label></div>
+    ${fva ? `<p class="muted">คำถามเดียวที่ KPI ตัวนี้ตอบ: <b>“กระบวนการพยากรณ์ของเรา เพิ่มค่าจากการเดาง่ายๆ ได้จริงไหม”</b>
+      ถ้าโมเดลชนะ “เดือนหน้า = เดือนนี้” ไม่ขาด แปลว่ายังไม่คุ้มกับความซับซ้อนที่เพิ่มมา</p>
+    <div class="tbl-wrap"><table><thead><tr><th>วิธีพยากรณ์</th><th class="num">ความแม่น</th><th class="num">ดีกว่าเดามั่ว</th><th class="num">เอนขึ้น/ลง</th><th></th></tr></thead><tbody>
+      ${(() => { const base = fva.find(x => x.key === 'naive'); return fva.map(x => {
+        const gap = base && x.acc != null && base.acc != null ? (x.acc - base.acc) * 100 : null;
+        return `<tr class="${x.key === 'p50' ? 'row-hi' : ''}">
+        <td>${x.key === 'p50' ? '<b>' + esc(x.label) + '</b>' : esc(x.label)}</td>
+        <td class="num">${x.acc == null ? '–' : fmt(x.acc * 100, 1) + '%'}</td>
+        <td class="num ${gap > 0 ? 'good' : gap < 0 ? 'bad' : ''}">${gap === null ? '–' : (gap >= 0 ? '+' : '') + fmt(gap, 1) + ' จุด'}</td>
+        <td class="num ${Math.abs(x.bias || 0) > 0.1 ? 'bad' : ''}">${x.bias == null ? '–' : (x.bias >= 0 ? '+' : '') + fmt(x.bias * 100, 1) + '%'}</td>
+        <td class="muted small">${esc(x.note || '')}</td></tr>`; }).join(''); })()}
+    </tbody></table></div>
+    <p class="small muted" style="margin-top:8px">“เอนขึ้น/ลง” (bias) สำคัญกว่าความแม่นในทางปฏิบัติ — ถ้าเอนไปทางเดียวทุกเดือน แปลว่าสั่งเกินหรือสั่งขาดอย่างเป็นระบบ แก้ได้ด้วยการปรับค่าเผื่อ ไม่ต้องแก้โมเดล</p>`
+    : `<p class="muted">ยังไม่มีผล backtest ในระบบ — รันโมเดลที่โฟลเดอร์ <code>ml</code> แล้วลากไฟล์ <code>metrics.json</code> มาวางที่ปุ่มด้านบน
+       <br>ตัวเลขชุดนี้บอกได้ว่า “ลงทุนทำโมเดลแล้วคุ้มไหม” ซึ่งเป็นคำถามแรกที่ผู้บริหารจะถาม</p>`}
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="card-head"><h3>แนวโน้ม <span class="muted">${fmt(snaps.length)} วันที่เก็บไว้</span></h3><span class="spacer"></span>
+      <button class="btn btn-sm planner-only" id="kpSnap">📌 บันทึกค่าวันนี้</button></div>
+    ${snaps.length >= 2
+      ? '<div class="chart-box" style="height:260px"><canvas id="kpChart"></canvas></div>'
+      : `<p class="muted">ต้องมีอย่างน้อย 2 วันถึงจะวาดกราฟได้ — KPI พวกนี้เป็นภาพนิ่ง ระบบจึงต้องเก็บค่าไว้วันละครั้ง
+         ${snaps.some(s => s.d === today) ? '(วันนี้เก็บแล้ว)' : '<b>กด “บันทึกค่าวันนี้” เพื่อเริ่มเก็บ</b>'}</p>`}
+    <p class="small muted" style="margin-top:8px">เก็บอัตโนมัติวันละครั้งเมื่อคนในทีม planner เปิดหน้านี้ · ถ้าอยากได้ทุกวันแน่ๆ ให้เปิดหน้านี้ตอนเช้าหลังบอทส่งข้อมูลขึ้น dp แล้ว</p>
+  </div>
+
+  ${soOpen.length ? `<div class="card" style="margin-top:14px">
+    <div class="card-head"><h3>🚨 เรื่องของขาดที่ยังไม่ได้ปิด <span class="muted">${fmt(soOpen.length)} เรื่อง</span></h3></div>
+    <div class="tbl-wrap"><table><thead><tr><th>เมื่อไร</th><th>สาขา/หน่วยงาน</th><th>ของอะไร</th><th>ผลกระทบ</th><th>หมายเหตุ</th><th></th></tr></thead><tbody>
+      ${soOpen.slice(0, 30).map(s => `<tr><td class="muted">${fmtDate(s.created_at)}</td>
+        <td>${esc(s.branch || '–')}${s.unit ? `<div class="muted small">${esc(s.unit)}</div>` : ''}</td>
+        <td><b>${esc(s.item_name || s.code || '–')}</b>${s.code ? `<div class="muted small"><code>${esc(s.code)}</code></div>` : ''}</td>
+        <td>${esc(s.impact || '–')}</td><td class="muted small">${esc((s.note || '').slice(0, 120))}</td>
+        <td><button class="btn btn-sm planner-only kp-close" data-id="${s.id}">ปิดเรื่อง</button></td></tr>`).join('')}
+    </tbody></table></div></div>` : ''}
+
+  <p class="small muted" style="margin-top:12px">ที่มาของตัวเลข: ของขาด/วิกฤต/เงินจม มาจาก <code>evaluate()</code> ชุดเดียวกับหน้ารายการ SKU ·
+    ของหมดอายุมาจากรายล็อตจริงใน Odoo · ความพึงพอใจและเรื่องของขาดมาจากที่หน้างานกดรายงานเอง ·
+    FVA มาจากผล backtest ของโมเดล</p>`;
+
+  $$('.planner-only', body).forEach(x => x.classList.toggle('hidden', !isPlanner()));
+  if (snaps.length >= 2) drawKpiChart(snaps);
+
+  const saveSnap = async (silent = false) => {
+    if (KP.saving) return;
+    KP.saving = true;
+    try {
+      const cos = co === 'ALL' ? companies() : [co];
+      await api('/api/kpi/snapshot', { method: 'POST', body: { d: today, rows: cos.map(x => ({ company: x, metrics: kpiNow(x) })) } });
+      await loadKpi(true); if (!silent) toast('บันทึกค่าวันนี้แล้ว'); renderKpi(el);
+    } catch (e) { if (!silent) toast('บันทึกไม่สำเร็จ: ' + e.message, 4000); }
+    finally { KP.saving = false; }
+  };
+  $('#kpSnap', body)?.addEventListener('click', () => saveSnap(false));
+  // เก็บให้เองวันละครั้ง — ถ้าไม่มีใครกด trend จะไม่มีวันเกิด
+  if (isPlanner() && !snaps.some(s => s.d === today)) saveSnap(true);
+
+  $('#kpMetrics', body)?.addEventListener('change', async e => {
+    const f = e.target.files?.[0]; if (!f) return;
+    try {
+      const m = JSON.parse(await f.text());
+      await api('/api/import/forecast-metrics', { method: 'POST', body: { metrics: m, company: co === 'ALL' ? 'SLC' : co } });
+      await loadKpi(true); toast('อัปเดตผล backtest แล้ว'); renderKpi(el);
+    } catch (err) { toast('อ่านไฟล์ไม่ได้: ' + err.message, 5000); }
+  });
+  $$('.kp-close', body).forEach(b => b.onclick = () => openModal('ปิดเรื่องของขาด',
+    `<div class="form"><label style="grid-column:1/-1">แก้ยังไง / ปิดเพราะอะไร<textarea id="kpNote" rows="2" placeholder="เช่น สั่งด่วนแล้ว ของถึง 22 ก.ย."></textarea></label></div>`,
+    [{ label: 'ยกเลิก', ghost: true }, { label: 'ปิดเรื่อง', primary: true, run: async () => {
+      await api('/api/feedback/stockout/resolve', { method: 'POST', body: { id: +b.dataset.id, status: 'closed', resolved_note: $('#kpNote').value.trim() } });
+      await loadKpi(true); toast('ปิดเรื่องแล้ว'); renderKpi(el);
+    } }]));
+}
+
+function drawKpiChart(snaps) {
+  const ctx = $('#kpChart'); if (!ctx || !window.Chart) return;
+  if (S.charts.kpi) S.charts.kpi.destroy();
+  const byDate = {};
+  for (const s of snaps) {
+    const t = byDate[s.d] = byDate[s.d] || { out: 0, red: 0, val: 0, exp: 0 };
+    t.out += s.outNow || 0; t.red += s.red || 0; t.val += s.stockValue || 0; t.exp += s.expiredValue || 0;
+  }
+  const labels = Object.keys(byDate).sort();
+  S.charts.kpi = new Chart(ctx, {
+    data: {
+      labels: labels.map(d => fmtDate(d)),
+      datasets: [
+        { type: 'line', label: 'ของขาด (SKU)', data: labels.map(d => byDate[d].out), borderColor: '#e0475b', backgroundColor: '#e0475b', tension: .3, yAxisID: 'y' },
+        { type: 'line', label: 'วิกฤต (SKU)', data: labels.map(d => byDate[d].red), borderColor: '#f07b4f', backgroundColor: '#f07b4f', tension: .3, yAxisID: 'y' },
+        { type: 'line', label: 'เงินจมในสต็อก (฿)', data: labels.map(d => byDate[d].val), borderColor: '#0d92b4', backgroundColor: '#0d92b4', tension: .3, yAxisID: 'y1' },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
+      scales: {
+        y: { position: 'left', beginAtZero: true, title: { display: true, text: 'จำนวน SKU', font: { size: 10 } }, grid: { color: '#e1e0d9' } },
+        y1: { position: 'right', beginAtZero: true, title: { display: true, text: 'บาท', font: { size: 10 } }, grid: { display: false }, ticks: { callback: v => (v / 1e6).toFixed(1) + 'M' } },
+        x: { grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 0, autoSkip: true } },
+      },
+    },
+  });
+}
+
+/* ==========================================================================
+   🧠 ความแม่นของ AI + การกระจายตัว (bell curve)  — 19 ก.ย. 2569
+   --------------------------------------------------------------------------
+   เจ้าของขอ 2 อย่างมารวมกัน: (1) หัวหน้าชอบพูดเรื่อง bell curve อยากให้โชว์
+   (2) อยากได้แท็บโชว์ผล backtest ของโมเดลแบบที่คนไม่ใช่สายสถิติอ่านรู้เรื่อง
+   ทุกกราฟต้องมีบรรทัด "อ่านยังไง" กำกับ — ห้ามปล่อยกราฟลอยๆ ให้คนเดาเอง
+   ========================================================================== */
+const ST = { sku: null, q: '' };
+const normPdf = (x, mu, sd) => sd > 0 ? Math.exp(-((x - mu) ** 2) / (2 * sd * sd)) / (sd * Math.sqrt(2 * Math.PI)) : 0;
+
+function viewStats(el) {
+  el.innerHTML = `
+  <div class="page-head"><div><h2>ความแม่นของ AI &amp; การกระจายตัว 🧠</h2>
+    <p class="muted">โมเดลแม่นแค่ไหนเมื่อเทียบกับวิธีอื่น และของในคลังกระจายตัวยังไง — ทุกกราฟมีวิธีอ่านกำกับไว้</p></div>${coSeg()}</div>
+  <div id="stBody"><div class="card"><p class="muted">กำลังโหลด…</p></div></div>`;
+  bindCoSeg(el, () => viewStats(el));
+  renderStats(el);
+}
+
+async function renderStats(el) {
+  const body = $('#stBody', el);
+  await fillBundledMetrics();                 // ← ต้องมาก่อนเสมอ ไม่ผูกกับ /api/kpi (ดูคอมเมนต์ที่ loadKpi)
+  let kpiErr = null;
+  try { await loadKpi(); } catch (e) { kpiErr = e.message; }
+  await fillBundledMetrics();                 // เรียกซ้ำเผื่อ loadKpi คืน KP.data ใหม่ที่ยังไม่มี fcMetrics
+  const co = S.f.co;
+  const rows = S.rows.filter(x => (co === 'ALL' || (x.it.company || 'SLC') === co) && x.it.active !== 'INACTIVE');
+  const moving = rows.filter(x => (x.r.avg || 0) > 0);
+  if (!ST.sku || !moving.some(x => selKey(x.it) === ST.sku)) {
+    const best = [...moving].sort((a, b) => ((b.r.avg || 0) * (+b.it.cost || 0)) - ((a.r.avg || 0) * (+a.it.cost || 0)))[0];
+    ST.sku = best ? selKey(best.it) : null;
+  }
+  const pick = moving.find(x => selKey(x.it) === ST.sku);
+  const bo = KP.data?.fcMetrics?.by_origin || null;
+
+  body.innerHTML = `
+  ${kpiErr ? `<div class="callout warn" style="margin-bottom:12px"><b>ดึงข้อมูลฝั่งเซิร์ฟเวอร์ไม่สำเร็จ</b> — ${esc(kpiErr)}<br>
+    <span class="small">กราฟทุกอันในหน้านี้ยังถูกต้อง เพราะคำนวณจากข้อมูล SKU ที่โหลดมาแล้ว ·
+    ส่วนที่หายไปคือผล backtest รอบล่าสุดที่เก็บในฐานข้อมูล (ถ้ามีไฟล์ฝังมากับเว็บ ระบบจะใช้ตัวนั้นแทนให้)</span></div>` : ''}
+  <div class="callout" style="margin-bottom:14px">
+    <b>หน้านี้ตอบ 3 คำถาม</b> — ① AI ทายแม่นแค่ไหนเทียบกับวิธีที่ง่ายที่สุด ② ทำไมเราต้องเก็บของเผื่อ (ของเผื่อเท่าไรถึงพอ)
+    ③ ของในคลังกระจุกอยู่ที่ไหน · <b>ทุกบล็อกมีกล่องเทา “อ่านยังไง” อยู่ด้านล่าง</b>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>① AI ทายแม่นแค่ไหน — ทดสอบย้อนหลัง 7 เดือน</h3><span class="spacer"></span>
+      <div class="seg" id="btTabs">
+        <button data-t="acc" class="${BT.tab === 'acc' ? 'on' : ''}">ความแม่น %</button>
+        <button data-t="month" class="${BT.tab === 'month' ? 'on' : ''}">ของจริง vs ที่ทาย</button>
+        <button data-t="sku" class="${BT.tab === 'sku' ? 'on' : ''}">รายสินค้า</button>
+      </div></div>
+    <div id="btBody">${bo ? '' : `<p class="muted">ยังไม่มีผล backtest — รัน <code>python run_all.py</code> ในโฟลเดอร์ <code>ml</code> แล้วนำไฟล์ <code>metrics.json</code> เข้ามาด้วยปุ่มด้านล่าง</p>`}</div>
+    ${btSource()}
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="card-head"><h3>② ระฆังคว่ำของจริง — ทำไมต้องเก็บของเผื่อ</h3><span class="spacer"></span>
+      <select id="stSku" style="max-width:340px">${[...moving]
+        .sort((a, b) => ((b.r.avg || 0) * (+b.it.cost || 0)) - ((a.r.avg || 0) * (+a.it.cost || 0))).slice(0, 120)
+        .map(x => `<option value="${esc(selKey(x.it))}"${selKey(x.it) === ST.sku ? ' selected' : ''}>${esc((x.it.name || x.it.code).slice(0, 55))}</option>`).join('')}</select></div>
+    ${pick ? `<div class="chart-box" style="height:290px"><canvas id="stBell"></canvas></div>
+      <div id="stBellFacts" class="facts" style="margin-top:10px"></div>
+      <div class="howto" id="stBellHow"></div>`
+      : '<p class="muted">ยังไม่มีสินค้าที่มีการใช้ในบริษัทนี้</p>'}
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="card-head"><h3>③ แต่ของในคลังทั้งหมด <u>ไม่ใช่</u> ระฆัง — มันเป็นหางยาว</h3></div>
+    <div class="grid-2">
+      <div><div class="chart-box" style="height:250px"><canvas id="stPareto"></canvas></div>
+        <div class="howto mini" id="stParetoMini"></div></div>
+      <div><div class="chart-box" style="height:250px"><canvas id="stCover"></canvas></div>
+        <div class="covchips" id="stCovLegend"></div>
+        <div class="howto mini">อ่านง่ายๆ: <b>แท่งยิ่งซ้าย = ยิ่งใกล้ขาด · แท่งยิ่งขวา = ยิ่งจมเงินนาน</b>
+          · <b>กดที่แท่งได้</b> เพื่อดูว่าเป็นสินค้าตัวไหนบ้าง</div></div>
+    </div>
+    <div class="howto" id="stParetoHow"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="card-head"><h3>④ จุดสั่งซื้อ (ROP) ที่ AI คิดให้ — และผลทดสอบย้อนหลัง</h3></div>
+    <p class="muted" style="margin:0 0 12px">ROP = <b>Reorder Point (จุดสั่งซื้อ)</b> — ระดับของที่เหลือแล้วต้องกดสั่งทันที
+      · เทียบ 3 วิธีบนข้อมูลจริงของบริษัทนี้ว่า วิธีไหนกันของขาดได้ดีกว่าโดยใช้เงินน้อยกว่า</p>
+    <div id="stRopBox"></div>
+  </div>
+
+  <p class="small muted" style="margin-top:12px">ที่มา: ผล backtest มาจากโมเดลในโฟลเดอร์ <code>ml</code> ·
+    กราฟการกระจายตัวคำนวณสดจากข้อมูลจริงในระบบ ณ ${fmtDate(S.asOf)} · ค่าเผื่อและจุดสั่งซื้อใช้สูตรชุดเดียวกับหน้ารายการ SKU</p>`;
+
+  $('#stSku', body)?.addEventListener('change', e => { ST.sku = e.target.value; renderStats(el); });
+  bindBtImport(body, el);
+  drawRop(moving, body);
+  $$('#btTabs button', body).forEach(b => b.onclick = () => { BT.tab = b.dataset.t; renderBtBlock(el, body, bo); });
+  if (bo) renderBtBlock(el, body, bo);
+  if (pick) drawBell(pick, body);
+  drawPareto(moving, body);
+  drawCover(rows, body);
+}
+
+// ป้ายที่มาของผล backtest + ปุ่มนำเข้า metrics.json จากหน้านี้ได้เลย (ไม่ต้องย้อนไปหน้า KPI)
+function btSource() {
+  const d = KP.data || {};
+  const live = d.fcMetricsTs;
+  const bun = d.fcMetricsBundled;
+  const where = live
+    ? `ที่มา: ไฟล์ <code>metrics.json</code> ที่นำเข้าระบบเมื่อ <b>${fmtDate(live)}</b>`
+    : bun
+      ? `ที่มา: <b>ผลรอบ ${esc(bun.ts || '')}</b> ที่ฝังมากับตัวเว็บ (<code>public/data/metrics.json</code>) — ยังไม่มีใครนำเข้าผลรอบใหม่`
+      : 'ยังไม่มีผล backtest ในระบบ';
+  return `<div class="small muted" style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <span>${where}</span><span class="spacer"></span>
+    ${isPlanner() ? `<button class="btn btn-sm" id="stImp">⇪ นำเข้า metrics.json รอบใหม่</button><input type="file" id="stImpF" accept=".json,application/json" hidden>` : ''}
+  </div>`;
+}
+function bindBtImport(body, el) {
+  const b = $('#stImp', body), f = $('#stImpF', body);
+  if (!b || !f) return;
+  b.onclick = () => f.click();
+  f.onchange = async () => {
+    const file = f.files?.[0]; if (!file) return;
+    try {
+      const m = JSON.parse(await file.text());
+      if (!m.overall || !m.by_origin) throw new Error('ไฟล์นี้ไม่มี overall/by_origin — ต้องเป็น metrics.json ที่ออกจาก run_all.py');
+      await api('/api/import/forecast-metrics', { method: 'POST', body: { metrics: m, note: 'นำเข้าจากหน้าความแม่นของ AI' } });
+      await loadKpi(true); toast('นำเข้าผล backtest แล้ว ✓'); renderStats(el);
+    } catch (e) { toast('นำเข้าไม่สำเร็จ: ' + e.message, 5000); }
+    f.value = '';
+  };
+}
+
+/* ==========================================================================
+   🎯 ④ จุดสั่งซื้อ (ROP) — ให้ AI คิดให้ แล้วทดสอบย้อนหลังว่ากันของขาดได้จริงไหม
+   --------------------------------------------------------------------------
+   เจ้าของขอ 19 ก.ย. 2569: "ขอ AI Feature ให้มันทำนาย ROP หน่อย พร้อม backtest ด้วย"
+   (หมายเหตุ: ROP = **Reorder Point (จุดสั่งซื้อ)** ไม่ใช่ Return on Purchase —
+    คู่มือในแอปเขียนกำกับไว้แล้วที่การ์ด "คำศัพท์")
+
+   ⚠️ ไม่มีสูตรใหม่ในไฟล์นี้แม้แต่บรรทัดเดียว (กฎข้อ 1 ของโปรเจกต์)
+   ทั้ง 3 วิธีเรียก evaluate() ตัวเดิมใน calc.js แค่ส่ง config คนละชุด:
+     · กฎเดิม    = safetyMethod 'days'  (เผื่อ 30 วันตายตัว)  ← ที่ dp ใช้อยู่ตอนนี้
+     · สถิติ     = safetyMethod 'stat'  (z × σ × √LT ที่ระดับบริการ 95%)
+     · AI        = useForecast + useForecastSafety (ค่าพยากรณ์ + ตัวคูณ conformal ของโมเดล)
+
+   วิธี backtest (อธิบายให้ครบเพราะมันคือ "ที่มาที่ไป" ของตัวเลขบนหน้าจอ):
+     ① ความต้องการระหว่างรอของ (DDLT) = ยอดใช้รวมของเดือนที่ติดกัน k เดือน · k = ปัดจาก LT ÷ 30
+     ② ไล่หน้าต่าง k เดือนไปทีละเดือนบนประวัติ 12 เดือน ได้ตัวอย่าง DDLT หลายชุด
+     ③ ROP วิธีนั้น "สอบผ่าน" ในหน้าต่างไหน = DDLT ของหน้าต่างนั้น ≤ ROP
+     ④ ระดับบริการที่ทำได้จริง = จำนวนหน้าต่างที่ผ่าน ÷ หน้าต่างทั้งหมด
+     ⑤ เงินที่ต้องจม = ROP × ต้นทุนต่อหน่วย (ของที่ต้องมีบนชั้นตอนถึงจุดสั่ง)
+   ข้อจำกัดที่ต้องบอกผู้ใช้เสมอ: เรามีข้อมูลเป็น **รายเดือน** ไม่ใช่รายวัน
+   การแบ่งหน้าต่างจึงหยาบกว่าความจริง — ตัวเลขนี้ใช้ "เทียบวิธีกับวิธี" ได้ แต่ไม่ใช่ค่าพยากรณ์ระดับบริการจริง
+   ========================================================================== */
+const ROP_METHODS = [
+  { k: 'rule', label: 'กฎเดิมของ dp', note: 'เผื่อ 30 วันตายตัว', color: '#8fa4aa',
+    cfg: () => ({ safetyMethod: 'days' }) },
+  { k: 'stat', label: 'สถิติ (95%)', note: 'z × ส่วนเบี่ยงเบน × √LT', color: '#f2b31c',
+    cfg: () => ({ safetyMethod: 'stat', serviceLevel: 0.95 }) },
+  { k: 'ai', label: 'AI', note: 'ค่าพยากรณ์ + ตัวคูณ conformal', color: '#0d92b4',
+    cfg: () => ({ useForecast: true, useForecastSafety: true }) },
+];
+/** ROP ทั้ง 3 วิธีของ SKU เดียว — ทุกตัวมาจาก evaluate() ห้ามคิดเอง */
+function ropVariants(x) {
+  const base = mergeSettings(S.global, x.it.s);
+  const asOf = S.asOf ? new Date(S.asOf) : new Date();
+  const out = {};
+  for (const m of ROP_METHODS) {
+    const r = evaluate(x.it, x.it.u, { ...base, ...m.cfg() }, asOf);
+    out[m.k] = { rop: r.rop, safety: r.safety, safetyDays: r.safetyDays, daily: r.daily, lt: r.lt, safetySrc: r.safetySrc };
+  }
+  return out;
+}
+/** ทดสอบย้อนหลัง: ROP แต่ละวิธีกันของขาดได้กี่ % ของหน้าต่าง และต้องจมเงินเท่าไร */
+function ropBacktest(rows) {
+  const per = [], tot = {};
+  for (const m of ROP_METHODS) tot[m.k] = { pass: 0, n: 0, money: 0 };
+  for (const x of rows) {
+    const u = (x.it.u || []).map(v => +v || 0);
+    if (u.length < 4) continue;                       // ประวัติสั้นเกินกว่าจะแบ่งหน้าต่างได้
+    const v = ropVariants(x);
+    const lt = v.rule.lt || 30;
+    const k = Math.max(1, Math.min(u.length - 1, Math.round(lt / 30)));
+    const win = [];
+    for (let i = 0; i + k <= u.length; i++) win.push(u.slice(i, i + k).reduce((a, b) => a + b, 0));
+    if (win.length < 3) continue;
+    if (win.every(w => w === 0)) continue;            // ของนิ่งสนิท ทดสอบแล้วไม่ได้ความรู้อะไร
+    const cost = +x.it.cost || 0;
+    const row = { x, k, win, lt, m: {} };
+    for (const m of ROP_METHODS) {
+      const rop = v[m.k].rop;
+      const pass = win.filter(w => w <= rop).length;
+      row.m[m.k] = { rop, pass, n: win.length, sl: pass / win.length, money: rop * cost, safetyDays: v[m.k].safetyDays };
+      tot[m.k].pass += pass; tot[m.k].n += win.length; tot[m.k].money += rop * cost;
+    }
+    per.push(row);
+  }
+  for (const m of ROP_METHODS) tot[m.k].sl = tot[m.k].n ? tot[m.k].pass / tot[m.k].n : null;
+  return { per, tot, skus: per.length };
+}
+function drawRop(rows, body) {
+  const box = $('#stRopBox', body); if (!box) return;
+  const bt = ropBacktest(rows);
+  if (!bt.skus) { box.innerHTML = '<p class="muted">ยังไม่มี SKU ที่มีประวัติยาวพอจะทดสอบ (ต้องมีอย่างน้อย 4 เดือน และมีการใช้จริง)</p>'; return; }
+  const best = ROP_METHODS.reduce((a, m) => (bt.tot[m.k].sl > bt.tot[a.k].sl ? m : a), ROP_METHODS[0]);
+  const rule = bt.tot.rule, ai = bt.tot.ai;
+  const dSl = (ai.sl - rule.sl) * 100, dMoney = ai.money - rule.money;
+  // เรียงตาม "ส่วนต่างเงินที่ประหยัดได้โดยไม่เสียระดับบริการ" — ของที่ควรเอาไปคุยก่อน
+  const top = [...bt.per].filter(r => r.m.ai.sl >= r.m.rule.sl).sort((a, b) => (b.m.rule.money - b.m.ai.money) - (a.m.rule.money - a.m.ai.money)).slice(0, 25);
+  box.innerHTML = `
+  <div class="kpi-grid" style="margin-bottom:12px">
+    ${ROP_METHODS.map(m => `<div class="kpi-card${m.k === best.k ? ' good' : ''}">
+      <div class="l"><span class="dot" style="background:${m.color}"></span> ${esc(m.label)}</div>
+      <div class="v">${bt.tot[m.k].sl == null ? '–' : fmt(bt.tot[m.k].sl * 100, 1) + '%'}</div>
+      <div class="s muted">กันของขาดได้ · เงินจมที่จุดสั่ง ${fmtBaht(bt.tot[m.k].money)}<br>${esc(m.note)}</div></div>`).join('')}
+  </div>
+  <div class="chart-box" style="height:250px"><canvas id="stRop"></canvas></div>
+  <div class="howto">
+    <b>อ่านยังไง:</b> แท่งซ้ายของแต่ละคู่คือ <b>กันของขาดได้กี่ %</b> (ยิ่งสูงยิ่งดี) แท่งขวาคือ <b>เงินที่ต้องจมอยู่ที่จุดสั่งซื้อ</b> (ยิ่งต่ำยิ่งดี)
+    · วิธีที่ดีกว่าคือวิธีที่ <b>ได้เปอร์เซ็นต์เท่ากันหรือมากกว่า โดยใช้เงินน้อยกว่า</b> ไม่ใช่วิธีที่เปอร์เซ็นต์สูงสุดเฉยๆ
+    (จะให้ 100% ก็แค่สั่งตุนจนล้นคลัง ซึ่งไม่ใช่เก่ง)<br>
+    <b>ผลรอบนี้:</b> AI ${dSl >= 0 ? 'กันของขาดได้ดีกว่า' : 'กันของขาดได้แย่กว่า'}กฎเดิม <b>${fmt(Math.abs(dSl), 1)} จุด</b>
+    และ${dMoney <= 0 ? 'ใช้เงินน้อยกว่า' : 'ใช้เงินมากกว่า'} <b>${fmtBaht(Math.abs(dMoney))}</b>
+    ${dSl >= 0 && dMoney <= 0 ? '— ดีขึ้นทั้งสองทาง' : dSl >= 0 ? '— ซื้อระดับบริการด้วยเงินที่จมเพิ่ม ต้องชั่งน้ำหนักเอง' : '— ยังไม่ควรเปลี่ยน'}<br>
+    <b>ที่มาของตัวเลข:</b> ทดสอบกับ <b>${fmt(bt.skus)} SKU</b> ที่มีประวัติยาวพอ · หน้าต่างละ ${fmt(bt.per[0]?.k || 1)}–${fmt(Math.max(...bt.per.map(r => r.k)))} เดือนตาม Lead time ของแต่ละตัว
+    · <b>ข้อจำกัด:</b> ข้อมูลที่เรามีเป็นรายเดือน ไม่ใช่รายวัน การแบ่งช่วงจึงหยาบกว่าความจริง —
+    ใช้ <b>เทียบวิธีกับวิธี</b> ได้ แต่อย่าเอาเปอร์เซ็นต์นี้ไปอ้างเป็นระดับบริการจริงของคลัง
+  </div>
+  <div class="card-head" style="margin:14px 0 8px"><h3 style="font-size:14px">25 ตัวที่เปลี่ยนมาใช้ ROP ของ AI แล้วได้ประโยชน์มากที่สุด</h3>
+    <span class="spacer"></span><span class="small muted">กันของขาดได้ไม่แย่ลง แต่จมเงินน้อยลง</span></div>
+  <div class="tbl-wrap" style="max-height:420px"><table><thead><tr>
+    <th>สินค้า</th><th class="num">ใช้/เดือน</th><th class="num">LT</th>
+    ${ROP_METHODS.map(m => `<th class="num">ROP ${esc(m.label)}</th>`).join('')}
+    <th class="num">กันของขาด (เดิม→AI)</th><th class="num">เงินที่ปลดล็อกได้</th></tr></thead><tbody>
+    ${top.map(r => `<tr class="row" data-key="${esc(selKey(r.x.it))}">
+      <td><b class="small">${esc(r.x.it.code)}</b><br><span class="small muted">${esc(String(r.x.it.name || '').slice(0, 40))}</span></td>
+      <td class="num">${fmt(r.x.r.avg, 1)}</td><td class="num">${fmt(r.lt)}d</td>
+      ${ROP_METHODS.map(m => `<td class="num">${fmt(r.m[m.k].rop)}</td>`).join('')}
+      <td class="num">${fmt(r.m.rule.sl * 100)}% → <b>${fmt(r.m.ai.sl * 100)}%</b></td>
+      <td class="num"><b class="tr-up">${fmtBaht(r.m.rule.money - r.m.ai.money)}</b></td></tr>`).join('') || '<tr><td colspan="8" class="muted">ไม่มีตัวไหนที่ AI ทำได้ดีกว่าโดยไม่เสียระดับบริการ</td></tr>'}
+  </tbody></table></div>
+  <p class="small muted" style="margin:8px 0 0">คลิกแถวเพื่อเปิดรายละเอียดของ SKU นั้น ·
+    <b>ยังไม่มีอะไรถูกเปลี่ยนจากหน้านี้</b> — ตัวเลขที่ระบบใช้จริงยังเป็นกฎเดิม จนกว่าจะเปิดสวิตช์ในหน้าตั้งค่า</p>`;
+  $$('#stRopBox tr.row', body).forEach(tr => tr.onclick = () => openDrawer(tr.dataset.key));
+  const ctx = $('#stRop', body);
+  if (ctx && window.Chart) {
+    if (S.charts.rop) S.charts.rop.destroy();
+    S.charts.rop = new Chart(ctx, {
+      type: 'bar',
+      data: { labels: ROP_METHODS.map(m => m.label), datasets: [
+        { label: 'กันของขาดได้ (%)', data: ROP_METHODS.map(m => +(bt.tot[m.k].sl * 100).toFixed(1)), backgroundColor: ROP_METHODS.map(m => m.color), borderRadius: 4, yAxisID: 'y' },
+        { label: 'เงินจมที่จุดสั่งซื้อ (ล้านบาท)', data: ROP_METHODS.map(m => +(bt.tot[m.k].money / 1e6).toFixed(2)), backgroundColor: 'rgba(123,95,216,.45)', borderRadius: 4, yAxisID: 'y1' },
+      ] },
+      options: { responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+        scales: { y: { beginAtZero: true, max: 100, title: { display: true, text: 'กันของขาดได้ (%)', font: { size: 10 } }, grid: { color: '#e1e0d9' } },
+          y1: { beginAtZero: true, position: 'right', title: { display: true, text: 'ล้านบาท', font: { size: 10 } }, grid: { display: false } },
+          x: { grid: { display: false } } } },
+    });
+  }
+}
+
+/* ==========================================================================
+   ① ของจริง vs ที่ทาย — รายเดือน และ รายสินค้า  (19 ก.ย. 2569 รอบดึก)
+   --------------------------------------------------------------------------
+   เจ้าของถามตรงๆ: "มีที่บอก Actual vs AI ไหม เช่น Actual เดือน 7 คือ 70 ai ได้ 68
+   ค่าเฉลี่ยเดิม 60 ไรแบบนี้ ให้เห็นภาพเลย ทำเป็นแบบ by month และ by sku
+   โดยให้พิมพ์เลือก sku ได้ด้วย"
+
+   กราฟ "ความแม่น %" เดิมบอกแค่ผลลัพธ์ ไม่ได้บอกว่าเกิดอะไรขึ้น — 74% แปลว่าอะไรก็ไม่รู้
+   ตัวเลขดิบอยู่ใน ml/bt_final.pkl มาตลอด แค่ไม่เคยถูกส่งออกมา
+   → `ml/export_backtest_detail.py` เขียนเป็น public/data/backtest_detail.json (1,239 SKU × 7 เดือน · 216 KB)
+   **ไม่แตะ D1 เลย** — ถ้ายัด 8,673 แถวลงฐานข้อมูลจะชนโควตาอ่านทันที
+
+   ⚠️ ความแม่นในหน้านี้คำนวณสดจากไฟล์ detail ด้วยสูตร WAPE เดียวกับ metrics.json
+   ตรวจแล้วได้เลขตรงกันทุกเดือน (71.8 / 73.5 / 80.0 / 88.0 / 83.1 / 81.0 / 74.2)
+   **ห้ามคำนวณความแม่นด้วยสูตรอื่นในไฟล์นี้** ไม่งั้นสองแท็บจะขัดกันเองบนจอเดียวกัน
+   ========================================================================== */
+const BT = { tab: 'acc', data: undefined, sku: null, loading: false, seq: 0 };
+// ⚠️ 19 ก.ย. 2569 (รอบดึก): สลับแท็บเร็วๆ แล้วเจอ "Cannot read properties of null (reading 'ownerDocument')"
+// สาเหตุ: renderBtBlock เป็น async (รอโหลดไฟล์ผล) · ถ้าผู้ใช้กดแท็บอื่นระหว่างรอ
+// โค้ดรอบเก่าจะกลับมาเขียนทับกล่องที่ถูกเปลี่ยนไปแล้ว แล้ว Chart.js ไปจับ canvas ที่หลุดจาก DOM ไปแล้ว
+// แก้ 2 ชั้น: (1) ตัวนับ BT.seq ทิ้งผลของรอบที่ล้าสมัย (2) killChart() ทำลายกราฟแบบไม่ให้ error ทะลุออกมา
+function killChart(name) {
+  try { S.charts[name]?.destroy(); } catch (e) { /* canvas ถูกถอดไปแล้ว ไม่ต้องสนใจ */ }
+  delete S.charts[name];
+}
+/** โหลดไฟล์ผลทดสอบรายสินค้า (ไฟล์นิ่ง ไม่ผ่านฐานข้อมูล) */
+async function loadBtDetail() {
+  if (BT.data !== undefined) return BT.data;
+  if (BT.loading) return null;
+  BT.loading = true;
+  BT.data = null;
+  try {
+    const r = await fetch('/data/backtest_detail.json', { cache: 'no-cache' });
+    // ⚠️ wrangler ตั้ง single-page-application ไว้ ไฟล์ที่ไม่มีจะคืน index.html พร้อมสถานะ 200
+    // เช็คแค่ r.ok ไม่พอ ต้องดู content-type ด้วย (บทเรียนเดียวกับ metrics.json)
+    if (r.ok && (r.headers.get('content-type') || '').includes('json')) {
+      const j = await r.json();
+      if (j && Array.isArray(j.skus) && Array.isArray(j.months)) {
+        BT.data = j;
+        BT.byCode = {};
+        for (const x of j.skus) (BT.byCode[x.c] = BT.byCode[x.c] || []).push(x);
+      }
+    }
+  } catch (e) { /* ไม่มีไฟล์ก็แสดงเฉพาะกราฟความแม่น % ตามเดิม */ }
+  finally { BT.loading = false; }
+  return BT.data;
+}
+/* ==========================================================================
+   ความแม่น "รายตัว" — คนละเรื่องกับความแม่น % ที่โชว์บนการ์ด  (19 ก.ย. 2569 รอบดึก 3)
+   --------------------------------------------------------------------------
+   เจ้าของถาม: "โมเดล 78% อยู่ในเกณฑ์ดีไหม"
+   คำตอบที่ซื่อสัตย์คือ **78.7% เป็นค่าถ่วงน้ำหนักปริมาณ** และปริมาณกระจุกอยู่ที่ของไม่กี่ตัว
+   (SKU 10 ตัวแรกกินปริมาณ 66%) → เลขนั้นสะท้อน "ของขายดี" ไม่ใช่ทั้งระบบ
+   ฟังก์ชันนี้จึงคิดความแม่น **ทีละ SKU** แล้วรายงานการกระจายตัว ไม่ใช่ค่าเดียว
+
+   ⚠️ ใช้สูตรเดียวกับ metrics.json เป๊ะ: ความแม่น = 1 − Σ|จริง−ทาย| ÷ Σจริง  (WAPE)
+      ต่างกันแค่ "ขอบเขตการรวม" — ตัวบนการ์ดรวมทุก SKU ทีเดียว ตัวนี้รวมทีละ SKU
+      **ห้ามเปลี่ยนไปใช้ MAPE หรือเฉลี่ย % รายเดือน** ไม่งั้นสองตัวเลขบนจอเดียวกันจะขัดกันเอง
+   ⚠️ SKU ที่ไม่มีการใช้เลยตลอดช่วงทดสอบ **ต้องตัดออกจากการนับ** (หารศูนย์ + ไม่มีความหมาย)
+      แต่ยังรายงานจำนวนไว้ เพราะ 258 จาก 1,239 ตัว (21%) เป็นข้อเท็จจริงที่เจ้าของควรเห็น
+   ========================================================================== */
+function btSkuAcc(s, k, M) {
+  let y = 0, e = 0;
+  for (let i = 0; i < M; i++) { const yy = s.y[i] ?? 0; y += yy; e += Math.abs(yy - (s[k][i] ?? 0)); }
+  return y > 0 ? 1 - e / y : null;
+}
+/** การกระจายตัวของความแม่นรายตัว + อัตราชนะ naive รายตัว (คิดสดจาก backtest_detail.json) */
+function btSkuStats(d) {
+  if (!d || !Array.isArray(d.skus) || !d.months?.length) return null;
+  const M = d.months.length;
+  const A = [];
+  let zero = 0, win = 0, tie = 0;
+  for (const s of d.skus) {
+    const ap = btSkuAcc(s, 'p', M);
+    if (ap === null) { zero++; continue; }
+    A.push(ap);
+    const an = btSkuAcc(s, 'n', M);
+    if (an !== null) { if (Math.abs(ap - an) < 1e-9) tie++; else if (ap > an) win++; }
+  }
+  if (!A.length) return null;
+  A.sort((a, b) => a - b);
+  const q = p => { const i = (A.length - 1) * p, lo = Math.floor(i), hi = Math.min(lo + 1, A.length - 1); return A[lo] + (A[hi] - A[lo]) * (i - lo); };
+  return {
+    total: d.skus.length, used: A.length, zero,
+    p10: q(0.10), q1: q(0.25), med: q(0.50), q3: q(0.75), p90: q(0.90),
+    neg: A.filter(x => x < 0).length,
+    win, tie, lose: A.length - win - tie, winPct: win / A.length,
+  };
+}
+
+const btSum = (arr, i) => arr.reduce((a, x) => a + (x[i] ?? 0), 0);
+/** รวมทุก SKU เป็นยอดรายเดือน + ความแม่นแบบ WAPE (สูตรเดียวกับ metrics.json) */
+function btMonthly(d) {
+  return d.months.map((m, i) => {
+    let y = 0, p = 0, n = 0, a = 0, m3 = 0, ep = 0, en = 0, ea = 0;
+    for (const s of d.skus) {
+      const yy = s.y[i] ?? 0, pp = s.p[i] ?? 0, nn = s.n[i] ?? 0, aa = s.a[i] ?? 0;
+      y += yy; p += pp; n += nn; a += aa; m3 += s.m3[i] ?? 0;
+      ep += Math.abs(yy - pp); en += Math.abs(yy - nn); ea += Math.abs(yy - aa);
+    }
+    return { m, y, p, n, a, m3,
+      accP: y ? 1 - ep / y : null, accN: y ? 1 - en / y : null, accA: y ? 1 - ea / y : null };
+  });
+}
+/** ตัวเลขของ SKU เดียว */
+function btOne(d, entry) {
+  return d.months.map((m, i) => ({ m, y: entry.y[i] ?? 0, p: entry.p[i] ?? 0, n: entry.n[i] ?? 0, a: entry.a[i] ?? 0, m3: entry.m3[i] ?? 0 }));
+}
+/** ชื่อสินค้าจากรายการที่หน้าเว็บมีอยู่แล้ว — ไม่ได้ฝังชื่อไว้ในไฟล์ผล จะได้ไม่มีวันไม่ตรงกับหน้าอื่น */
+function btName(code) {
+  const it = S.items.find(x => x.code === code) || S.items.find(x => x.inv_id === code);
+  return it ? (it.name || code) : '';
+}
+const btPct = v => v === null || v === undefined ? '–' : fmt(v * 100, 1) + '%';
+// ต่างกี่ % จากของจริง (บวก = ทายเกิน · ลบ = ทายขาด) — ของที่เดือนนั้นไม่มีการใช้เลยหารไม่ได้
+const btDiff = (y, p) => !y ? null : (p - y) / y;
+function btDiffCell(y, p) {
+  const d = btDiff(y, p);
+  if (d === null) return p ? '<span class="muted" title="เดือนนั้นไม่มีการใช้เลย คิดเป็น % ไม่ได้">ทายไว้ ' + fmt(p) + '</span>' : '<span class="muted">–</span>';
+  const cls = Math.abs(d) <= 0.1 ? 'tr-up' : Math.abs(d) <= 0.25 ? '' : 'tr-down';
+  return `<span class="${cls}">${d > 0 ? '+' : ''}${fmt(d * 100, 1)}%</span>`;
+}
+
+async function renderBtBlock(el, body, bo) {
+  const box = $('#btBody', body); if (!box) return;
+  const seq = ++BT.seq;                       // รอบนี้คือรอบที่เท่าไร — ใช้ทิ้งผลที่ล้าสมัย
+  killChart('btMon'); killChart('btSku');     // เคลียร์กราฟของแท็บก่อนหน้าก่อนเขียนทับกล่อง
+  if (BT.tab === 'acc') {
+    box.innerHTML = `<div class="chart-box" style="height:280px"><canvas id="stBt"></canvas></div>
+      <div class="howto"><b>อ่านยังไง:</b> แต่ละจุดคือ “ถ้าย้อนเวลากลับไปเดือนนั้น แล้วให้แต่ละวิธีทายเดือนถัดไป จะแม่นกี่ %”
+        · เส้น <b>สีฟ้าเข้ม = โมเดลของเรา</b> · เส้นประเทา = เดาว่าเดือนหน้าเท่ากับเดือนนี้ (วิธีที่ง่ายที่สุด) ·
+        เส้นส้ม = ค่าเฉลี่ย 12 เดือน (สูตรเดิมของระบบ)<br>
+        <b>สิ่งที่ต้องดู:</b> เส้นฟ้าควรอยู่เหนือเส้นอื่น <b>ทุกเดือน</b> ไม่ใช่แค่เฉลี่ยแล้วชนะ — ถ้าเดือนไหนหล่นต่ำกว่าเส้นประ
+        แปลว่าเดือนนั้นโมเดลไม่ได้ช่วยอะไร ควรไปดูว่าเกิดอะไรขึ้น (ของใหม่เข้า? โปรพิเศษ? ข้อมูลขาด?)<br>
+        <b>อยากเห็นตัวเลขจริงๆ ว่าทายไว้เท่าไร ใช้จริงเท่าไร</b> — กดแท็บ “ของจริง vs ที่ทาย” หรือ “รายสินค้า” ข้างบน</div>`;
+    if (bo) drawBacktest(bo);
+    return;
+  }
+  box.innerHTML = '<p class="muted">กำลังโหลดผลรายสินค้า…</p>';
+  const d = await loadBtDetail();
+  if (seq !== BT.seq || !document.body.contains(box)) return;   // ผู้ใช้เปลี่ยนแท็บ/หน้าไปแล้วระหว่างรอ
+  if (!d) {
+    box.innerHTML = `<div class="callout warn"><b>ยังไม่มีไฟล์ผลรายสินค้า</b> — กราฟความแม่น % ยังดูได้ตามปกติ
+      <br><span class="small">สร้างไฟล์นี้ด้วยคำสั่ง <code>python export_backtest_detail.py</code> ในโฟลเดอร์ <code>ml</code>
+      แล้ว deploy — มันจะอ่าน <code>bt_final.pkl</code> ที่ <code>run_backtest.py</code> สร้างไว้อยู่แล้ว</span></div>`;
+    return;
+  }
+  if (BT.tab === 'month') return renderBtMonth(box, d);
+  return renderBtSku(el, box, d);
+}
+
+function renderBtMonth(box, d) {
+  // ต้องทำลายกราฟเดิม **ก่อน** เขียนทับ innerHTML เสมอ
+  // ไม่งั้น canvas ตัวเก่าหลุดจาก DOM ทั้งที่ Chart.js ยังจับอยู่ → MutationObserver ของมันยิง _resize
+  // แล้วพัง "Cannot read properties of null (reading 'ownerDocument')" (เจอจริง 19 ก.ย. 2569 รอบดึก)
+  killChart('btMon'); killChart('btSku');
+  const rows = btMonthly(d);
+  const tot = rows.reduce((a, r) => ({ y: a.y + r.y, p: a.p + r.p, n: a.n + r.n, a: a.a + r.a }), { y: 0, p: 0, n: 0, a: 0 });
+  box.innerHTML = `
+  <div class="chart-box" style="height:300px"><canvas id="btMon"></canvas></div>
+  <div class="tbl-wrap" style="margin-top:12px"><table><thead><tr>
+    <th>เดือน</th><th class="num">ของจริงที่ใช้</th><th class="num">AI ทายไว้</th><th class="num">ต่างจากของจริง</th>
+    <th class="num">ถ้าเดาว่าเท่าเดือนก่อน</th><th class="num">ถ้าใช้เฉลี่ย 12 เดือน</th><th class="num">ความแม่นของ AI</th>
+  </tr></thead><tbody>
+    ${rows.map(r => `<tr>
+      <td><b>${esc(r.m)}</b></td>
+      <td class="num"><b>${fmt(r.y)}</b></td>
+      <td class="num">${fmt(r.p)}</td>
+      <td class="num">${btDiffCell(r.y, r.p)}</td>
+      <td class="num"><span class="muted">${fmt(r.n)}</span> ${btDiffCell(r.y, r.n)}</td>
+      <td class="num"><span class="muted">${fmt(r.a)}</span> ${btDiffCell(r.y, r.a)}</td>
+      <td class="num"><b>${btPct(r.accP)}</b></td></tr>`).join('')}
+    <tr style="border-top:2px solid var(--line)"><td><b>รวม 7 เดือน</b></td>
+      <td class="num"><b>${fmt(tot.y)}</b></td><td class="num"><b>${fmt(tot.p)}</b></td>
+      <td class="num">${btDiffCell(tot.y, tot.p)}</td>
+      <td class="num"><span class="muted">${fmt(tot.n)}</span> ${btDiffCell(tot.y, tot.n)}</td>
+      <td class="num"><span class="muted">${fmt(tot.a)}</span> ${btDiffCell(tot.y, tot.a)}</td>
+      <td class="num">–</td></tr>
+  </tbody></table></div>
+  <div class="howto"><b>อ่านยังไง:</b> แท่งสีเทาคือ <b>ของจริงที่ใช้ไปทั้งบริษัท</b>ในเดือนนั้น (หน่วยนับรวมทุก SKU)
+    · เส้นฟ้าคือยอดที่ AI ทายไว้ · เส้นส้มคือถ้าใช้สูตรเฉลี่ย 12 เดือนแบบเดิม<br>
+    <b>⚠️ ข้อควรระวังที่สำคัญที่สุดของตารางนี้:</b> คอลัมน์ “ต่างจากของจริง” เป็นการเทียบ <b>ยอดรวม</b>
+    ซึ่ง<b>ความผิดพลาดหักล้างกันเองได้</b> — ทายตัว A เกิน 100 ทายตัว B ขาด 100 ยอดรวมจะออกมาตรงเป๊ะ
+    ทั้งที่ทายผิดทั้งคู่ · คอลัมน์ขวาสุด <b>“ความแม่นของ AI”</b> จึงคิดจากความผิดพลาด<b>รายตัว</b>บวกกันก่อน
+    (สูตร WAPE ตัวเดียวกับแท็บ “ความแม่น %”) — <b>ตัวเลขนั้นคือตัวจริง</b> ส่วนยอดรวมมีไว้ดูภาพธุรกิจ<br>
+    <b>เอาไปใช้ยังไง:</b> ยอดรวมตรง = วางแผนเงินและกำลังคนทั้งบริษัทได้ · ความแม่นรายตัวสูง = สั่งของรายตัวได้
+    ถ้ายอดรวมตรงแต่รายตัวไม่แม่น แปลว่า <b>ซื้อของครบแต่ซื้อผิดตัว</b></div>`;
+  const ctx = $('#btMon', box); if (!ctx || !window.Chart) return;
+  killChart('btMon');
+  S.charts.btMon = new Chart(ctx, {
+    data: { labels: rows.map(r => r.m), datasets: [
+      { type: 'bar', label: 'ของจริงที่ใช้', data: rows.map(r => r.y), backgroundColor: '#cfe0e6', borderRadius: 4, order: 3 },
+      { type: 'line', label: 'AI ทายไว้', data: rows.map(r => r.p), borderColor: '#0d92b4', backgroundColor: '#0d92b4', borderWidth: 3, tension: .25, pointRadius: 4, order: 1 },
+      { type: 'line', label: 'เฉลี่ย 12 เดือน (สูตรเดิม)', data: rows.map(r => r.a), borderColor: '#e56a42', borderWidth: 2, tension: .25, pointRadius: 3, order: 2 },
+    ] },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmt(c.parsed.y)}` } } },
+      scales: { y: { beginAtZero: true, title: { display: true, text: 'จำนวนที่ใช้ (รวมทุก SKU)', font: { size: 10 } }, grid: { color: '#e1e0d9' } },
+        x: { grid: { display: false } } } },
+  });
+}
+
+function renderBtSku(el, box, d) {
+  // เหมือน renderBtMonth — ฟังก์ชันนี้ถูกเรียกตรงจากช่องค้นหาด้วย (ไม่ผ่าน renderBtBlock) จึงต้องเคลียร์เอง
+  killChart('btSku'); killChart('btMon');
+  const list = d.skus;
+  if (!BT.sku || !list.some(x => x.c === BT.sku)) {
+    // ตั้งต้นที่ตัวที่ "ใช้เยอะที่สุด" เพราะเป็นตัวที่ทายผิดแล้วเจ็บที่สุด
+    BT.sku = list.reduce((best, x) => {
+      const t = x.y.reduce((a, v) => a + (v ?? 0), 0);
+      return t > best.t ? { t, c: x.c } : best;
+    }, { t: -1, c: list[0]?.c }).c;
+  }
+  const entries = list.filter(x => x.c === BT.sku);
+  const e = entries[0];
+  const rows = btOne(d, e);
+  const sumY = rows.reduce((a, r) => a + r.y, 0);
+  const errP = rows.reduce((a, r) => a + Math.abs(r.y - r.p), 0);
+  const errN = rows.reduce((a, r) => a + Math.abs(r.y - r.n), 0);
+  const errA = rows.reduce((a, r) => a + Math.abs(r.y - r.a), 0);
+  const nm = btName(e.c);
+  const it = S.items.find(x => x.code === e.c);
+  box.innerHTML = `
+  <div class="toolbar" style="margin-bottom:10px">
+    <label class="small" style="display:flex;align-items:center;gap:8px;flex:1;min-width:280px">
+      <span style="white-space:nowrap">เลือกสินค้า</span>
+      <input id="btSku" list="btSkuList" value="${esc(BT.sku)}" placeholder="พิมพ์รหัสหรือชื่อสินค้า…" style="flex:1">
+    </label>
+    <span class="small muted">${fmt(list.length)} สินค้าที่มีผลทดสอบ</span>
+  </div>
+  <datalist id="btSkuList">${list.slice(0, 1400).map(x => `<option value="${esc(x.c)}">${esc((btName(x.c) || '').slice(0, 60))}</option>`).join('')}</datalist>
+  <div class="card-head" style="margin-bottom:8px"><h3 style="font-size:14px">${esc(nm || e.c)}</h3>
+    <span class="small muted"><code>${esc(e.c)}</code>${e.w ? ' · ' + esc(e.w) : ''}${it?.uom ? ' · นับเป็น ' + esc(it.uom) : ''}</span></div>
+  <div class="kpi-grid" style="margin-bottom:12px">
+    <div class="kpi-card"><div class="l">ใช้จริงรวม 7 เดือน</div><div class="v">${fmt(sumY)}</div>
+      <div class="s muted">เฉลี่ยเดือนละ ${fmt(sumY / rows.length, 1)}</div></div>
+    <div class="kpi-card ${sumY && errP <= errN && errP <= errA ? 'good' : ''}"><div class="l">ความแม่นของ AI</div>
+      <div class="v">${sumY ? btPct(1 - errP / sumY) : '–'}</div><div class="s muted">ทายพลาดรวม ${fmt(errP)} หน่วย</div></div>
+    <div class="kpi-card"><div class="l">ถ้าเดาว่าเท่าเดือนก่อน</div><div class="v">${sumY ? btPct(1 - errN / sumY) : '–'}</div>
+      <div class="s muted">พลาดรวม ${fmt(errN)} หน่วย</div></div>
+    <div class="kpi-card"><div class="l">ถ้าใช้เฉลี่ย 12 เดือน</div><div class="v">${sumY ? btPct(1 - errA / sumY) : '–'}</div>
+      <div class="s muted">สูตรเดิมของ dp · พลาดรวม ${fmt(errA)} หน่วย</div></div>
+  </div>
+  <div class="chart-box" style="height:290px"><canvas id="btSkuChart"></canvas></div>
+  <div class="tbl-wrap" style="margin-top:12px"><table><thead><tr>
+    <th>เดือน</th><th class="num">ของจริง</th><th class="num">AI ทาย</th><th class="num">ต่าง</th>
+    <th class="num">เดาเท่าเดือนก่อน</th><th class="num">เฉลี่ย 12 เดือน</th><th class="num">เฉลี่ย 3 เดือน</th>
+  </tr></thead><tbody>
+    ${rows.map(r => `<tr><td><b>${esc(r.m)}</b></td>
+      <td class="num"><b>${fmt(r.y)}</b></td><td class="num">${fmt(r.p)}</td><td class="num">${btDiffCell(r.y, r.p)}</td>
+      <td class="num"><span class="muted">${fmt(r.n)}</span></td><td class="num"><span class="muted">${fmt(r.a)}</span></td>
+      <td class="num"><span class="muted">${fmt(r.m3)}</span></td></tr>`).join('')}
+  </tbody></table></div>
+  <div class="howto"><b>อ่านยังไง:</b> แท่งเทา = <b>ของจริงที่เบิกใช้ไปเดือนนั้น</b> · เส้นฟ้า = ที่ AI ทายไว้ ·
+    เส้นเทาประ = ถ้าเดาว่าเท่าเดือนก่อน · เส้นส้ม = ถ้าใช้เฉลี่ย 12 เดือน (สูตรเดิม)<br>
+    คอลัมน์ <b>ต่าง</b> คือ (ที่ทาย − ของจริง) ÷ ของจริง · <b class="tr-up">เขียว</b> = พลาดไม่เกิน 10% ·
+    <b class="tr-down">แดง</b> = พลาดเกิน 25% · <b>บวก = ทายเกิน (เสี่ยงของล้น)</b> · <b>ลบ = ทายขาด (เสี่ยงของหมด)</b><br>
+    <b>ใช้ตอนไหน:</b> เวลาทีมเถียงกันว่า “AI ทายมั่ว” ให้เปิดตัวนั้นดูตรงนี้ — จะเห็นเลยว่าพลาดจริงไหม พลาดทางไหน
+    และพลาดน้อยกว่าสูตรเดิมหรือเปล่า · ตัวที่ AI แพ้ “เดาเท่าเดือนก่อน” คือตัวที่ควรเอาไปทบทวน`
+    + (entries.length > 1 ? `<br><b>หมายเหตุ:</b> รหัสนี้มี ${entries.length} แถวในผลทดสอบ (คนละคลัง) — กราฟแสดงแถวแรก` : '') + `</div>`;
+  const pick = $('#btSku', box);
+  const go = () => {
+    const v = pick.value.trim();
+    const hit = list.find(x => x.c === v)
+      || list.find(x => x.c.toLowerCase() === v.toLowerCase())
+      || list.find(x => (btName(x.c) || '').toLowerCase().includes(v.toLowerCase()) && v.length >= 3);
+    if (hit) { BT.sku = hit.c; renderBtSku(el, box, d); }
+    else if (v) toast('ไม่พบสินค้านี้ในผลทดสอบ — ลองพิมพ์รหัสให้ครบ', 3500);
+  };
+  pick.onchange = go;
+  pick.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); go(); } };
+  const ctx = $('#btSkuChart', box); if (!ctx || !window.Chart) return;
+  killChart('btSku');
+  S.charts.btSku = new Chart(ctx, {
+    data: { labels: rows.map(r => r.m), datasets: [
+      { type: 'bar', label: 'ของจริง', data: rows.map(r => r.y), backgroundColor: '#cfe0e6', borderRadius: 4, order: 4 },
+      { type: 'line', label: 'AI ทาย', data: rows.map(r => r.p), borderColor: '#0d92b4', backgroundColor: '#0d92b4', borderWidth: 3, tension: .25, pointRadius: 4, order: 1 },
+      { type: 'line', label: 'เดาเท่าเดือนก่อน', data: rows.map(r => r.n), borderColor: '#8fa4aa', borderDash: [6, 4], borderWidth: 2, tension: .25, pointRadius: 3, order: 2 },
+      { type: 'line', label: 'เฉลี่ย 12 เดือน', data: rows.map(r => r.a), borderColor: '#e56a42', borderWidth: 2, tension: .25, pointRadius: 3, order: 3 },
+    ] },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmt(c.parsed.y)}` } } },
+      scales: { y: { beginAtZero: true, title: { display: true, text: 'จำนวนที่ใช้ต่อเดือน', font: { size: 10 } }, grid: { color: '#e1e0d9' } },
+        x: { grid: { display: false } } } },
+  });
+}
+
+function drawBacktest(bo) {
+  const ctx = $('#stBt'); if (!ctx || !window.Chart) return;
+  killChart('bt');
+  const months = Object.keys(bo).sort();
+  const pull = k => months.map(m => (bo[m]?.[k] != null ? +(bo[m][k] * 100).toFixed(1) : null));
+  S.charts.bt = new Chart(ctx, {
+    type: 'line',
+    data: { labels: months, datasets: [
+      { label: 'โมเดลของเรา', data: pull('p50'), borderColor: '#0d92b4', backgroundColor: '#0d92b4', borderWidth: 3, tension: .25, pointRadius: 4 },
+      { label: 'เดาว่าเดือนหน้า = เดือนนี้', data: pull('naive'), borderColor: '#8fa4aa', borderDash: [6, 4], tension: .25, pointRadius: 3 },
+      { label: 'เฉลี่ย 12 เดือน (สูตรเดิม)', data: pull('avg12'), borderColor: '#e56a42', tension: .25, pointRadius: 3 },
+    ] },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.parsed.y}%` } } },
+      scales: { y: { title: { display: true, text: 'ความแม่น (%)' }, grid: { color: '#e1e0d9' } },
+        x: { grid: { display: false } } } },
+  });
+}
+
+/** ระฆังคว่ำของ SKU เดียว — ฮิสโตแกรมการใช้จริง + เส้นโค้งปกติ + เส้นจุดสั่งซื้อ */
+function drawBell(x, body) {
+  const ctx = $('#stBell'); if (!ctx || !window.Chart) return;
+  if (S.charts.bell) S.charts.bell.destroy();
+  const u = (x.it.u || []).filter(v => v !== null && v !== undefined).map(Number);
+  const st = analyzeSeries(u, mergeSettings(S.global, x.it.s));
+  const mu = st.mean, sd = st.std, r = x.r;
+  const lo = Math.max(0, mu - 3.2 * sd), hi = mu + 3.2 * sd;
+  const N = 44, w = (hi - lo) / N || 1;
+  const xs = Array.from({ length: N }, (_, i) => lo + w * (i + .5));
+  const bins = xs.map(c => u.filter(v => v >= c - w / 2 && v < c + w / 2).length);
+  const peak = Math.max(...bins, 1);
+  const curve = xs.map(c => normPdf(c, mu, sd));
+  const cMax = Math.max(...curve) || 1;
+  // เส้นแนวตั้ง 2 เส้นที่เล่าเรื่องทั้งหมด: "ถ้าสั่งแค่ค่าเฉลี่ย" vs "ถ้าอยากพอ 95% ของเดือน"
+  // (เดิมเคยวาดเส้นจุดสั่งซื้อ แต่ค่าเริ่มต้น safetyDays=30 ทำให้มันทับเส้นค่าเฉลี่ยพอดีจนมองไม่เห็น
+  //  และมันไม่ใช่ตัวเลขที่อยู่บนแกนนี้ด้วย — แกนนี้คือ "ใช้ต่อเดือน" ไม่ใช่ "ของที่ต้องมี")
+  const z95 = Z_TABLE[0.95];
+  const marks = [
+    { v: mu, c: '#0d92b4', t: 'สั่งแค่เฉลี่ย ' + fmt(mu, 0) },
+    { v: mu + z95 * sd, c: '#e0475b', t: 'พอ 95% ของเดือน ' + fmt(mu + z95 * sd, 0) },
+  ].filter(m => isFinite(m.v) && m.v >= lo && m.v <= hi);
+  const vline = { id: 'vline', afterDatasetsDraw(ch) {
+    const { ctx: g, chartArea: a, scales } = ch;
+    for (const m of marks) {
+      const px = scales.x.getPixelForValue(m.v);
+      g.save(); g.strokeStyle = m.c; g.lineWidth = 2; g.setLineDash([5, 4]);
+      g.beginPath(); g.moveTo(px, a.top); g.lineTo(px, a.bottom); g.stroke();
+      g.setLineDash([]); g.fillStyle = m.c; g.font = '600 11px "Noto Sans Thai",sans-serif';
+      g.textAlign = 'center'; g.fillText(m.t, px, a.top - 3); g.restore();
+    }
+  } };
+  S.charts.bell = new Chart(ctx, {
+    data: {
+      labels: xs.map(v => Math.round(v)),
+      datasets: [
+        { type: 'bar', label: 'จำนวนเดือนที่ใช้เท่านี้', data: bins, backgroundColor: 'rgba(46,174,202,.35)',
+          borderColor: 'rgba(46,174,202,.8)', borderWidth: 1, barPercentage: 1, categoryPercentage: 1, yAxisID: 'y' },
+        { type: 'line', label: 'รูประฆังที่ควรจะเป็น', data: curve.map(v => v / cMax * peak), borderColor: '#7b5fd8',
+          borderWidth: 2, pointRadius: 0, tension: .35, yAxisID: 'y' },
+      ],
+    },
+    plugins: [vline],
+    options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 18 } },
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+      scales: { y: { beginAtZero: true, title: { display: true, text: 'กี่เดือนที่ใช้เท่านี้', font: { size: 10 } }, ticks: { stepSize: 1 }, grid: { color: '#e1e0d9' } },
+        x: { title: { display: true, text: `ปริมาณใช้ต่อเดือน (${x.it.uom || 'หน่วย'})`, font: { size: 10 } }, grid: { display: false }, ticks: { maxTicksLimit: 9, font: { size: 10 } } } } },
+  });
+  const cv = st.cv, z = Z_TABLE[0.95];
+  $('#stBellFacts', body).innerHTML = `
+    <div class="fact"><span class="l">ใช้เฉลี่ย/เดือน</span><span class="v">${fmt(mu)}</span></div>
+    <div class="fact"><span class="l">เหวี่ยงขึ้นลง (SD)</span><span class="v">± ${fmt(sd)}</span></div>
+    <div class="fact"><span class="l">ความผันผวน (CV)</span><span class="v">${fmt(cv, 2)}</span></div>
+    <div class="fact"><span class="l">ของเผื่อที่ระบบคิดให้</span><span class="v">${fmt(r.safety)}</span></div>`;
+  $('#stBellHow', body).innerHTML = `<b>อ่านยังไง:</b> แท่งฟ้า = เดือนจริงที่ใช้เท่านั้นๆ (12 เดือนล่าสุด) ·
+    เส้นม่วง = รูประฆังที่ควรจะเป็นถ้าความต้องการกระจายตัวแบบปกติ · <b>เส้นประฟ้า = ถ้าเตรียมของไว้แค่ค่าเฉลี่ย</b> · <b>เส้นประแดง = ระดับที่ของจะพอ 95% ของเดือน</b><br>
+    <b>ประเด็นสำคัญ:</b> ถ้าเราสั่งของไว้แค่ “เท่าค่าเฉลี่ย” เท่ากับเรายอมรับว่า <b>ครึ่งหนึ่งของเดือนจะของไม่พอ</b>
+    เพราะครึ่งขวาของระฆังคือเดือนที่ใช้มากกว่าเฉลี่ย — <b>นี่คือเหตุผลทั้งหมดของการมีของเผื่อ (safety stock)</b><br>
+    ตัวนี้เหวี่ยง ± ${fmt(sd)} ${esc(x.it.uom || '')} ต่อเดือน · ถ้าอยากให้ของพอ 95% ของเดือน ต้องเผื่อประมาณ
+    <b>${fmt(z)} × ${fmt(sd)} ≈ ${fmt(z * sd)}</b> ${esc(x.it.uom || '')} (ระบบคิดให้ ${fmt(x.r.safety)}) ·
+    ${cv > 1 ? '<b>ตัวนี้ผันผวนสูงมาก (CV > 1)</b> — รูปจริงจะไม่เป็นระฆังสวย การเผื่อด้วยสูตรระฆังจะไม่ค่อยตรง ควรใช้กฎ min–max แทน'
+             : 'ตัวนี้ผันผวนไม่สูง (CV ≤ 1) — สูตรระฆังใช้ได้ดี'}`;
+}
+
+/** หางยาว: 20% ของ SKU กินมูลค่าเท่าไร */
+function drawPareto(moving, body) {
+  const ctx = $('#stPareto'); if (!ctx || !window.Chart) return;
+  if (S.charts.par) S.charts.par.destroy();
+  const vals = moving.map(x => (x.r.avg || 0) * (+x.it.cost || 0)).filter(v => v > 0).sort((a, b) => b - a);
+  const tot = vals.reduce((a, v) => a + v, 0) || 1;
+  let run = 0;
+  const pts = vals.map((v, i) => { run += v; return { x: (i + 1) / vals.length * 100, y: run / tot * 100 }; });
+  const at = p => { const t = pts.find(q => q.x >= p); return t ? Math.round(t.y) : 100; };
+  // เส้นนำสายตาที่ 20% และ 50% — ให้ "อ่านค่า" จากกราฟได้จริงโดยไม่ต้องกะด้วยตา
+  // (เจ้าของบอกว่าอ่านกราฟนี้ไม่ออก · ตัวเลขในกล่องใต้กราฟกับเส้นนี้ต้องตรงกันเสมอ)
+  const guides = {
+    id: 'paretoGuides',
+    afterDatasetsDraw(c) {
+      const { ctx: cx, chartArea: a, scales: sc } = c;
+      cx.save();
+      for (const [px, color] of [[20, '#e0475b'], [50, '#f2b31c']]) {
+        const y = at(px), X = sc.x.getPixelForValue(px), Y = sc.y.getPixelForValue(y);
+        cx.setLineDash([4, 4]); cx.strokeStyle = color; cx.lineWidth = 1.5;
+        cx.beginPath(); cx.moveTo(X, a.bottom); cx.lineTo(X, Y); cx.lineTo(a.left, Y); cx.stroke();
+        cx.setLineDash([]); cx.fillStyle = color; cx.beginPath(); cx.arc(X, Y, 4, 0, Math.PI * 2); cx.fill();
+        cx.font = '600 11px "Noto Sans Thai",sans-serif'; cx.textAlign = 'left';
+        cx.fillText(`SKU ${px}% → มูลค่า ${y}%`, Math.min(X + 7, a.right - 120), Math.max(Y - 7, a.top + 12));
+      }
+      cx.restore();
+    },
+  };
+  S.charts.par = new Chart(ctx, {
+    type: 'line',
+    plugins: [guides],
+    data: { datasets: [{ label: '% ของมูลค่าที่ใช้ต่อเดือน', data: pts, borderColor: '#7b5fd8', borderWidth: 3, pointRadius: 0, fill: true, backgroundColor: 'rgba(123,95,216,.12)' }] },
+    options: { responsive: true, maintainAspectRatio: false, parsing: false,
+      plugins: { legend: { display: false }, title: { display: true, text: 'SKU กี่ % กินมูลค่ากี่ %', font: { size: 12 } },
+        tooltip: { callbacks: { label: c => `SKU ${Math.round(c.parsed.x)}% แรก = มูลค่า ${Math.round(c.parsed.y)}%` } } },
+      scales: { x: { type: 'linear', min: 0, max: 100, title: { display: true, text: '% ของจำนวน SKU (เรียงจากมูลค่ามากไปน้อย)', font: { size: 10 } }, grid: { display: false } },
+        y: { min: 0, max: 100, title: { display: true, text: '% ของมูลค่ารวม', font: { size: 10 } }, grid: { color: '#e1e0d9' } } } },
+  });
+  // ⚠️ เจ้าของบอกตรงๆ 19 ก.ย. 2569 (รอบเย็น): "ไอกราฟหางยาว อ่านค่าไงอ่ะ งง"
+  // กราฟสะสม (cumulative) คนทั่วไปอ่านไม่ออกโดยธรรมชาติ — ต้องมีประโยคที่ "อ่านค่าให้เลย" ติดใต้กราฟ
+  // ห้ามเหลือแต่กราฟเปล่าๆ กับคำว่า Pareto
+  $('#stParetoMini', body).innerHTML = `<b>วิธีอ่านทีละขั้น:</b>
+    เลือกตัวเลขบนแกนนอน (จำนวน SKU) แล้วลากขึ้นไปชนเส้น → อ่านค่าบนแกนตั้ง = มูลค่ากี่ %<br>
+    ตัวอย่างจากข้อมูลจริงของบริษัทนี้ตอนนี้:
+    <b>SKU 10% แรก</b> กินมูลค่า <b>${at(10)}%</b> ·
+    <b>20% แรก</b> กิน <b>${at(20)}%</b> ·
+    <b>ครึ่งหนึ่ง (50%)</b> กิน <b>${at(50)}%</b><br>
+    แปลว่า SKU อีก ${100 - 20}% ที่เหลือ รวมกันแล้วมีผลต่อเงินแค่ <b>${100 - at(20)}%</b> เท่านั้น`;
+  $('#stParetoHow', body).innerHTML = `<b>อ่านยังไง (กราฟซ้าย):</b> ถ้าของทุกตัวสำคัญเท่ากัน เส้นนี้จะเป็นเส้นตรงทแยงมุม
+    แต่ของจริงมันโก่งขึ้นแรงมาก — <b>SKU 20% แรกกินมูลค่าถึง ${at(20)}%</b> และ 50% แรกกิน ${at(50)}%<br>
+    <b>ทำไมถึงสำคัญ:</b> แปลว่า <b>ของส่วนใหญ่ในคลังแทบไม่มีผลต่อเงิน</b> — ถ้าจะลงแรงคุมสต็อกให้ได้ผล
+    ต้องคุมของกลุ่มหัวแถวให้แน่น แล้วปล่อยหางยาวด้วยกฎอัตโนมัติ · <b>และนี่คือเหตุผลที่ “ค่าเฉลี่ย” หลอกเราได้</b>
+    ค่าเฉลี่ยเหมาะกับข้อมูลรูประฆัง แต่ข้อมูลคลังเป็นหางยาว การดูค่าเฉลี่ยรวมจึงไม่บอกอะไรเลย<br>
+    <b>อ่านยังไง (กราฟขวา):</b> นับว่ามี SKU กี่ตัวที่ของพอใช้กี่เดือน · แท่งซ้ายสุด (&lt;1 เดือน) คือของที่กำลังจะขาด
+    · แท่งขวาสุด (&gt;6 เดือน) คือเงินที่จมอยู่นานเกินจำเป็น · <b>รูปในฝันคือกองสูงตรงกลาง ไม่ใช่กองที่ปลายสองข้าง</b>`;
+}
+
+// ⚠️ กราฟนี้ "กดแท่งได้" — เจ้าของขอเอง 19 ก.ย. 2569: เห็นแท่ง 860 SKU แล้วอยากรู้ว่าคือตัวไหนบ้าง
+// กราฟที่บอกว่ามีปัญหากี่ตัวแต่ไม่บอกว่าตัวไหน = ดูแล้วทำอะไรต่อไม่ได้ (กฎ "ทุกอย่างต้องมีที่มาที่ไป")
+const COV_BINS = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 6], [6, 1e9]];
+const COV_LAB = ['< 1 เดือน', '1–2 เดือน', '2–3 เดือน', '3–4 เดือน', '4–6 เดือน', 'มากกว่า 6 เดือน'];
+const COV_NOTE = [
+  'ของกำลังจะขาด — ต้องสั่งแล้ว',
+  'พอใช้อีกเดือนสองเดือน ถ้า lead time ยาวกว่านี้ก็ถือว่าเสี่ยง',
+  'อยู่ในช่วงปกติของรอบสั่งซื้อ',
+  'อยู่ในช่วงปกติของรอบสั่งซื้อ',
+  'เริ่มเยอะกว่าที่จำเป็น',
+  'เงินจมนานเกินจำเป็น — ควรไล่ดูว่าจะระบายหรือหยุดสั่ง',
+];
+const covBinOf = m => (m === null || m === undefined) ? -1 : COV_BINS.findIndex(([a, b]) => m >= a && m < b);
+function drawCover(rows, body) {
+  const ctx = $('#stCover'); if (!ctx || !window.Chart) return;
+  if (S.charts.cov) S.charts.cov.destroy();
+  const col = ['#e0475b', '#f07b4f', '#f2b31c', '#12a36b', '#12a36b', '#7b5fd8'];
+  const inBin = i => rows.filter(x => covBinOf(x.r.covMonths) === i);
+  const cnt = COV_BINS.map((_, i) => inBin(i).length);
+  S.charts.cov = new Chart(ctx, {
+    type: 'bar',
+    data: { labels: ['< 1 ด.', '1–2 ด.', '2–3 ด.', '3–4 ด.', '4–6 ด.', '> 6 ด.'], datasets: [{ label: 'จำนวน SKU', data: cnt, backgroundColor: col, borderRadius: 4 }] },
+    options: { responsive: true, maintainAspectRatio: false,
+      onHover: (e, els) => { e.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
+      onClick: (e, els) => { if (els.length) showCovBin(els[0].index, inBin(els[0].index), col[els[0].index]); },
+      plugins: { legend: { display: false }, title: { display: true, text: 'ของที่มีพอใช้กี่เดือน (กดที่แท่งเพื่อดูรายชื่อ)', font: { size: 12 } },
+        tooltip: { callbacks: { afterLabel: () => 'กดที่แท่งเพื่อดูว่าเป็น SKU ตัวไหนบ้าง' } } },
+      scales: { y: { beginAtZero: true, title: { display: true, text: 'จำนวน SKU', font: { size: 10 } }, grid: { color: '#e1e0d9' } },
+        x: { grid: { display: false } } } },
+  });
+  // กดที่ป้ายข้างใต้ก็ได้ เผื่อคนใช้มือถือกดแท่งไม่ถนัด
+  const legend = $('#stCovLegend', body);
+  if (legend) {
+    legend.innerHTML = COV_BINS.map((_, i) => `<button class="covchip" data-bin="${i}"${cnt[i] ? '' : ' disabled'}>
+      <span class="dot" style="background:${col[i]}"></span>${esc(COV_LAB[i])} <b>${fmt(cnt[i])}</b></button>`).join('');
+    $$('.covchip', legend).forEach(b => b.onclick = () => { const i = +b.dataset.bin; showCovBin(i, inBin(i), col[i]); });
+  }
+}
+// รายชื่อ SKU ในแท่งที่กด — เปิดใน drawer ตัวเดียวกับที่ใช้ทั้งระบบ คลิกแถวเข้าไปดูรายตัวต่อได้
+function showCovBin(i, list, color) {
+  const dr = $('#drawer'); dr.classList.remove('hidden'); $('#drawerBackdrop').classList.remove('hidden');
+  const sorted = [...list].sort((a, b) => ((b.r.available || 0) * (+b.it.cost || 0)) - ((a.r.available || 0) * (+a.it.cost || 0)));
+  const money = sorted.reduce((a, x) => a + (x.r.available || 0) * (+x.it.cost || 0), 0);
+  dr.innerHTML = `
+  <div class="drawer-head"><div>
+    <div class="small muted"><span class="dot" style="background:${color};display:inline-block;width:10px;height:10px;border-radius:50%"></span>
+      ของที่มีพอใช้ · จากกราฟการกระจายตัว</div>
+    <h2>${esc(COV_LAB[i])} — ${fmt(sorted.length)} SKU</h2>
+    <div class="small muted">${esc(COV_NOTE[i])} · มูลค่าของที่ค้างอยู่รวม <b>${fmtBaht(money)}</b></div></div>
+    <button class="btn btn-ghost" id="drClose" title="ปิด (หรือกดปุ่ม Esc)">✕ ปิด</button></div>
+  <div class="drawer-inner">
+    <div class="card"><h3>รายชื่อ <span class="small muted">เรียงตามมูลค่าของที่ค้างอยู่มากไปน้อย</span></h3>
+      <div class="tbl-wrap" style="max-height:66vh;overflow:auto"><table><thead><tr>
+        <th>สถานะ</th><th>SKU</th><th class="num">ใช้/เดือน</th><th class="num">คงเหลือ</th><th class="num">พอใช้</th><th class="num">มูลค่าที่ค้าง</th></tr></thead>
+      <tbody>${sorted.map(x => `<tr class="row" data-sku="${esc(selKey(x.it))}">
+        <td>${chip(x.r.level)}</td>
+        <td><b class="small">${esc(x.it.code)}</b> <span class="tag tag-co">${esc(x.it.company || 'SLC')}</span><br><span class="small muted">${esc(String(x.it.name || '').slice(0, 52))}</span></td>
+        <td class="num">${fmt(x.r.avg, 1)}</td><td class="num">${fmt(x.r.available)}</td>
+        <td class="num">${x.r.covMonths == null ? '<span class="muted">–</span>' : fmt(x.r.covMonths, 1) + ' ด.'}</td>
+        <td class="num">${fmtBaht((x.r.available || 0) * (+x.it.cost || 0))}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">ไม่มีรายการในช่วงนี้</td></tr>'}</tbody></table></div>
+      <p class="small muted" style="margin:8px 0 0">คลิกแถวเพื่อเปิดรายละเอียดของ SKU นั้น</p></div>
+  </div>`;
+  const close = () => { document.removeEventListener('keydown', onEsc); dr.classList.add('hidden'); $('#drawerBackdrop').classList.add('hidden'); };
+  const onEsc = e => { if (e.key === 'Escape' && !dr.classList.contains('hidden') && !document.querySelector('.bulk-wrap')) close(); };   // Esc ปิดกล่อง openModal ที่ซ้อนอยู่ก่อน ไม่ปิดแผงนี้พร้อมกัน
+  document.addEventListener('keydown', onEsc);
+  $('#drClose').onclick = close; $('#drawerBackdrop').onclick = close;
+  $$('#drawer tr[data-sku]').forEach(tr => tr.onclick = () => { close(); openDrawer(tr.dataset.sku); });
+}
+
+/* ---------------- 💡 บันทึกสิ่งที่พบ ---------------- */
+// ชุดแรกที่ใส่ให้ตอนเปิดแท็บครั้งแรก — เรื่องที่เจอจริงจากการไล่ข้อมูล ไม่ใช่ทฤษฎี
+const FINDINGS_SEED = [
+  { found_on: '2026-09-19', tag: 'พยากรณ์', company: 'Lumie', pinned: 1,
+    title: 'สองวิธีที่คิดคนละขั้ว ได้ตัวเลขใกล้กัน — ใช้เป็นตัวเช็คกันเองได้',
+    body: 'โปรไลฟ์ "Botox เกาหลี 10 Units" ขายคูปองได้ 249 ใบ × 10 unit = 2,490 Unit\n'
+      + 'โมเดล ML พยากรณ์ Hutox Botox เดือนหน้าไว้ที่ 2,998 Unit (+566% เทียบเฉลี่ย 12 เดือน)\n\n'
+      + 'สองตัวนี้คิดคนละวิธีโดยสิ้นเชิง — ฝั่งหนึ่งนับคูปองที่ขายได้จริง อีกฝั่งเรียนจากประวัติการเบิก '
+      + 'แต่ได้ตัวเลขห่างกันแค่ ~20%\n\nใช้เป็นวิธีตรวจความสมเหตุสมผลได้ต่อไป: ถ้าวันไหนสองฝั่งต่างกันหลายเท่า '
+      + 'แปลว่ามีฝั่งใดฝั่งหนึ่งผิด ต้องไปหาก่อนจะสั่งของ' },
+  { found_on: '2026-09-19', tag: 'พยากรณ์', pinned: 1,
+    title: 'โมเดลชนะสูตรเดิม 14.6 จุด แต่ชนะ "เดามั่ว" แค่ 1.7 จุด',
+    body: 'ผล backtest: โมเดล 78.7% · เดาว่าเดือนหน้า=เดือนนี้ 77.0% · เฉลี่ย 3 เดือน 76.1% · เฉลี่ย 12 เดือน (สูตรเดิมของ dp) 64.1%\n\n'
+      + 'อ่านได้ 2 แบบ และทั้งคู่จริง:\n'
+      + '1) เทียบกับสูตรที่ระบบใช้อยู่เดิม โมเดลดีกว่าชัดเจนมาก — คุ้มที่จะเปลี่ยน\n'
+      + '2) แต่เทียบกับการเดาแบบง่ายที่สุด โมเดลชนะแค่ 1.7 จุด — แปลว่าความซับซ้อนที่เพิ่มมายังให้ผลไม่มาก\n\n'
+      + 'ข้อ 2 ไม่ได้แปลว่าโมเดลแย่ แต่แปลว่า "ของที่จะได้เพิ่มจากการปรับโมเดลต่อ มีไม่เยอะแล้ว" '
+      + 'ถ้าอยากได้ความแม่นเพิ่มอีก ควรไปลงแรงที่ข้อมูล (ความถี่รายวันแทนรายเดือน) มากกว่าที่ตัวโมเดล' },
+  { found_on: '2026-09-19', tag: 'ข้อมูล', company: 'Lumie',
+    title: 'Lumie ไม่เคยอยู่ในโมเดลเลย — ไม่ใช่บั๊ก แต่ไม่มีใครรู้',
+    body: 'หน้า "เสนอซื้อ (AI)" โชว์ 0 รายการของ Lumie มาตลอด สาเหตุซ้อนกัน 3 ชั้น:\n'
+      + '1) โมเดลเทรนจากไฟล์ Master ของ SLC บริษัทเดียว — Lumie/Claire/InterLab ไม่เคยอยู่ในนั้น\n'
+      + '2) ไม่มีค่าพยากรณ์ → หน้าเสนอซื้อข้ามทิ้งทั้งหมดโดยไม่มีข้อความบอก\n'
+      + '3) ต่อให้ใส่เข้าไปแล้ว ของใหม่ก็ยังไม่โผล่ เพราะกฎ "ต้องมียอดใช้จริง ≥ 6 ใน 12 เดือน"\n\n'
+      + 'บทเรียน: หน้าจอที่โชว์ 0 โดยไม่บอกว่าทำไม อันตรายกว่าหน้าจอที่ error — เพราะไม่มีใครเอะใจ' },
+  { found_on: '2026-09-19', tag: 'พยากรณ์',
+    title: 'กฎความมั่นใจของหน้าเสนอซื้อ กันของใหม่ออกทั้งหมดโดยไม่ตั้งใจ',
+    body: 'เกณฑ์ "ต้องมียอดใช้จริง ≥ 6 ใน 12 เดือน" ถูกตั้งไว้เพื่อกันของที่ประวัติสั้นเกินกว่าจะเชื่อ ซึ่งถูกต้องในแง่สถิติ\n\n'
+      + 'แต่ผลข้างเคียงคือ **ของใหม่และของโปรตกเกณฑ์นี้เสมอ** — ซึ่งดันเป็นของที่ต้องวางแผนมากที่สุด\n\n'
+      + 'นี่คือเหตุผลที่แท็บ "โปรพิเศษ" ต้องแยกออกมา: ของที่พยากรณ์ไม่ได้ ต้องใช้วิธีนับจากคูปองที่ขายจริงแทน '
+      + 'ไม่ใช่พยายามดัดโมเดลให้เชื่อของที่ไม่มีประวัติ' },
+  { found_on: '2026-09-19', tag: 'แนวคิด', pinned: 1,
+    title: 'ของที่ขายไปแล้วแต่ยังไม่ได้ใช้ = จุดบอดที่โมเดลไหนก็มองไม่เห็น',
+    body: 'คูปองไลฟ์ที่ขายไปแล้ว 1,416 ใบ คือของที่ถูกจองไว้แล้วแต่ยังไม่ถูกเบิก\n\n'
+      + 'โมเดลพยากรณ์ทุกตัวในโลกเรียนจากประวัติการเบิก — มันจะ "เห็น" ความต้องการนี้ก็ต่อเมื่อลูกค้าเดินเข้ามา redeem แล้ว '
+      + 'ซึ่งตอนนั้นของขาดไปแล้ว\n\n'
+      + 'ทางแก้ไม่ใช่โมเดลที่ฉลาดขึ้น แต่เป็นการเพิ่มชั้นข้อมูลที่โมเดลไม่มี แล้วบวกเข้าไป '
+      + '(ศัพท์ในวงการเรียก committed demand / open order book)' },
+  { found_on: '2026-09-19', tag: 'ข้อมูล',
+    title: 'สูตรวัสดุ (BOM) ที่มีอยู่ ใช้กับเมนูของ Lumie ไม่ได้',
+    body: 'โปรเจกต์ BOM_COGS มีสูตรวัสดุต่อบริการครบ 4,290 รายการ และรหัสวัสดุตรงกับ inv_id ของ dp เป๊ะ '
+      + '— Botox / Filler / V-Fat / Wegovy / Blink / Glow หาเจอหมด\n\n'
+      + 'แต่ Ultraformer / Unnie Eyes / Lip Fit / LUMIÉJAROL **ไม่มีในนั้นเลยสักตัว** เพราะ BOM ชุดนั้นสร้างจากเมนู '
+      + 'Revones ของ SLC ไม่ใช่ของ Lumie\n\nแปลว่าถ้าจะทำ auto-fill วัสดุต่อคูปองให้ Lumie ต้องสร้างชุดใหม่ ไม่ใช่ยืมของเดิม' },
+  { found_on: '2026-09-19', tag: 'กับดัก',
+    title: 'ปุ่มที่กดแล้ว error มาตลอด เพราะ id ไปชนกับของอื่น',
+    body: 'ปุ่ม "✨ หารูป" ในหน้ารายละเอียด SKU ใช้ id `#drAuto` ซึ่งซ้ำกับช่อง "ระบบแนะนำ Status" ที่อยู่ในหน้าเดียวกัน\n\n'
+      + 'JavaScript หาเจอแค่ตัวแรก ปุ่มเลยไม่เคยผูก handler ได้ถูกตัว — และเพราะฟีเจอร์นี้ต้องมี Google API key '
+      + 'ซึ่งไม่เคยตั้ง เลยไม่มีใครเอะใจว่ามันพังมาตั้งนานแล้ว\n\n'
+      + 'บทเรียน: ฟีเจอร์ที่ไม่มีใครใช้ ไม่ได้แค่รก — มันซ่อนบั๊กไว้ด้วย' },
+  { found_on: '2026-09-19', tag: 'กับดัก',
+    title: 'คำสั่งที่ default ผิดบริษัท = ข้อมูลพังเงียบๆ',
+    body: '`push_to_dp.py` มีค่าเริ่มต้น `--company SLC`\n\n'
+      + 'ถ้ารันโมเดลของ Lumie เสร็จแล้ว push โดยลืมใส่ `--company Lumie` มันจะเอาตัวเลขของ Lumie ไปทับ SKU ของ SLC '
+      + 'และก้อนแรกส่ง replace=true ซึ่งล้างค่าพยากรณ์ของ SLC ทิ้งทั้งหมดก่อน\n\n'
+      + 'ไม่มี error ไม่มีคำเตือน ขึ้นว่า "สำเร็จ" ปกติ — จะรู้ตัวก็ตอนตัวเลขบนหน้าเว็บแปลกไปแล้ว\n\n'
+      + 'คำสั่งที่ทำงานกับหลายบริษัท ไม่ควรมี default เลย ควรบังคับให้ระบุทุกครั้ง' },
+];
+const FD = { rows: null, tag: '' };
+async function loadFindings(force = false) {
+  if (FD.rows && !force) return FD.rows;
+  FD.rows = (await api('/api/findings')).rows || [];
+  return FD.rows;
+}
+function viewFindings(el) {
+  el.innerHTML = `
+  <div class="page-head"><div><h2>บันทึกสิ่งที่พบ 💡</h2>
+    <p class="muted">เรื่องที่เจอระหว่างทาง — ข้อสังเกตจากข้อมูล กับดักที่เคยเสียเวลา และสิ่งที่ยืนยันกันเองได้</p></div></div>
+  <div id="fdBody"><div class="card"><p class="muted">กำลังโหลด…</p></div></div>`;
+  renderFindings(el);
+}
+async function renderFindings(el) {
+  const body = $('#fdBody', el);
+  try { await loadFindings(); } catch (e) { body.innerHTML = `<div class="card"><p class="bad">โหลดไม่สำเร็จ: ${esc(e.message)}</p></div>`; return; }
+  const tags = [...new Set(FD.rows.map(r => r.tag).filter(Boolean))];
+  const rows = FD.rows.filter(r => !FD.tag || r.tag === FD.tag);
+  body.innerHTML = `
+  <div class="card-head" style="margin-bottom:10px">
+    ${tags.length ? `<div class="seg" id="fdTags"><button data-k="" class="${FD.tag ? '' : 'on'}">ทั้งหมด</button>
+      ${tags.map(t => `<button data-k="${esc(t)}" class="${FD.tag === t ? 'on' : ''}">${esc(t)}</button>`).join('')}</div>` : '<span></span>'}
+    <span class="spacer"></span>
+    ${FD.rows.length ? '' : '<button class="btn planner-only" id="fdSeed">⚡ ใส่บันทึกชุดแรกให้</button>'}
+    <button class="btn btn-primary planner-only" id="fdAdd">＋ เพิ่มบันทึก</button>
+  </div>
+  ${rows.length ? rows.map(r => `<div class="card fd-item" style="margin-bottom:10px">
+    <div class="card-head"><h3>${r.pinned ? '📌 ' : ''}${esc(r.title)}</h3><span class="spacer"></span>
+      ${r.tag ? `<span class="chip">${esc(r.tag)}</span>` : ''}
+      <span class="muted small">${r.found_on ? fmtDate(r.found_on) : fmtDate(r.created_at)}${r.company ? ' · ' + esc(r.company) : ''}</span>
+      <button class="linkish planner-only fd-edit" data-id="${r.id}" title="แก้">✏️</button>
+      <button class="linkish planner-only fd-del" data-id="${r.id}" title="ลบ">🗑</button></div>
+    <div class="fd-body">${(r.body || '').split('\n').map(l => `<p>${esc(l)}</p>`).join('')}</div>
+  </div>`).join('')
+    : '<div class="card"><p class="muted">ยังไม่มีบันทึก — กด “ใส่บันทึกชุดแรกให้” เพื่อเริ่มจากเรื่องที่เจอมาแล้ว</p></div>'}`;
+  $$('.planner-only', body).forEach(x => x.classList.toggle('hidden', !isPlanner()));
+  $('#fdTags', body)?.addEventListener('click', e => { const k = e.target.dataset.k; if (k === undefined) return; FD.tag = k; renderFindings(el); });
+  $('#fdAdd', body)?.addEventListener('click', () => findingDialog(el, null));
+  $$('.fd-edit', body).forEach(b => b.onclick = () => findingDialog(el, FD.rows.find(r => r.id === +b.dataset.id)));
+  $$('.fd-del', body).forEach(b => b.onclick = async () => {
+    try { await api('/api/findings/delete', { method: 'POST', body: { id: +b.dataset.id } }); await loadFindings(true); renderFindings(el); }
+    catch (e) { toast('ลบไม่สำเร็จ: ' + e.message, 4000); }
+  });
+  $('#fdSeed', body)?.addEventListener('click', async () => {
+    try { await api('/api/findings', { method: 'POST', body: { rows: FINDINGS_SEED } }); await loadFindings(true); toast('ใส่บันทึกชุดแรกแล้ว'); renderFindings(el); }
+    catch (e) { toast('ใส่ไม่สำเร็จ: ' + e.message, 4000); }
+  });
+}
+function findingDialog(el, r) {
+  const f = r || { found_on: new Date().toISOString().slice(0, 10) };
+  openModal(r ? 'แก้บันทึก' : 'เพิ่มบันทึก', `
+    <div class="form">
+      <label style="grid-column:1/-1">หัวข้อ<input id="fdT" value="${esc(f.title || '')}"></label>
+      <label>วันที่เจอ<input id="fdD" type="date" value="${esc(f.found_on || '')}"></label>
+      <label>หมวด<input id="fdG" value="${esc(f.tag || '')}" placeholder="เช่น พยากรณ์ / ข้อมูล / กับดัก"></label>
+      <label>บริษัท<input id="fdC" value="${esc(f.company || '')}" placeholder="ว่างได้"></label>
+      <label>ปักหมุดไว้บนสุด<select id="fdP"><option value="0"${f.pinned ? '' : ' selected'}>ไม่</option><option value="1"${f.pinned ? ' selected' : ''}>ใช่</option></select></label>
+      <label style="grid-column:1/-1">รายละเอียด<textarea id="fdB" rows="8">${esc(f.body || '')}</textarea></label>
+    </div>`,
+    [{ label: 'ยกเลิก', ghost: true }, { label: 'บันทึก', primary: true, run: async () => {
+      const body = { id: r?.id, title: $('#fdT').value.trim(), found_on: $('#fdD').value, tag: $('#fdG').value.trim(),
+        company: $('#fdC').value.trim(), pinned: $('#fdP').value === '1', body: $('#fdB').value };
+      if (!body.title) throw new Error('ยังไม่ได้ใส่หัวข้อ');
+      await api('/api/findings', { method: 'POST', body });
+      await loadFindings(true); toast('บันทึกแล้ว'); renderFindings(el);
+    } }]);
+}
+
+/* ==========================================================================
+   🏷️ ระบายของใกล้หมดอายุ — หาของที่ "ใช้ไม่ทันแน่นอน" แล้วเสนอทางออกให้ทีมขาย
+   --------------------------------------------------------------------------
+   เจ้าของสั่ง 19 ก.ย. 2569: "เอาของใกล้หมดอายุไประบาย เอาไปคุยกับทีมขาย
+   เช่นเจอปากกาลดน้ำหนัก lot จะหมดใน 3 เดือน แล้ว usage ไม่มีเลย ก็แนะนำเลยว่า
+   จับคู่กับ xxx หรือขายเดี่ยวลดราคา ดีกว่าปล่อยหมดอายุ"
+   ** dp ส่งอีเมลเองไม่ได้ (Cloudflare Worker ไม่มี mail server) — จึงร่างอีเมลให้
+      แล้วเปิดโปรแกรมเมลของเครื่อง + ปุ่มคัดลอก · และ log ไว้ว่าส่งเรื่องอะไรให้ใคร **
+   ========================================================================== */
+// ชื่อบอทของทีม — เจ้าของเคาะเอง 19 ก.ย. 2569: "ฉันซื้อชื่อ AURA : Aesthetic Unified Resource Advisor"
+// เปลี่ยนที่นี่ที่เดียว ใช้ทั้งในอีเมล ลายเซ็น และแถบข้างซ้าย
+const BOT_NAME = 'AURA';
+const BOT_FULL = 'AURA — Aesthetic Unified Resource Advisor';
+const CLEAR_TO = ['louis.ns@slc-group.com', 'kwan.kt@slc-group.com', 'koi.tt@slc-group.com', 'katai.su@slc-group.com'];
+const CL = { sel: new Set(), horizon: 180, year: '', sort: 'value', dir: -1 };   // year = ปีที่หมดอายุ · '' = ใช้ช่วงวันแทน
+
+// คอลัมน์ของตารางระบายของ — ใช้ทั้งวาดหัวตารางและกำหนดตัวเรียง (ลำดับต้องตรงกับที่วาดในแถว)
+const CL_COLS = [
+  { k: 'name',    label: 'สินค้า',      get: r => (r.it.name || r.it.code || '').toLowerCase() },
+  { k: 'qty',     label: 'ของที่มี',    num: true, get: r => r.qty },
+  { k: 'exp',     label: 'หมดอายุ',     get: r => r.days == null ? 9e9 : r.days, title: 'วันหมดอายุของล็อตที่ใกล้ที่สุด — กดเพื่อเรียงจากที่เหลือเวลามากไปน้อย' },
+  { k: 'permo',   label: 'ใช้/เดือน',   num: true, get: r => r.x.r.avg || 0 },
+  { k: 'willuse', label: 'จะใช้ทัน',    num: true, get: r => r.willUse },
+  { k: 'left',    label: 'เหลือค้าง',   num: true, get: r => r.atRisk },
+  { k: 'value',   label: 'มูลค่าเสี่ยง', num: true, get: r => r.value, title: 'เหลือค้าง × ต้นทุนต่อหน่วย — เรียงจากมากไปน้อยคือลำดับที่ควรเอาไปคุยกับทีมขายก่อน' },
+];
+
+/** หาของที่จะหมดอายุก่อนใช้หมด — คืนเฉพาะตัวที่ "ใช้ไม่ทันจริงๆ" */
+function clearanceRows(co) {
+  const out = [];
+  for (const x of S.rows) {
+    if (co !== 'ALL' && (x.it.company || 'SLC') !== co) continue;
+    const l = lotsOf(x.it); if (!l) continue;
+    const expired = +l.expired_qty || 0, soon = +l.soon_qty || 0;
+    const qty = expired + soon;
+    if (qty <= 0) continue;
+    const days = lotDays(l.min_exp);
+    // ปีที่หมดอายุ (เจ้าของขอ 19 ก.ย. 2569) — ถ้าเลือกปีไว้ ให้ยึดปีเป็นหลักและไม่ต้องสนช่วงวัน
+    // เพราะสองเงื่อนไขนี้ตีกันเอง: เลือก "ปี 2570" แต่ช่วงวันยัง 180 วัน จะไม่เห็นอะไรเลยและงงว่าทำไม
+    if (CL.year) { if ((l.min_exp || '').slice(0, 4) !== CL.year) continue; }
+    else if (days !== null && days > CL.horizon) continue;
+    const perDay = (x.r.avg || 0) / 30;
+    const willUse = days && days > 0 ? perDay * days : 0;   // จะใช้ทันกี่ชิ้นก่อนหมดอายุ
+    const atRisk = Math.max(0, qty - willUse);
+    if (atRisk <= 0) continue;                              // ใช้ทันหมด ไม่ต้องระบาย
+    const cost = +x.it.cost || 0;
+    out.push({ x, it: x.it, l, days, expired, soon, qty, willUse, atRisk, perDay,
+      value: atRisk * cost, dead: (x.r.avg || 0) <= 0 });
+  }
+  // เรียงตามคอลัมน์ที่ผู้ใช้กด (เจ้าของขอ 19 ก.ย. 2569 รอบเย็น) · ค่าเริ่มต้นยังเป็นมูลค่าเสี่ยงมากไปน้อย
+  const col = CL_COLS.find(c => c.k === CL.sort) || CL_COLS.find(c => c.k === 'value');
+  return out.sort((a, b) => { const x = col.get(a), y = col.get(b); return x === y ? 0 : (x > y ? 1 : -1) * CL.dir; });
+}
+
+/** ปีที่หมดอายุทั้งหมดที่มีของค้างอยู่จริง (ไว้ทำตัวเลือกในหน้าระบายของ) */
+function clearanceYears(co) {
+  const y = new Set();
+  for (const x of S.rows) {
+    if (co !== 'ALL' && (x.it.company || 'SLC') !== co) continue;
+    const l = lotsOf(x.it); if (!l) continue;
+    if (((+l.expired_qty || 0) + (+l.soon_qty || 0)) <= 0) continue;
+    const yr = (l.min_exp || '').slice(0, 4); if (yr) y.add(yr);
+  }
+  return [...y].sort();
+}
+
+/** เสนอ "ขายคู่กับอะไรดี" — ของที่ขายดีในกลุ่มเดียวกัน/ผู้ขายเดียวกัน */
+function pairFor(row) {
+  const co = row.it.company || 'SLC';
+  const pool = S.rows.filter(x => (x.it.company || 'SLC') === co && x.it.code !== row.it.code
+    && (x.r.avg || 0) > 0 && (x.r.available || 0) > 0 && x.it.active !== 'INACTIVE');
+  const same = pool.filter(x => (row.it.supplier && x.it.supplier === row.it.supplier)
+    || (row.it.class && x.it.class === row.it.class));
+  return (same.length ? same : pool).sort((a, b) => (b.r.avg || 0) - (a.r.avg || 0)).slice(0, 2).map(x => x.it);
+}
+
+/** ข้อเสนอเป็นภาษาคน — ต้องบอกด้วยว่าทำไมถึงเสนอแบบนั้น */
+function clearanceAdvice(row) {
+  const pairs = pairFor(row);
+  const pairTxt = pairs.length ? pairs.map(p => (p.name || p.code).slice(0, 38)).join(' หรือ ') : null;
+  if (row.dead) return {
+    kind: 'ของนิ่งสนิท',
+    what: `ไม่มีการเบิกใช้เลยใน 12 เดือน — ปล่อยไว้ยังไงก็หมดอายุ 100%`,
+    do: pairTxt ? `จัดเป็นของแถมคู่กับ ${pairTxt} หรือทำโปรขายเดี่ยวแบบลดราคา` : 'ทำโปรขายเดี่ยวแบบลดราคา หรือโอนไปสาขาที่ใช้',
+  };
+  const cover = row.perDay > 0 ? row.qty / row.perDay : Infinity;
+  if (cover > (row.days || 0) * 3) return {
+    kind: 'ใช้ไม่ทันแน่นอน',
+    what: `ใช้เดือนละ ${fmt(row.x.r.avg)} ${row.it.uom || ''} · ของที่มี ${fmt(row.qty)} ต้องใช้อีก ~${fmt(cover)} วันถึงหมด แต่เหลือเวลาแค่ ${fmt(row.days)} วัน`,
+    do: pairTxt ? `เร่งระบายด้วยโปรจับคู่กับ ${pairTxt}` : 'เร่งระบายด้วยโปรลดราคา หรือกระจายไปสาขาที่ใช้เร็วกว่า',
+  };
+  return {
+    kind: 'เหลือบางส่วน',
+    what: `จะใช้ทันราว ${fmt(row.willUse)} จาก ${fmt(row.qty)} ${row.it.uom || ''} — ส่วนเกิน ${fmt(row.atRisk)} จะค้าง`,
+    do: pairTxt ? `ระบายส่วนเกินด้วยโปรจับคู่กับ ${pairTxt}` : 'ระบายส่วนเกินด้วยโปรลดราคา',
+  };
+}
+
+function viewClearance(el) {
+  el.innerHTML = `
+  <div class="page-head"><div><h2>ระบายของใกล้หมดอายุ 🏷️</h2>
+    <p class="muted">ของที่คำนวณแล้วว่า <b>ใช้ไม่ทันก่อนหมดอายุแน่นอน</b> — พร้อมข้อเสนอให้เอาไปคุยกับทีมขาย</p></div>${coSeg()}</div>
+  <div id="clBody"><div class="card"><p class="muted">กำลังคำนวณ…</p></div></div>`;
+  bindCoSeg(el, () => viewClearance(el));
+  renderClearance(el);
+}
+
+function renderClearance(el) {
+  const body = $('#clBody', el);
+  const co = S.f.co, rows = clearanceRows(co);
+  const totVal = rows.reduce((a, r) => a + r.value, 0);
+  const selRows = rows.filter(r => CL.sel.has(selKey(r.it)));
+  body.innerHTML = `
+  <div class="kpi-grid" style="margin-bottom:14px">
+    <div class="kpi-card ${totVal > 0 ? 'bad' : ''}"><div class="l">💸 มูลค่าที่จะเสียถ้าไม่ทำอะไร</div>
+      <div class="v">${fmtBaht(totVal)}</div><div class="s muted">${fmt(rows.length)} รายการที่ใช้ไม่ทัน</div></div>
+    <div class="kpi-card"><div class="l">⏳ หมดอายุแล้ว</div>
+      <div class="v">${fmtBaht(rows.reduce((a, r) => a + r.expired * (+r.it.cost || 0), 0))}</div>
+      <div class="s muted">ของที่เลยวันหมดอายุไปแล้ว — ต้องตัดจำหน่าย ไม่ใช่ระบาย</div></div>
+    <div class="kpi-card"><div class="l">🎯 ระบายได้ทัน</div>
+      <div class="v">${fmtBaht(rows.filter(r => (r.days || 0) > 0).reduce((a, r) => a + r.value, 0))}</div>
+      <div class="s muted">ยังไม่หมดอายุ — ถ้าเริ่มคุยกับทีมขายตอนนี้ยังทัน</div></div>
+  </div>
+
+  <div class="card-head" style="margin-bottom:10px">
+    <label class="chk small">ดูของที่หมดอายุภายใน
+      <select id="clHz"${CL.year ? ' disabled title="เลือกปีอยู่ จึงไม่ใช้ช่วงวัน"' : ''}>${[90, 180, 270, 365].map(d => `<option value="${d}"${CL.horizon === d ? ' selected' : ''}>${d} วัน</option>`).join('')}</select></label>
+    <label class="chk small">หรือเลือกเป็นปี
+      <select id="clYear" title="เลือกปีแล้วจะไม่ใช้ช่วงวันข้างซ้าย — แสดงของที่หมดอายุในปีนั้นทั้งหมด">
+        <option value="">— ใช้ช่วงวัน —</option>
+        ${clearanceYears(co).map(y => `<option value="${y}"${CL.year === y ? ' selected' : ''}>พ.ศ. ${+y + 543}</option>`).join('')}
+      </select></label>
+    <span class="spacer"></span>
+    <span class="muted small">เลือกไว้ ${fmt(selRows.length)} รายการ · ${fmtBaht(selRows.reduce((a, r) => a + r.value, 0))}</span>
+    <button class="btn" id="clAll">เลือกทั้งหมด</button>
+    <button class="btn btn-primary planner-only" id="clMail" ${selRows.length ? '' : 'disabled'}>✉️ ร่างอีเมลถึงผู้บริหาร</button>
+  </div>
+
+  ${rows.length ? `<div class="card"><div class="tbl-wrap"><table><thead><tr>
+    <th style="width:34px"></th>${CL_COLS.map(c => sortTh(c.k, c.label, CL.sort, CL.dir, c.num, c.title)).join('')}
+    <th>ข้อเสนอ</th></tr></thead><tbody>
+    ${rows.slice(0, 200).map(r => { const a = clearanceAdvice(r); const k = selKey(r.it); return `<tr class="${r.days !== null && r.days < 0 ? 'row-bad' : ''}">
+      <td><input type="checkbox" class="cl-sel" data-k="${esc(k)}"${CL.sel.has(k) ? ' checked' : ''}></td>
+      <td><b>${esc((r.it.name || r.it.code).slice(0, 46))}</b>
+        <div class="muted small"><code>${esc(r.it.code)}</code>${r.it.supplier ? ' · ' + esc(r.it.supplier.slice(0, 26)) : ''}</div></td>
+      <td class="num">${fmt(r.qty)} <span class="muted small">${esc(r.it.uom || '')}</span></td>
+      <td>${r.l.min_exp ? fmtDate(r.l.min_exp) : '–'}
+        <div class="small ${r.days !== null && r.days < 0 ? 'bad' : r.days !== null && r.days <= 90 ? 'warn-t' : 'muted'}">
+          ${r.days === null ? '' : r.days < 0 ? `เลยมา ${fmt(-r.days)} วัน` : `อีก ${fmt(r.days)} วัน`}</div></td>
+      <td class="num ${r.dead ? 'bad' : ''}">${r.dead ? '0' : fmt(r.x.r.avg)}</td>
+      <td class="num muted">${fmt(r.willUse)}</td>
+      <td class="num"><b>${fmt(r.atRisk)}</b></td>
+      <td class="num bad"><b>${fmtBaht(r.value)}</b></td>
+      <td class="small"><span class="chip">${esc(a.kind)}</span><div class="muted" style="margin-top:3px">${esc(a.what)}</div>
+        <div style="margin-top:3px">👉 ${esc(a.do)}</div></td></tr>`; }).join('')}
+    </tbody></table></div>
+    <p class="small muted" style="margin-top:8px">“จะใช้ทัน” = ใช้เฉลี่ยต่อวัน × วันที่เหลือก่อนหมดอายุ ·
+      “เหลือค้าง” = ของที่มี − จะใช้ทัน · มูลค่าเสี่ยง = เหลือค้าง × ต้นทุนต่อหน่วย ·
+      ข้อมูลล็อตมาจาก Odoo ณ ${S.lotsMeta ? fmtDate(Object.values(S.lotsMeta)[0]?.ts) : '–'}</p></div>`
+    : `<div class="card"><p class="muted">ไม่มีของที่ใช้ไม่ทันในช่วง ${CL.horizon} วัน — ดีแล้ว 👍<br>
+       <span class="small">(ถ้าคิดว่าผิด ให้เช็คว่าบอทส่งข้อมูลล็อตขึ้น dp แล้วหรือยัง)</span></p></div>`}`;
+
+  $$('.planner-only', body).forEach(x => x.classList.toggle('hidden', !isPlanner()));
+  $('#clHz', body).onchange = e => { CL.horizon = +e.target.value; renderClearance(el); };
+  $('#clYear', body).onchange = e => { CL.year = e.target.value; CL.sel.clear(); renderClearance(el); };
+  bindSortTh(body, CL, () => renderClearance(el));
+  $('#clAll', body).onclick = () => { rows.forEach(r => CL.sel.add(selKey(r.it))); renderClearance(el); };
+  $$('.cl-sel', body).forEach(c => c.onchange = () => {
+    if (c.checked) CL.sel.add(c.dataset.k); else CL.sel.delete(c.dataset.k);
+    renderClearance(el);
+  });
+  $('#clMail', body)?.addEventListener('click', () => clearanceMail(el, selRows, co));
+}
+
+/** ร่างอีเมล — สุภาพ เป็นทางการ แต่ไม่แข็ง และให้เครดิตทีม */
+function clearanceMail(el, rows, co) {
+  const tot = rows.reduce((a, r) => a + r.value, 0);
+  const today = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
+  const soonest = rows.reduce((m, r) => (r.days !== null && (m === null || r.days < m) ? r.days : m), null);
+  const subject = `[${BOT_NAME}] ของใกล้หมดอายุที่ควรเร่งระบาย ${fmtBaht(tot)} — ${fmt(rows.length)} รายการ (ข้อมูล ${today})`;
+  const lines = rows.slice(0, 25).map((r, i) => {
+    const a = clearanceAdvice(r);
+    return `${i + 1}. ${r.it.name || r.it.code} (${r.it.code})
+   • คงเหลือ ${fmt(r.qty)} ${r.it.uom || ''} · หมดอายุ ${r.l.min_exp ? fmtDate(r.l.min_exp) : '-'}${r.days === null ? '' : r.days < 0 ? ` (เลยกำหนดมาแล้ว ${fmt(-r.days)} วัน)` : ` (เหลืออีก ${fmt(r.days)} วัน)`}
+   • ${a.what}
+   • คาดว่าจะเหลือค้าง ${fmt(r.atRisk)} ${r.it.uom || ''} คิดเป็นมูลค่า ${fmtBaht(r.value)}
+   • ข้อเสนอ: ${a.do}`;
+  }).join('\n\n');
+  const body = `เรียน คุณหลุยส์ คุณขวัญ คุณก้อย และคุณกะไหล่
+
+ทีม Finance and Demand Planning ขอส่งรายการสินค้าที่ระบบตรวจพบว่า${soonest !== null && soonest < 0 ? 'มีบางส่วนเลยกำหนดหมดอายุไปแล้ว และ' : ''}มีแนวโน้มจะใช้ไม่ทันก่อนวันหมดอายุ รวม ${fmt(rows.length)} รายการ คิดเป็นมูลค่าต้นทุนที่มีความเสี่ยงจะสูญเปล่าประมาณ ${fmtBaht(tot)}
+
+ระบบประเมินจากอัตราการเบิกใช้จริงย้อนหลัง 12 เดือน เทียบกับจำนวนคงเหลือและวันหมดอายุรายล็อตที่บันทึกไว้ใน Odoo จึงเรียนมาเพื่อโปรดพิจารณาร่วมกันว่าจะเร่งระบายด้วยแนวทางใด ก่อนที่มูลค่าส่วนนี้จะกลายเป็นการตัดจำหน่าย
+
+รายละเอียดและข้อเสนอเบื้องต้น
+${'─'.repeat(58)}
+${lines}${rows.length > 25 ? `\n\n(และอีก ${fmt(rows.length - 25)} รายการ ดูฉบับเต็มได้ที่หน้า “ระบายของใกล้หมดอายุ” ในระบบ)` : ''}
+${'─'.repeat(58)}
+
+ข้อเสนอในภาพรวม
+• รายการที่ไม่มีการเบิกใช้เลย ขออนุญาตเสนอให้พิจารณาจัดเป็นของแถมควบกับรายการที่ขายดี หรือจัดโปรโมชันเฉพาะกิจ ซึ่งแม้จะได้ราคาต่ำกว่าปกติ ก็ยังดีกว่าปล่อยให้หมดอายุซึ่งสูญเสียต้นทุนเต็มจำนวน
+• รายการที่ยังพอมีการใช้ อาจพิจารณากระจายไปยังสาขาที่มีอัตราการใช้สูงกว่า ก่อนตัดสินใจลดราคา
+• หากทีมขายเห็นชอบแนวทางใด ทีมเรายินดีจัดทำตัวเลขสนับสนุนการตัดสินใจ ทั้งจุดคุ้มทุนของส่วนลดและผลกระทบต่อสต็อกคงเหลือให้ในลำดับถัดไป
+
+จึงเรียนมาเพื่อโปรดพิจารณา และขอขอบพระคุณล่วงหน้าสำหรับความร่วมมือครับ
+
+ขอแสดงความนับถือ
+
+${BOT_FULL}
+ระบบวิเคราะห์อัตโนมัติของทีม Corporate Finance and Demand Planning Management
+รายงานฉบับนี้จัดทำโดยระบบอัตโนมัติของทีม จากข้อมูลล็อตใน Odoo และอัตราการใช้จริงย้อนหลัง 12 เดือน
+ตรวจสอบที่มาของตัวเลขแต่ละรายการได้ที่หน้า “ระบายของใกล้หมดอายุ” ในระบบ Demand Planning Dashboard`;
+
+  const mailto = `mailto:${CLEAR_TO.join(',')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  openModal('ร่างอีเมลถึงผู้บริหาร', `
+    <div class="form"><label style="grid-column:1/-1">ถึง<input id="clTo" value="${esc(CLEAR_TO.join(', '))}" readonly></label>
+      <label style="grid-column:1/-1">หัวข้อ<input id="clSub" value="${esc(subject)}"></label></div>
+    <label class="small muted" style="display:block;margin-top:8px">เนื้อหา (แก้ได้ก่อนส่ง)</label>
+    <textarea id="clBodyTxt" rows="16" style="width:100%;font-size:12.5px;line-height:1.6">${esc(body)}</textarea>
+    <p class="small muted" style="margin-top:6px">ระบบนี้ส่งอีเมลเองไม่ได้ — กด “เปิดโปรแกรมอีเมล” แล้วตรวจอีกครั้งก่อนกดส่งเอง
+      (หรือกดคัดลอกแล้ววางใน Outlook) · ระบบจะบันทึกไว้ว่าส่งเรื่องอะไรให้ใครเมื่อไร</p>`,
+    [{ label: 'ปิด', ghost: true },
+     { label: '📋 คัดลอก', run: async () => {
+        await navigator.clipboard.writeText($('#clSub').value + '\n\n' + $('#clBodyTxt').value);
+        await api('/api/clearance/notify', { method: 'POST', body: { company: co, to: CLEAR_TO, subject: $('#clSub').value,
+          value: Math.round(tot), items: rows.map(r => ({ code: r.it.code, atRisk: Math.round(r.atRisk) })) } });
+        toast('คัดลอกแล้ว — วางใน Outlook ได้เลย', 4000);
+      } },
+     { label: '✉️ เปิดโปรแกรมอีเมล', primary: true, run: async () => {
+        await api('/api/clearance/notify', { method: 'POST', body: { company: co, to: CLEAR_TO, subject: $('#clSub').value,
+          value: Math.round(tot), items: rows.map(r => ({ code: r.it.code, atRisk: Math.round(r.atRisk) })) } });
+        window.location.href = mailto;
+      } }]);
+}
+
+/* ---------------- 📧 อีเมลสรุป โปรพิเศษ / งานพิเศษ (22 ก.ย. 2569) ----------------
+   เจ้าของ: "เพิ่ม Feature ส่งเมลสำหรับ tab โปรพิเศษ และ งานพิเศษ — email.TO = louis.ns@slc-group.com, oak.ss@slc-group.com"
+   dp ส่งอีเมลเองไม่ได้ (Cloudflare Worker ไม่มี mail server) → ร่างให้แล้วเปิด mailto: / คัดลอก แบบเดียวกับหน้าระบายของใกล้หมดอายุ
+   ตัวเลขทุกตัวในอีเมลมาจาก promoMoney()/evTotals() ตัวเดียวกับที่โชว์บนหน้า · POST /api/notify แค่ log ว่าส่งเรื่องอะไรให้ใครเมื่อไร */
+const FOCUS_TO = ['louis.ns@slc-group.com', 'oak.ss@slc-group.com'];
+const MAIL_SIGN = () => `ขอแสดงความนับถือ
+
+${BOT_FULL}
+ระบบวิเคราะห์อัตโนมัติของทีม Corporate Finance and Demand Planning Management`;
+function draftMailDialog({ title, to, subject, body, kind, company, scope, totals, n, editableTo = false, exportBtn = null }) {
+  // 23 ก.ย. 2569: editableTo = ให้แก้ผู้รับได้ (รายงานทุกหน้า) · exportBtn = ปุ่มดาวน์โหลด Excel ในกล่องเดียวกัน (mailto แนบไฟล์ไม่ได้ ต้องแนบเอง)
+  const toList = () => (editableTo ? ($('#mlTo').value || '').split(/[,;\s]+/).filter(x => /.+@.+\..+/.test(x)) : to);
+  const mailto = () => `mailto:${toList().join(',')}?subject=${encodeURIComponent($('#mlSub').value)}&body=${encodeURIComponent($('#mlBody').value)}`;
+  const logIt = () => api('/api/notify', { method: 'POST', body: { kind, to: toList(), company, scope, subject: $('#mlSub').value, totals, n } }).catch(() => {});
+  openModal(title, `
+    <div class="form"><label style="grid-column:1/-1">ถึง${editableTo ? ' <span class="small muted">(แก้ได้ · คั่นด้วย , )</span>' : ''}<input id="mlTo" value="${esc(to.join(', '))}" ${editableTo ? '' : 'readonly'}></label>
+      <label style="grid-column:1/-1">หัวข้อ<input id="mlSub" value="${esc(subject)}"></label></div>
+    <label class="small muted" style="display:block;margin-top:8px">เนื้อหา (แก้ได้ก่อนส่ง)</label>
+    <textarea id="mlBody" rows="18" style="width:100%;font-size:12.5px;line-height:1.6">${esc(body)}</textarea>
+    <p class="small muted" style="margin-top:6px">ระบบนี้ส่งอีเมลเองไม่ได้ — กด “เปิดโปรแกรมอีเมล” แล้วตรวจอีกครั้งก่อนกดส่งเอง (หรือคัดลอกไปวางใน Outlook) · ระบบบันทึกไว้ว่าส่งเรื่องอะไรให้ใครเมื่อไร</p>`,
+    [{ label: 'ปิด', ghost: true },
+     ...(exportBtn ? [{ label: '⇩ Excel ไว้แนบ', keep: true, run: async () => { exportBtn(); } }] : []),
+     { label: '📋 คัดลอก', run: async () => { await logIt();
+        try { await navigator.clipboard.writeText($('#mlSub').value + '\n\n' + $('#mlBody').value); toast('คัดลอกแล้ว — วางใน Outlook ได้เลย', 4000); }
+        catch { $('#mlBody').select(); toast('เบราว์เซอร์ไม่ให้คัดลอกอัตโนมัติ — เลือกข้อความไว้ให้แล้ว กด Ctrl+C', 5000); throw new Error('คัดลอกไม่สำเร็จ'); } } },
+     { label: '✉️ เปิดโปรแกรมอีเมล', primary: true, run: async () => { await logIt(); window.location.href = mailto(); } }]);
+}
+const thToday = () => new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
+/** อีเมลโปรพิเศษ — camps = [{c, m}] จาก promoGrand() (ทั้งหมด) หรือ 1 แคมเปญ */
+function promoMail(g, scn) {
+  const one = g.camps.length === 1;
+  const subject = one ? `[${BOT_NAME}] โปร ${g.camps[0].c.name} — ยอดขายคูปอง ${fmtBaht(g.sales)} · ต้องเตรียมวัสดุ ${fmtBaht(g.needVal)} · ยังขาด ${fmtBaht(g.shortVal)} (${thToday()})`
+    : `[${BOT_NAME}] สรุปโปรพิเศษ ${fmt(g.n)} แคมเปญ — ยอดขายคูปอง ${fmtBaht(g.sales)} · ต้องเตรียมวัสดุ ${fmtBaht(g.needVal)} · ยังขาด ${fmtBaht(g.shortVal)} (${thToday()})`;
+  const sec = ({ c, m }) => {
+    const shorts = m.needs.filter(n => n.short > 0).slice(0, 12);
+    return `■ ${c.name} (${COMPANY_LBL[c.company] || c.company})${c.live_date ? ' · ไลฟ์ ' + fmtDate(c.live_date) : ''}${c.sale_end ? ' · ขายได้ถึง ' + fmtDate(c.sale_end) : ''}
+   • คูปองขายได้ ${fmt(m.sold)} ใบ · ใช้ไปแล้ว ${fmt(m.used)} · ยังไม่มาใช้ ${fmt(m.sold - m.used)}
+   • ยอดขายคูปอง (ราคา × ขายได้) = ${fmtBaht(m.sales)}${m.salesReady ? ` (ถ้าขายหมดทุกใบ ${fmtBaht(m.salesReady)})` : ''}${m.noPrice ? ` · มี ${fmt(m.noPrice)} รายการไม่ได้ใส่ราคา` : ''}
+   • วัสดุที่ต้องเตรียม ${fmt(m.skuN)} SKU มูลค่าต้นทุน ${fmtBaht(m.needVal)} (คิดที่ ${fmt(c.redeem_pct)}% ที่คาดว่าจะมาใช้ · โหมด “${PM_SCN[scn]?.label || scn}”)
+   • ยังขาด ${fmt(m.shortN)} SKU มูลค่า ${fmtBaht(m.shortVal)} → แนะนำสั่งซื้อรวม ${fmtBaht(m.orderVal)}${m.unmapped ? `\n   ⚠ ยังผูกวัสดุไม่ครบ ${fmt(m.unmapped)}/${fmt(m.items)} รายการ — ตัวเลขวัสดุต่ำกว่าจริง` : ''}${m.noCost ? `\n   ⚠ ${fmt(m.noCost)} SKU ไม่มีต้นทุนในระบบ — ตัวเลขเงินต่ำกว่าจริง` : ''}` +
+      (shorts.length ? `\n   ของที่ขาด: ` + shorts.map(n => `${n.it?.name || n.code} ขาด ${fmt(n.short, 1)} ${n.it?.uom || ''} → สั่ง ${fmt(n.order)} (${fmtBaht(n.order * (+n.it?.cost || 0))})`).join(' / ') + (m.shortN > 12 ? ` … และอีก ${fmt(m.shortN - 12)} SKU` : '') : '');
+  };
+  const body = `เรียน คุณหลุยส์ และคุณโอ๊ค
+
+ทีม Finance and Demand Planning ขอสรุปยอดโปรพิเศษ / แคมเปญ${one ? '' : ` ที่ยังดำเนินอยู่ ${fmt(g.n)} แคมเปญ`} ณ วันที่ ${thToday()} ดังนี้
+
+ภาพรวม
+   • ยอดขายคูปองรวม (ราคา × จำนวนที่ขายได้) = ${fmtBaht(g.sales)}
+   • มูลค่าวัสดุที่ต้องเตรียมไว้รองรับ (ต้นทุน) = ${fmtBaht(g.needVal)}
+   • มูลค่าของที่ยังขาดเมื่อเทียบกับคงเหลือ + PO ค้าง = ${fmtBaht(g.shortVal)} (${fmt(g.shortN)} SKU)
+   • มูลค่าที่ระบบแนะนำให้สั่งซื้อ (ปัดตามขั้นต่ำ/ทวีคูณของผู้ขาย) = ${fmtBaht(g.orderVal)}
+
+รายละเอียดแต่ละแคมเปญ
+${'─'.repeat(58)}
+${g.camps.map(sec).join('\n\n')}
+${'─'.repeat(58)}
+
+ที่มาของตัวเลข: ยอดขายคูปอง = ราคา × จำนวนที่ขายได้ ตามที่ทีมขายรายงาน · วัสดุที่ต้องใช้ = (คูปองที่ขายแล้ว − ที่ใช้ไปแล้ว) × %ที่คาดว่าจะมาใช้ × วัสดุต่อ 1 คูปอง (รวมของพ่วง เช่น เข็ม) · ต้นทุน/คงเหลือ/PO ค้าง จาก Odoo ผ่านระบบ Demand Planning Dashboard (ตรวจย้อนรายตัวได้ที่หน้า “โปรพิเศษ / แคมเปญ”)
+%ที่คาดว่าจะมาใช้เป็นค่าที่ทีมตั้งเอง ยังไม่ใช่ตัวเลขจริง — จะแม่นขึ้นเมื่อทีมอัปเดตช่อง “ใช้ไปแล้ว” สม่ำเสมอ
+
+จึงเรียนมาเพื่อโปรดทราบ และขอขอบพระคุณครับ
+
+${MAIL_SIGN()}`;
+  draftMailDialog({ title: one ? 'ร่างอีเมลสรุปแคมเปญนี้' : 'ร่างอีเมลสรุปโปรพิเศษทั้งหมด', to: FOCUS_TO, subject, body, kind: 'PROMO_NOTIFY',
+    company: one ? g.camps[0].c.company : 'ALL', scope: one ? g.camps[0].c.name : `ทุกแคมเปญที่ยังไม่จบ (${g.n})`, n: g.n,
+    totals: { sales: Math.round(g.sales), needVal: Math.round(g.needVal), shortVal: Math.round(g.shortVal), orderVal: Math.round(g.orderVal), scn } });
+}
+/** อีเมลงานพิเศษ — g จาก evGrand() (ทั้งหมด) หรือ 1 งาน */
+function eventMail(g) {
+  const one = g.evs.length === 1;
+  const subject = one ? `[${BOT_NAME}] งาน ${g.evs[0].ev.name} — SLC ออกเอง ${fmtBaht(g.us)} · เรียกเก็บ ${fmtBaht(g.bill)} · ยังขาด ${fmtBaht(g.shortVal)} (${thToday()})`
+    : `[${BOT_NAME}] สรุปงานพิเศษ ${fmt(g.n)} งาน — SLC ออกเอง ${fmtBaht(g.us)} · เรียกเก็บ ${fmtBaht(g.bill)} · ยังขาด ${fmtBaht(g.shortVal)} (${thToday()})`;
+  const sec = ({ ev, t }) => {
+    const shorts = t.needs.filter(n => n.short > 0).slice(0, 12);
+    return `■ ${ev.name} (${COMPANY_LBL[ev.company] || ev.company})${ev.date_start ? ' · วันงาน ' + fmtDate(ev.date_start) + (ev.date_end && ev.date_end !== ev.date_start ? ' – ' + fmtDate(ev.date_end) : '') : ''}${ev.venue ? ' · ' + ev.venue : ''}${ev.organizer ? ' · เรียกเก็บจาก: ' + ev.organizer : ''}
+   • รายการของ ${fmt(t.lines)} บรรทัด · ${fmt(t.skuN)} SKU · มูลค่าวัสดุทั้งงาน (ต้นทุน) ${fmtBaht(t.needVal)}
+   • SLC ออกเอง ${fmtBaht(t.us)} · เรียกเก็บ ${fmtBaht(t.bill)}${t.billDone !== t.bill ? ` (ตามใช้จริง ${fmtBaht(t.billDone)})` : ''}
+   • ยังขาด ${fmt(t.shortN)} SKU มูลค่า ${fmtBaht(t.shortVal)} → แนะนำสั่งซื้อรวม ${fmtBaht(t.orderVal)}${t.noCost ? `\n   ⚠ ${fmt(t.noCost)} บรรทัดไม่มีต้นทุนในระบบ — ตัวเลขเงินต่ำกว่าจริง` : ''}${t.noSku ? `\n   ⚠ ${fmt(t.noSku)} รหัสไม่พบในระบบ` : ''}` +
+      (shorts.length ? `\n   ของที่ขาด: ` + shorts.map(n => `${n.it?.name || n.code} ขาด ${fmt(n.short, 2)} ${n.it?.uom || ''} → สั่ง ${fmt(n.order)} (${fmtBaht(n.order * n.cost)})`).join(' / ') + (t.shortN > 12 ? ` … และอีก ${fmt(t.shortN - 12)} SKU` : '') : '');
+  };
+  const body = `เรียน คุณหลุยส์ และคุณโอ๊ค
+
+ทีม Finance and Demand Planning ขอสรุปยอดงานพิเศษ (ประชุมวิชาการ / live demo / workshop)${one ? '' : ` ที่ยังไม่จบ ${fmt(g.n)} งาน`} ณ วันที่ ${thToday()} ดังนี้
+
+ภาพรวม
+   • ต้นทุนวัสดุที่ SLC ออกเอง = ${fmtBaht(g.us)}
+   • ยอดที่จะเรียกเก็บผู้จัด/แพทย์/subject (คิดที่ต้นทุน) = ${fmtBaht(g.bill)}
+   • มูลค่าวัสดุทั้งหมดที่ต้องเตรียม = ${fmtBaht(g.needVal)}
+   • มูลค่าของที่ยังขาดเมื่อเทียบกับคงเหลือ + PO ค้าง = ${fmtBaht(g.shortVal)} (${fmt(g.shortN)} SKU)
+   • มูลค่าที่ระบบแนะนำให้สั่งซื้อ = ${fmtBaht(g.orderVal)}
+
+รายละเอียดแต่ละงาน
+${'─'.repeat(58)}
+${g.evs.map(sec).join('\n\n')}
+${'─'.repeat(58)}
+
+ที่มาของตัวเลข: จำนวนของต่อ subject/หัตถการตามใบเบิกที่บันทึกไว้ × ต้นทุนต่อหน่วยจาก Odoo · “ใครรับต้นทุน” ตามที่ระบุรายบรรทัด · ยอดเรียกเก็บคิดที่ต้นทุน ไม่ใช่ราคาขาย · ตรวจย้อนรายบรรทัดได้ที่หน้า “งานพิเศษ / Event” ในระบบ Demand Planning Dashboard
+
+จึงเรียนมาเพื่อโปรดทราบ และขอขอบพระคุณครับ
+
+${MAIL_SIGN()}`;
+  draftMailDialog({ title: one ? 'ร่างอีเมลสรุปงานนี้' : 'ร่างอีเมลสรุปงานพิเศษทั้งหมด', to: FOCUS_TO, subject, body, kind: 'EVENT_NOTIFY',
+    company: one ? g.evs[0].ev.company : 'ALL', scope: one ? g.evs[0].ev.name : `ทุกงานที่ยังไม่จบ (${g.n})`, n: g.n,
+    totals: { us: Math.round(g.us), bill: Math.round(g.bill), needVal: Math.round(g.needVal), shortVal: Math.round(g.shortVal), orderVal: Math.round(g.orderVal) } });
+}
+/** การ์ดสรุปยอดเงินรวม (ใช้ทั้ง 2 แท็บ) — facts + breakdown ต่อบริษัท */
+function grandCard(title, facts, byCo, note, btnId, btnLabel) {
+  const cos = Object.entries(byCo || {});
+  return `<div class="card" style="margin-bottom:12px"><div class="card-head"><h3>${title}</h3><span class="spacer"></span>
+      ${btnId ? `<button class="btn planner-only" id="${btnId}">📧 ${btnLabel}</button>` : ''}</div>
+    <div class="facts" style="margin-top:8px">${facts.map(f => `<div class="fact" title="${esc(f.tip || '')}"><span class="l">${esc(f.l)}</span><span class="v ${f.cls || ''}">${f.v}</span></div>`).join('')}</div>
+    ${cos.length > 1 ? `<div class="small muted" style="margin-top:6px">แยกบริษัท: ${cos.map(([co, x]) => `<b>${esc(COMPANY_LBL[co] || co)}</b> ${x.fmt}`).join(' · ')}</div>` : ''}
+    ${note ? `<div class="small muted" style="margin-top:4px">${note}</div>` : ''}</div>`;
+}
+
+/* ---------------- 😊 เสียงจากหน้างาน (survey 3 ชั้น + ปุ่มรายงานของขาด) ---------------- */
+// **หน้านี้ viewer ต้องใช้ได้** — คนที่จะตอบคือทีมสาขา/warehouse ซึ่งเข้าด้วย PIN แบบดูอย่างเดียว
+const FULL_Q = [
+  ['enough', 'ของพอใช้ ไม่ขาดมือ'],
+  ['ontime', 'ของมาถึงตรงเวลาที่บอก'],
+  ['quality', 'ของอยู่ในสภาพดี ไม่ใกล้หมดอายุ'],
+  ['comm', 'สื่อสารชัดเจน รู้ล่วงหน้าเวลาของจะขาด'],
+  ['speed', 'ตอบกลับเร็วเวลามีปัญหา'],
+];
+const FB = { kind: 'pulse' };
+/* ---------- แชร์ให้คนหน้างานกรอกเอง (19 ก.ย. 2569) ----------
+   เจ้าของขอ: "ทำเป็น link ใน gg form ก็ได้ แต่คนต้องมี gmail เนอะ หาวิธีให้ user กรอกหน่อย"
+   วิธีที่เลือก: **PIN ของ "หน้างาน" โดยเฉพาะ** (ดู src/pins.js) + ลิงก์ตรงมาหน้านี้ + QR ไว้แปะบอร์ด
+   ทำไมไม่เปิดหน้าเว็บสาธารณะแบบไม่ต้องล็อกอิน: ต้องเจาะชั้นตรวจสิทธิ์ของทั้งระบบเพื่อฟีเจอร์เดียว
+   = เปิดรูให้ทุก endpoint ในอนาคตพลาดตามได้ · PIN 6 หลักที่แปะไว้ที่บอร์ดให้ผลเหมือนกันในทางปฏิบัติ
+   (ไม่ต้องมีบัญชี ไม่ต้องสมัคร ใครก็กรอกได้) แต่ยังอยู่ในกรอบเดิม และเพิกถอนได้ด้วยการเปลี่ยนเลขบรรทัดเดียว
+   QR เป็นไฟล์นิ่ง public/img/feedback-qr.svg สร้างไว้ล่วงหน้าและ**ทดสอบสแกนกลับได้จริงแล้ว**
+   → ถ้าเปลี่ยน URL ของเว็บ ต้องสร้าง QR ใหม่ ไม่งั้นมันจะพาไปที่เดิมเงียบๆ */
+const FB_URL = 'https://demand-planning.vee-vs.workers.dev/#/feedback';
+const FB_PIN_TEAM = 'หน้างาน (สาขา / คลัง)';
+function shareCard() {
+  if (!isPlanner()) return '';                       // คนหน้างานไม่ต้องเห็นกล่องนี้ เขามาเพื่อกรอก
+  return `<details class="card share-card" style="margin-bottom:14px">
+    <summary><b>🔗 แชร์ให้คนหน้างานกรอกเอง</b> <span class="small muted">— ไม่ต้องมี Gmail ไม่ต้องสมัครอะไร</span></summary>
+    <div class="share-body">
+      <div>
+        <p class="small" style="margin:0 0 10px">ให้ทีมสาขา / คลัง / ห้องยา เปิดลิงก์นี้แล้วใส่ PIN ของ “หน้างาน” ครั้งเดียว
+          — หลังจากนั้นใช้ได้ ${esc(String(12))} ชั่วโมงโดยไม่ต้องใส่ซ้ำ · PIN นี้ <b>ดูได้อย่างเดียว แก้ตัวเลขอะไรไม่ได้</b></p>
+        <label class="small" style="display:block;margin-bottom:4px">ลิงก์</label>
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <input id="shLink" readonly value="${esc(FB_URL)}" style="flex:1;font-size:12px">
+          <button class="btn btn-sm" id="shCopy">คัดลอก</button></div>
+        <label class="small" style="display:block;margin-bottom:4px">PIN ของทีม “${esc(FB_PIN_TEAM)}”</label>
+        <div class="share-pin" id="shPin">••••••</div>
+        <button class="btn btn-sm" id="shShow">แสดง PIN</button>
+        <p class="small muted" style="margin:12px 0 0">แนะนำให้พิมพ์แปะไว้ที่บอร์ดในคลังและที่เคาน์เตอร์สาขา
+          — ทุกคนใช้เลขเดียวกัน ไม่ผูกกับตัวบุคคล · ถ้าหลุดออกนอกองค์กร บอกได้ เปลี่ยนให้ใหม่ใช้เวลา 5 นาที</p>
+      </div>
+      <div style="text-align:center">
+        <img src="/img/feedback-qr.svg" alt="QR ลิงก์หน้าเสียงจากหน้างาน" width="150" height="150"
+             style="border:1px solid var(--line);border-radius:10px;padding:6px;background:#fff">
+        <div class="small muted" style="margin-top:6px">สแกนแล้วเข้าหน้านี้เลย</div>
+        <button class="btn btn-sm" id="shPrint" style="margin-top:8px">🖨️ พิมพ์ใบแปะบอร์ด</button>
+      </div>
+    </div>
+  </details>`;
+}
+function bindShareCard(el) {
+  const copy = $('#shCopy', el); if (!copy) return;
+  copy.onclick = () => { const i = $('#shLink', el); i.select(); document.execCommand('copy'); toast('คัดลอกลิงก์แล้ว ✓'); };
+  // PIN ซ่อนไว้ก่อน — กันคนเดินผ่านหลังจอแล้วเห็นโดยไม่ตั้งใจตอนเปิดหน้านี้ประชุม
+  $('#shShow', el).onclick = async (e) => {
+    try {
+      const j = await api('/api/share-pin');
+      $('#shPin', el).textContent = j.pin;
+      e.target.remove();
+    } catch (err) { toast('ดึง PIN ไม่สำเร็จ: ' + err.message, 4000); }
+  };
+  $('#shPrint', el).onclick = async () => {
+    let pin = $('#shPin', el).textContent.trim();
+    if (/^•+$/.test(pin)) { try { pin = (await api('/api/share-pin')).pin; } catch (e) { pin = '— ดู PIN ในหน้าเว็บ —'; } }
+    const w = window.open('', '_blank', 'width=760,height=900');
+    if (!w) return toast('เบราว์เซอร์บล็อกหน้าต่างใหม่ — อนุญาต popup ของเว็บนี้ก่อน', 5000);
+    w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>ของขาด บอกเราได้เลย</title>
+      <style>body{font-family:"Noto Sans Thai",system-ui,sans-serif;text-align:center;padding:40px 30px;color:#12232a}
+      h1{font-size:34px;margin:0 0 6px} p{font-size:17px;color:#4b5f66;margin:6px 0}
+      .pin{font-size:56px;letter-spacing:12px;font-weight:700;margin:18px 0 4px;color:#155f70}
+      img{width:280px;height:280px;margin:18px 0 6px} .u{font-size:14px;color:#7f959c;word-break:break-all}
+      .foot{margin-top:26px;font-size:13px;color:#7f959c}</style></head><body>
+      <h1>ของขาด? บอกเราได้เลย</h1>
+      <p>สแกน QR หรือพิมพ์ลิงก์ด้านล่าง แล้วใส่ PIN — ใช้เวลาไม่เกิน 1 นาที</p>
+      <img src="${location.origin}/img/feedback-qr.svg" alt="QR">
+      <div class="u">${esc(FB_URL)}</div>
+      <div class="pin">${esc(pin)}</div>
+      <p>PIN ของทีมหน้างาน (ใส่ครั้งเดียว ใช้ได้ทั้งวัน)</p>
+      <div class="foot">ทีม Corporate Finance and Demand Planning Management · ขับเคลื่อนโดย ${esc(BOT_NAME)}</div>
+      </body></html>`);
+    w.document.close();
+    setTimeout(() => w.print(), 400);
+  };
+}
+
+function viewFeedback(el) {
+  // ค่าเริ่มต้นของช่องบริษัทต้องเป็นบริษัทที่ผู้ใช้กำลังดูอยู่ ไม่ใช่ตัวแรกในลิสต์
+  // (19 ก.ย. 2569: เทสต์จับได้ว่าคนหน้างานอาจรายงานผิดบริษัทโดยไม่รู้ตัว)
+  const cos = companies();
+  const defCo = (S.f.co && S.f.co !== 'ALL' && cos.includes(S.f.co)) ? S.f.co : (cos.includes('SLC') ? 'SLC' : cos[0]);
+  el.innerHTML = `
+  <div class="page-head"><div><h2>เสียงจากหน้างาน 😊</h2>
+    <p class="muted">สำหรับทีมสาขา ห้องยา คลัง และ Operation — บอกเราได้เลยว่าของพอใช้ไหม และถ้าของขาดจนทำงานไม่ได้ กดรายงานตรงนี้</p></div></div>
+  ${shareCard()}
+
+  <div class="card" style="border-left:4px solid var(--critical)">
+    <div class="card-head"><h3>🚨 ของขาดจนทำงานไม่ได้</h3></div>
+    <p class="muted">อันนี้สำคัญที่สุด — กดรายงานทันทีที่เกิด ใช้เวลาไม่เกิน 5 วินาที เราเอาไปปรับจุดสั่งซื้อให้ไม่เกิดซ้ำ</p>
+    <div class="form" style="margin-top:10px">
+      <label>บริษัท<select id="fbCo">${companies().map(k => `<option value="${k}"${k === defCo ? ' selected' : ''}>${esc(COMPANY_LBL[k] || k)}</option>`).join('')}</select></label>
+      <label>สาขา / ที่ทำงาน<input id="fbBranch" placeholder="เช่น สาขาทองหล่อ"></label>
+      <label>หน่วยงาน<select id="fbUnit"><option value="">— เลือก —</option><option>สาขา</option><option>ห้องยา</option><option>คลัง / Warehouse</option><option>Operation</option><option>อื่นๆ</option></select></label>
+      <label>ของอะไรขาด<input id="fbItem" placeholder="ชื่อสินค้า หรือรหัส"></label>
+      <label>ต้องใช้เท่าไร<input id="fbQty" type="number" step="0.01" placeholder="ใส่หรือไม่ใส่ก็ได้"></label>
+      <label>ผลกระทบ<select id="fbImpact"><option value="">— เลือก —</option><option>เลื่อนนัดลูกค้า</option><option>ต้องใช้ของอื่นแทน</option><option>ยืมจากสาขาอื่น</option><option>ทำงานช้าลง</option><option>อื่นๆ</option></select></label>
+      <label style="grid-column:1/-1">เล่าเพิ่ม<textarea id="fbNote" rows="2" placeholder="เกิดตอนไหน กระทบลูกค้ากี่คน"></textarea></label>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" id="fbSendSo">🚨 ส่งรายงานของขาด</button></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="card-head"><h3>ให้คะแนนทีม Demand Planning</h3><span class="spacer"></span>
+      <div class="seg" id="fbKind">
+        <button data-k="pulse" class="${FB.kind === 'pulse' ? 'on' : ''}">แบบสั้น (30 วิ)</button>
+        <button data-k="full" class="${FB.kind === 'full' ? 'on' : ''}">แบบเต็ม (5 หมวด)</button></div></div>
+    <div id="fbSurvey"></div>
+  </div>
+  <p class="small muted" style="margin-top:12px">คำตอบจะถูกเก็บพร้อมชื่อทีมที่ล็อกอิน เพื่อให้ตามกลับไปคุยได้ถ้ามีเรื่องต้องแก้ — ไม่ได้เอาไปใช้ประเมินรายบุคคล</p>`;
+  bindShareCard(el);
+  $('#fbKind', el).addEventListener('click', e => { const k = e.target.dataset.k; if (!k) return; FB.kind = k; viewFeedback(el); });
+  renderSurveyForm(el);
+  $('#fbSendSo', el).onclick = async () => {
+    const item = $('#fbItem', el).value.trim();
+    if (!item) return toast('ยังไม่ได้บอกว่าของอะไรขาด', 4000);
+    try {
+      await api('/api/feedback/stockout', { method: 'POST', body: {
+        company: $('#fbCo', el).value, branch: $('#fbBranch', el).value.trim(), unit: $('#fbUnit', el).value,
+        item_name: item, qty_needed: $('#fbQty', el).value || null, impact: $('#fbImpact', el).value, note: $('#fbNote', el).value.trim(),
+      } });
+      $('#fbItem', el).value = ''; $('#fbQty', el).value = ''; $('#fbNote', el).value = '';
+      openModal('ส่งแล้ว ขอบคุณมาก 🙏', '<p>ทีม Demand Planning เห็นเรื่องนี้แล้ว และจะเอาไปปรับจุดสั่งซื้อให้ไม่เกิดซ้ำ</p>', [{ label: 'ตกลง', primary: true }]);
+    } catch (e) { toast('ส่งไม่สำเร็จ: ' + e.message, 5000); }
+  };
+}
+function renderSurveyForm(el) {
+  const box = $('#fbSurvey', el);
+  const scale = id => `<input type="range" min="0" max="10" step="1" value="8" id="${id}" class="score-range">
+    <output for="${id}" class="score-out">8</output>`;
+  box.innerHTML = FB.kind === 'pulse'
+    ? `<div class="sv-row"><label for="svAll"><b>เดือนนี้ของพอใช้ไหม</b> <span class="muted">(0 = ขาดตลอด · 10 = พอใช้ตลอด)</span></label>${scale('svAll')}</div>
+       <div class="form"><label style="grid-column:1/-1">อยากให้แก้อะไรมากที่สุด 1 เรื่อง<textarea id="svComment" rows="2"></textarea></label></div>
+       <div class="form-actions"><button class="btn btn-primary" id="svSend">ส่งคะแนน</button></div>`
+    : `${FULL_Q.map(([k, q]) => `<div class="sv-row"><label for="sv_${k}">${esc(q)}</label>${scale('sv_' + k)}</div>`).join('')}
+       <div class="form"><label style="grid-column:1/-1">ความเห็นเพิ่มเติม<textarea id="svComment" rows="3"></textarea></label></div>
+       <div class="form-actions"><button class="btn btn-primary" id="svSend">ส่งแบบประเมิน</button></div>`;
+  $$('.score-range', box).forEach(r => r.oninput = () => { r.nextElementSibling.textContent = r.value; });
+  $('#svSend', box).onclick = async () => {
+    const body = { company: $('#fbCo', el).value, branch: $('#fbBranch', el).value.trim(), unit: $('#fbUnit', el).value,
+      kind: FB.kind, comment: $('#svComment', box).value.trim() };
+    if (FB.kind === 'pulse') body.score = +$('#svAll', box).value;
+    else body.scores = Object.fromEntries(FULL_Q.map(([k]) => [k, +$('#sv_' + k, box).value]));
+    try {
+      await api('/api/feedback/survey', { method: 'POST', body });
+      openModal('ขอบคุณครับ 🙏', '<p>บันทึกคะแนนแล้ว — ทีมเอาไปดูคู่กับตัวเลขของจริงของสาขาคุณ ว่าตรงกันไหม</p>', [{ label: 'ตกลง', primary: true }]);
+      renderSurveyForm(el);
+    } catch (e) { toast('ส่งไม่สำเร็จ: ' + e.message, 5000); }
+  };
+}
+
+const PM = { data: null, camp: null, loading: false, sel: new Set(), q: '', seeding: false, scn: 'proj', pctTmp: {} };
+
+async function loadPromo(force = false) {
+  if (PM.data && !force) return PM.data;
+  PM.data = await api('/api/promo');
+  return PM.data;
+}
+const pmItems = id => (PM.data?.items || []).filter(x => x.campaign_id === id);
+const pmSkus = id => (PM.data?.skus || []).filter(x => x.item_id === id);
+const pmOutstanding = it => Math.max(0, (+it.coupons_sold || 0) - (+it.coupons_used || 0));
+
+// แถวใน S.rows ของ SKU นั้น (ใช้ตัวเลขชุดเดียวกับหน้ารายการ SKU — ห้ามคำนวณเอง กฎข้อ 1)
+const pmRow = (company, code) => S.rows.find(x => x.it.code === code && (x.it.company || 'SLC') === (company || 'SLC'));
+
+/**
+ * ความต้องการวัสดุของแคมเปญหนึ่ง
+ * ต้องใช้ = Σ ทุกรายการ [ (ขาย − ใช้ไปแล้ว) × %ที่คาดว่าจะมาใช้ × วัสดุต่อ 1 คูปอง ]
+ * คืน [{company, code, it, r, need, from:[{item_name, coupons, qty_per, qty}], have, po, short}]
+ */
+/** ป้ายสรุปว่าของพอไหมสำหรับโปรนี้ — ต้องแยกให้ออกว่า "พอเพราะมีของจริง" กับ "พอเพราะนับ PO ที่ยังไม่มาถึงด้วย" */
+function pmVerdict(n) {
+  if (!n.it) return '<span class="tag tag-crit">ไม่รู้จักรหัสนี้</span>';
+  if (n.short > 0) {
+    const cover = n.need > 0 ? (n.have + n.po) / n.need : 1;
+    return `<span class="tag tag-crit">ไม่พอ</span>
+      <div class="small muted">มีอยู่ ${fmt(cover * 100)}% ของที่ต้องใช้</div>`;
+  }
+  if (n.have < n.need) return `<span class="tag tag-warn">พอ ถ้า PO มาทัน</span>
+    <div class="small muted">ของในมือ ${fmt(n.have, 1)} ยังไม่ถึง ${fmt(n.need, 1)} — ต้องรอของที่สั่งไว้</div>`;
+  return '<span class="tag tag-ok">พอ</span>';
+}
+
+/* ==========================================================================
+   📈 คาดยอดขายคูปองถึงวันจบโปร — กัน "Over demand" (21 ก.ย. 2569)
+   --------------------------------------------------------------------------
+   เจ้าของ: "โปรนี้สิ้นสุด 31/12/2026 แต่มีสินค้าบางตัวขายดีจนจะหมดแล้ว มีความเสี่ยงที่จะ Over demand
+            เอาตัวแปรนี้เข้าไปคำนวณรวมด้วยได้ไหม"
+
+   เดิมคิดจาก "คูปองที่ขายไปแล้ว" อย่างเดียว → ถ้ายังขายต่อได้ถึง 31 ธ.ค. ของที่ต้องเตรียมจะต่ำกว่าความจริง
+   ตอนนี้คิดได้ 3 แบบ (ปุ่มเลือกเหนือตาราง · ค่าเริ่มต้น = คาดการณ์):
+     sold = ขายไปแล้วจริงเท่านั้น (แบบเดิม)
+     proj = ขายแล้ว + ความเร็วขายหลังไลฟ์ × วันที่เหลือจนจบโปร (ไม่เกินคูปองที่พร้อมขาย)
+     max  = ถ้าคูปองขายหมดทุกใบ (เพดานความเสี่ยง)
+
+   ⚠️ ห้ามใช้ความเร็วของ "วันไลฟ์" มาคูณ — ไลฟ์ 4 ชม. ขายได้ 375 ใบ ถ้าเอามาคูณ 100 วันจะได้ 37,500 ใบ
+      ความเร็วต้องมาจาก "หลังไลฟ์" เท่านั้น = ยอดสะสมจุดล่าสุด − จุดวันไลฟ์ (promo_sales_log)
+      ซึ่งจะมีได้ก็ต่อเมื่อมีคนอัปเดตยอด "ขายได้" หลังวันไลฟ์อย่างน้อย 1 ครั้ง
+   ⚠️ ยังไม่มีความเร็ว แต่ขายไปแล้ว ≥ PM_RISK_ST → ในโหมด "คาดการณ์" ถือว่า "จะขายหมด" (ข้อสมมติ ต้องบอกบนจอ)
+      ถ้าไม่ทำแบบนี้ โหมดคาดการณ์จะเท่ากับแบบเดิมทุกตัวจนกว่าจะมีคนอัปเดตยอด ซึ่งคือช่วงที่เสี่ยงที่สุดพอดี
+   ========================================================================== */
+const PM_RISK_ST = 0.7;                 // ขายไป ≥ 70% ของคูปองที่พร้อมขาย = เสี่ยงขายหมด
+const PM_SCN = {
+  sold: { label: 'ขายแล้วจริง', hint: 'นับเฉพาะคูปองที่ขายไปแล้ว (แบบเดิม)' },
+  proj: { label: 'คาดการณ์ถึงวันจบโปร', hint: 'ขายแล้ว + ที่คาดว่าจะขายได้อีกจนจบโปร' },
+  max:  { label: 'ถ้าขายหมดทุกใบ', hint: 'เพดานความเสี่ยง — คูปองที่พร้อมขายทั้งหมดถูกขายและมาใช้' },
+};
+const pmToday = () => PM.data?.today || new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+const pmDays = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+
+/** ความเร็วขายหลังไลฟ์ + ยอดที่คาดว่าจะขายได้ถึงวันจบโปร ของรายการหนึ่ง */
+function pmPace(it, camp) {
+  const sold = +it.coupons_sold || 0, ready = +it.coupons_ready || 0;
+  const today = pmToday(), end = camp?.sale_end || null;
+  const daysLeft = end ? Math.max(0, pmDays(today, end)) : null;
+  const live = camp?.live_date || null;
+  const pts = (PM.data?.sales || []).filter(x => x.item_id === it.id && (!live || x.d >= live))
+    .sort((a, b) => a.d < b.d ? -1 : 1);
+  let v = null, span = 0;
+  if (pts.length >= 2) {
+    const a = pts[0], b = pts[pts.length - 1];
+    span = pmDays(a.d, b.d);
+    if (span >= 1) v = Math.max(0, (+b.sold - +a.sold) / span);
+  }
+  const st = ready > 0 ? sold / ready : null;
+  const left = Math.max(0, ready - sold);
+  let proj = sold, basis = 'sold';
+  if (ready > 0 && left === 0) { proj = sold; basis = 'soldout'; }
+  else if (v !== null && daysLeft !== null) { proj = Math.min(ready || Infinity, sold + v * daysLeft); basis = 'pace'; }
+  else if (st !== null && st >= PM_RISK_ST && daysLeft !== null && daysLeft > 0) { proj = ready; basis = 'assume'; }
+  const outDate = v > 0 && left > 0 ? new Date(Date.parse(today) + Math.ceil(left / v) * 864e5).toISOString().slice(0, 10) : null;
+  const risk = ready > 0 && (left === 0 || proj >= ready * 0.95 || (st !== null && st >= PM_RISK_ST));
+  return { sold, ready, st, v, span, pts: pts.length, daysLeft, end, proj, basis, outDate, risk,
+           outBeforeEnd: !!(outDate && end && outDate <= end) };
+}
+/** จำนวนคูปองที่ใช้คำนวณตามโหมดที่เลือก */
+function pmCoupons(it, camp, scn) {
+  const p = pmPace(it, camp);
+  const base = scn === 'max' ? Math.max(p.sold, p.ready) : scn === 'proj' ? Math.max(p.sold, p.proj) : p.sold;
+  return { n: Math.max(0, base - (+it.coupons_used || 0)), p };
+}
+
+/**
+ * ความต้องการวัสดุของแคมเปญหนึ่ง (สูตรเดียวของหน้านี้ — ห้ามเขียนซ้ำที่อื่น)
+ * ต้องใช้ = Σ ทุกรายการ [ (คูปองตามโหมด − ใช้ไปแล้ว) × %ที่คาดว่าจะมาใช้ × วัสดุต่อ 1 คูปอง ]
+ * โหมด (scn): 'sold' ขายแล้วจริง · 'proj' คาดการณ์ถึงวันจบโปร · 'max' ถ้าขายหมดทุกใบ
+ */
+function promoNeeds(camp, scn = PM.scn || 'proj') {
+  if (!camp) return [];
+  const pct = (+camp.redeem_pct || 0) / 100;
+  const map = new Map();
+  for (const it of pmItems(camp.id)) {
+    const { n: coupons, p } = pmCoupons(it, camp, scn);
+    const expect = coupons * pct;
+    for (const s of pmSkus(it.id)) {
+      const co = s.company || camp.company || 'SLC';
+      const k = `${co}|${s.code}`;
+      const qty = expect * (+s.qty_per || 0);
+      const cur = map.get(k) || { company: co, code: s.code, need: 0, from: [] };
+      cur.need += qty;
+      cur.from.push({ item_name: it.item_name, coupons, qty_per: +s.qty_per || 0, qty,
+        sold: p.sold, extra: Math.max(0, coupons - pmOutstanding(it)), basis: scn === 'sold' ? 'sold' : scn === 'max' ? 'max' : p.basis });
+      map.set(k, cur);
+    }
+  }
+  // 🔗 ของพ่วง (21 ก.ย. 2569): วัสดุที่ผูกไว้ว่าต้องใช้คู่กัน (ปากกา → เข็ม) เติมให้เองจากตารางของพ่วง
+  // ห้ามเติมซ้อน: ของพ่วงของของพ่วงไม่ไล่ต่อ (กันวนลูป) · แถวที่เกิดจากของพ่วงมี from[].via บอกที่มา
+  for (const v of [...map.values()]) {
+    for (const c of compOf(v.company, v.code)) {
+      const k = `${v.company}|${c.comp_code}`;
+      const qty = v.need * (+c.ratio || 0);
+      if (!(qty > 0)) continue;
+      const cur = map.get(k) || { company: v.company, code: c.comp_code, need: 0, from: [] };
+      cur.need += qty;
+      const aName = pmRow(v.company, v.code)?.it?.name || v.code;
+      cur.from.push({ item_name: aName, coupons: 0, qty_per: +c.ratio || 0, qty, via: aName, base: v.need, sold: 0, extra: 0, basis: 'comp' });
+      map.set(k, cur);
+    }
+  }
+  const out = [];
+  for (const v of map.values()) {
+    const row = pmRow(v.company, v.code);
+    const r = row?.r || {};
+    const have = +r.available || 0, po = +r.po || 0;
+    const short = Math.max(0, v.need - have - po);
+    // จำนวนที่แนะนำให้สั่งจริง = ของที่ขาด ปัดขึ้นตามขั้นต่ำ/ทวีคูณของผู้ขาย (ตัวเดียวกับที่หน้าอื่นใช้)
+    out.push({ ...v, it: row?.it || null, r, have, po, short,
+      key: row ? `${row.it.company || 'SLC'}|${row.it.whs}|${row.it.code}` : null,
+      order: row?.it ? orderRound(row.it, short) : Math.ceil(short) });
+  }
+  out.sort((a, b) => b.short - a.short || b.need - a.need);
+  return out;
+}
+/** 💰 ยอดเงินของแคมเปญ 1 ตัว (22 ก.ย. 2569 — เจ้าของ: "sum ยอด amount ให้หน่อยว่าเท่าไร ใน tab โปรพิเศษ") — คิดที่เดียว
+ *  sales = Σ ราคา × ขายได้ (ยอดขายคูปอง — ตัวเลขที่ทีมขายรายงาน) · salesReady = Σ ราคา × พร้อมขาย (เพดานถ้าขายหมด)
+ *  needVal/shortVal/orderVal = Σ ต้องใช้/ขาด/AI แนะนำสั่ง × ต้นทุน ตามโหมด scn (ใช้ promoNeeds() ตัวเดิม ไม่มีสูตรที่สอง) · noPrice = รายการที่ไม่มีราคา */
+function promoMoney(camp, scn = PM.scn || 'proj') {
+  const its = pmItems(camp.id);
+  const sales = its.reduce((a, x) => a + (x.price === null || x.price === undefined ? 0 : (+x.price || 0) * (+x.coupons_sold || 0)), 0);
+  const salesReady = its.reduce((a, x) => a + (x.price === null || x.price === undefined ? 0 : (+x.price || 0) * (+x.coupons_ready || 0)), 0);
+  const needs = promoNeeds(camp, scn);
+  const cost = n => +n.it?.cost || 0;
+  const needVal = needs.reduce((a, n) => a + n.need * cost(n), 0);
+  const shortVal = needs.reduce((a, n) => a + n.short * cost(n), 0);
+  const orderVal = needs.reduce((a, n) => a + (n.short > 0 ? n.order * cost(n) : 0), 0);
+  return { sales, salesReady, needs, needVal, shortVal, orderVal, noPrice: its.filter(x => x.price === null || x.price === undefined).length,
+    noCost: needs.filter(n => n.it && !cost(n)).length, noSku: needs.filter(n => !n.it).length, skuN: needs.length, shortN: needs.filter(n => n.short > 0).length,
+    sold: its.reduce((a, x) => a + (+x.coupons_sold || 0), 0), used: its.reduce((a, x) => a + (+x.coupons_used || 0), 0), unmapped: its.filter(x => !pmSkus(x.id).length).length, items: its.length };
+}
+/** รวมทุกแคมเปญที่ยังไม่จบ — {n, sales, needVal, shortVal, orderVal, byCo, camps:[{c, m}]} */
+function promoGrand(cs, scn = PM.scn || 'proj', includeDone = false) {
+  const g = { n: 0, sales: 0, salesReady: 0, needVal: 0, shortVal: 0, orderVal: 0, noCost: 0, unmapped: 0, shortN: 0, byCo: {}, camps: [] };
+  for (const c of cs) {
+    if (!includeDone && c.status === 'done') continue;
+    const m = promoMoney(c, scn); g.camps.push({ c, m }); g.n++;
+    const co = g.byCo[c.company || 'SLC'] || (g.byCo[c.company || 'SLC'] = { n: 0, sales: 0, needVal: 0, shortVal: 0, orderVal: 0 });
+    for (const k of ['sales', 'salesReady', 'needVal', 'shortVal', 'orderVal']) { g[k] += m[k]; if (k in co) co[k] += m[k]; }
+    co.n++; g.noCost += m.noCost; g.unmapped += m.unmapped; g.shortN += m.shortN;
+  }
+  return g;
+}
+/** กล่องใน drawer ของ SKU: ตัวนี้มีโปรที่จองวัสดุไว้อยู่ไหม (21 ก.ย. 2569)
+ *  เหตุ: เจ้าของกดชื่อสินค้าจากหน้าโปรมาดู ROP แล้ว drawer ขึ้น "ไว้ใจได้" ทั้งที่หน้าโปรบอก "ไม่พอ"
+ *  เพราะ ROP / แนะนำสั่ง ในหน้า SKU คิดจากการใช้ปกติ ไม่รวมคูปองที่ขายไปแล้ว (ตั้งใจแยก — ดู CLAUDE.md หัวข้อโปรพิเศษ)
+ *  → ต้องบอกให้เห็นตรงนี้ ไม่งั้นจะอ่านขัดกันเอง · ใช้ promoNeeds() ตัวเดียวกับหน้าโปร ไม่มีสูตรที่สอง */
+function promoDrawerNote(it) {
+  if (!PM.data?.campaigns?.length) return '';
+  const co = it.company || 'SLC', scn = PM_SCN[PM.scn] ? PM.scn : 'proj';
+  const hits = [];
+  for (const c of PM.data.campaigns) {
+    if (c.status === 'done' || (c.company || 'SLC') !== co) continue;
+    const n = promoNeeds(c, scn).find(x => x.code === it.code && x.company === co);
+    if (n && n.need > 0) hits.push({ c, n });
+  }
+  if (!hits.length) return '';
+  const need = hits.reduce((a, h) => a + h.n.need, 0), short = Math.max(...hits.map(h => h.n.short));
+  return `<div class="callout ${short > 0 ? 'warn' : ''}" style="margin:10px 0">
+    🎁 <b>มีโปรที่จองวัสดุตัวนี้ไว้ ${fmt(need, 1)} ${esc(it.uom || '')}</b> (โหมด “${esc(PM_SCN[scn].label)}”) —
+    ${hits.map(h => `${esc(h.c.name)}: ${fmt(h.n.need, 1)}${h.n.short > 0 ? ` <span class="bad">ขาด ${fmt(h.n.short, 1)}</span>` : ''}`).join(' · ')}
+    <div class="small muted">ROP / จุดสั่ง / แนะนำสั่ง ในหน้านี้คิดจาก<b>การใช้ปกติ</b> ยังไม่รวมคูปองโปร — ต้องดูสองส่วนนี้คู่กัน
+    (ของที่ขาดเพราะโปรส่งเข้าคิว PR ได้จากหน้าโปรพิเศษ)</div></div>`;
+}
+/** ช่อง "คาดขายถึงวันจบโปร" ในตารางรายการ */
+function pmPaceCell(p) {
+  if (!p.ready) return '<span class="muted">ไม่ได้ใส่จำนวนพร้อมขาย</span>';
+  const stTxt = `ขายไป <b>${fmt((p.st || 0) * 100)}%</b>`;
+  if (p.basis === 'soldout') return `<span class="tag tag-crit">ขายหมดแล้ว</span>`;
+  const riskTag = p.risk ? ' <span class="tag tag-crit">เสี่ยงขายหมด</span>' : '';
+  if (p.basis === 'pace') return `${stTxt}${riskTag}<div class="small">ขายเพิ่ม ~${fmt(p.v, 1)} ใบ/วัน → คาด <b>${fmt(p.proj)}</b> ใบ</div>` +
+    (p.outBeforeEnd ? `<div class="small bad">คาดขายหมด ~${fmtDate(p.outDate)} (ก่อนจบโปร)</div>` : '');
+  if (p.daysLeft === null) return `${stTxt}${riskTag}<div class="small muted">ยังไม่ได้ใส่วันจบโปร</div>`;
+  if (p.basis === 'assume') return `${stTxt}${riskTag}<div class="small muted">ยังไม่รู้ความเร็วขายหลังไลฟ์ → สมมติว่าขายหมด ${fmt(p.ready)} ใบ</div>`;
+  return `${stTxt}<div class="small muted">ยังไม่รู้ความเร็วขายหลังไลฟ์ — อัปเดตยอดขายอีกครั้งเพื่อคาดการณ์</div>`;
+}
+/** ป้ายที่มาของจำนวนคูปองในตาราง — ต้องบอกเสมอว่าเป็นของจริงหรือข้อสมมติ (กฎที่มาที่ไป) */
+function pmBasisTxt(f) {
+  if (f.basis === 'pace') return ` <span class="tag tag-warn" title="ขายแล้ว ${fmt(f.sold)} + คาดขายเพิ่มจากความเร็วหลังไลฟ์">+${fmt(f.extra)} คาดขายเพิ่ม</span>`;
+  if (f.basis === 'assume') return ` <span class="tag tag-warn" title="ยังไม่มีข้อมูลความเร็วขายหลังไลฟ์ แต่ขายไปแล้วเกิน ${PM_RISK_ST * 100}% จึงสมมติว่าจะขายหมด">+${fmt(f.extra)} สมมติขายหมด</span>`;
+  if (f.basis === 'max') return f.extra ? ` <span class="tag tag-crit" title="ถ้าคูปองที่เหลือขายหมดทุกใบ">+${fmt(f.extra)} ถ้าขายหมด</span>` : '';
+  return '';
+}
+
+const PM_SEED_LUMIE = {
+  company: 'Lumie', name: 'LUMIÉ LIVE FESTIVAL', channel: 'TikTok LIVE', live_date: '2026-09-18', sale_end: '2026-12-31',
+  note: 'ยอดรวม ฿2,613,411 · ไลฟ์ 4 ชม. 10 นาที · คูปองพร้อมขาย 5,081 ขายได้ 1,416 (sell-through 27.9%) — ตัวเลขจากสรุปยอดขายของทีม Lumie',
+  items: [
+    { item_name: 'Ultraformer III 150 Shot + Botox 10 Unit', price: 3599, coupons_ready: 500, coupons_sold: 375 },
+    { item_name: 'WEGOMIE', price: 790, coupons_ready: 500, coupons_sold: 354 },
+    { item_name: 'Botox เกาหลี 10 Units', price: 999, coupons_ready: 500, coupons_sold: 249 },
+    { item_name: 'Unnie Eyes Size S', price: 7499, coupons_ready: 500, coupons_sold: 152 },
+    { item_name: 'Ultraformer III 150 Shot', price: 2999, coupons_ready: 500, coupons_sold: 86 },
+    { item_name: 'V-Fat 5CC', price: 9, coupons_ready: 81, coupons_sold: 81, note: 'คูปองดึงทราฟฟิก ขายหมดเกลี้ยง' },
+    { item_name: 'LUMIÉJAROL', price: 1999, coupons_ready: 500, coupons_sold: 58 },
+    { item_name: 'Lumie Push Blink', price: 999, coupons_ready: 500, coupons_sold: 28 },
+    { item_name: 'Lumie Glow / Lumie White 1/2 dose', price: 1999, coupons_ready: 500, coupons_sold: 19 },
+    { item_name: 'Lip Fit 1 cc', price: 5999, coupons_ready: 500, coupons_sold: 11 },
+    { item_name: 'Filler 1 cc', price: 5999, coupons_ready: 500, coupons_sold: 3 },
+  ],
+};
+
+function viewPromo(el) {
+  el.innerHTML = `
+  <div class="page-head"><div><h2>โปรพิเศษ / แคมเปญ 🎁</h2>
+    <p class="muted">ของที่ “ขายไปแล้วแต่ยังไม่ได้ใช้” — คูปองไลฟ์/โปรที่ลูกค้าจะทยอยมาใช้ แปลงเป็นวัสดุที่ต้องเตรียมไว้</p></div>
+  </div>
+  <div class="callout" style="margin-bottom:14px">
+    <b>หน้านี้ไม่ใช่การพยากรณ์</b> — เป็นการคำนวณตรงจากจำนวนคูปองจริง:
+    <code>(คูปองที่ขาย − ที่ใช้ไปแล้ว) × %ที่คาดว่าจะมาใช้ × วัสดุต่อ 1 คูปอง</code><br>
+    โมเดล AI มองไม่เห็นของพวกนี้ เพราะมันเรียนจากการเบิกย้อนหลัง จะรู้ก็ต่อเมื่อลูกค้ามา redeem แล้ว — ซึ่งตอนนั้นของขาดไปแล้ว
+  </div>
+  <div id="pmBody"><div class="card"><p class="muted">กำลังโหลด…</p></div></div>`;
+  renderPromo(el);
+}
+
+async function renderPromo(el) {
+  const body = $('#pmBody', el);
+  try { await loadPromo(); } catch (e) { body.innerHTML = `<div class="card"><p class="bad">โหลดไม่สำเร็จ: ${esc(e.message)}</p></div>`; return; }
+  const camp = PM.camp ? (PM.data.campaigns || []).find(c => c.id === PM.camp) : null;
+  if (!camp) return renderPromoList(el, body);
+  renderPromoCamp(el, body, camp);
+}
+
+function renderPromoList(el, body) {
+  const cs = PM.data.campaigns || [];
+  const hasLumieSeed = cs.some(c => c.name === PM_SEED_LUMIE.name && c.live_date === PM_SEED_LUMIE.live_date);
+  // ⚠️ 19 ก.ย. 2569 (รอบเย็น) เจ้าของถามว่า "ฉันต้องกดเองใช่ไหม ใส่ไอ Lumie Live ให้หน่อยสิ"
+  // → ถ้าหน้านี้ยังว่างเปล่าทั้งหน้า และผู้ใช้เป็น planner ให้สร้างไลฟ์ 18 ก.ย. ให้เลยครั้งเดียว
+  // เงื่อนไขเข้มไว้ก่อน: ต้อง **ไม่มีแคมเปญใดๆ เลย** ถึงจะสร้าง — ถ้าเคยมีแล้วผู้ใช้ลบทิ้งเอง จะไม่ยัดกลับมาให้
+  // (ฝั่งเซิร์ฟเวอร์กันซ้ำอีกชั้นด้วย settings.promoSeeded — กดสองเครื่องพร้อมกันก็ได้แคมเปญเดียว)
+  if (!cs.length && isPlanner() && !PM.seeding && !PM.data?.seeded) {
+    PM.seeding = true;
+    api('/api/promo/seed', { method: 'POST', body: PM_SEED_LUMIE })
+      .then(async j => {
+        if (!j.created) return;
+        await loadPromo(true);
+        toast('ใส่ข้อมูลไลฟ์ LUMIÉ 18 ก.ย. ให้แล้ว — แก้หรือลบได้ตามสบาย', 5000);
+        renderPromo(el);
+      })
+      .catch(() => { /* สร้างไม่ได้ก็ยังมีปุ่มให้กดเองอยู่ */ })
+      .finally(() => { PM.seeding = false; });
+  }
+  const scnL = PM_SCN[PM.scn] ? PM.scn : 'proj';
+  const g = promoGrand(cs, scnL);
+  const grand = cs.length ? grandCard(`💰 รวมทุกแคมเปญที่ยังไม่จบ <span class="muted">${fmt(g.n)} แคมเปญ · โหมด “${esc(PM_SCN[scnL].label)}”</span>`, [
+      { l: 'ยอดขายคูปอง (ราคา × ขายได้)', v: fmtBaht(g.sales), tip: 'Σ ราคา × จำนวนคูปองที่ขายได้ ทุกรายการ' },
+      { l: 'มูลค่าวัสดุที่ต้องเตรียม', v: fmtBaht(g.needVal), tip: 'Σ ต้องใช้ × ต้นทุน/หน่วย (คูณ % ที่คาดว่าจะมาใช้แล้ว)' },
+      { l: 'มูลค่าของที่ยังขาด', v: fmtBaht(g.shortVal), cls: g.shortVal > 0 ? 'bad' : '', tip: 'Σ (ต้องใช้ − คงเหลือ − PO ค้าง) × ต้นทุน' },
+      { l: 'AI แนะนำให้สั่ง (มูลค่า)', v: fmtBaht(g.orderVal), tip: 'Σ จำนวนที่แนะนำสั่ง (ปัด MOQ/ทวีคูณ) × ต้นทุน' }],
+    Object.fromEntries(Object.entries(g.byCo).map(([co, x]) => [co, { fmt: `ขาย ${fmtBaht(x.sales)} · วัสดุ ${fmtBaht(x.needVal)} · ขาด ${fmtBaht(x.shortVal)}` }])),
+    `${g.unmapped ? `⚠ ยังผูกวัสดุไม่ครบ ${fmt(g.unmapped)} รายการ (ตัวเลขวัสดุต่ำกว่าจริง) · ` : ''}${g.noCost ? `⚠ ${fmt(g.noCost)} SKU ไม่มีต้นทุน · ` : ''}ตัวเลขเดียวกับในแต่ละแคมเปญ — กดเข้าไปดูที่มารายตัว`,
+    'pmMailAll', 'ส่งอีเมลสรุปทั้งหมด') : '';
+  body.innerHTML = `
+  ${grand}
+  <div class="card-head" style="margin-bottom:10px">
+    <button class="btn btn-primary planner-only" id="pmAdd">＋ เพิ่มแคมเปญ</button>
+    ${hasLumieSeed ? '' : `<button class="btn planner-only" id="pmSeed" title="สร้างแคมเปญจากสรุปยอดขายไลฟ์ LUMIÉ วันที่ 18 ก.ย. 2569 พร้อมรายการทั้ง 11 ตัว">⚡ เริ่มจากไลฟ์ LUMIÉ 18 ก.ย.</button>`}
+  </div>
+  ${cs.length ? `<div class="grid-2">${cs.map(c => {
+    const its = pmItems(c.id);
+    const sold = its.reduce((a, x) => a + (+x.coupons_sold || 0), 0);
+    const used = its.reduce((a, x) => a + (+x.coupons_used || 0), 0);
+    const mapped = its.filter(x => pmSkus(x.id).length).length;
+    const needs = promoNeeds(c), shortN = needs.filter(n => n.short > 0).length;
+    const m = promoMoney(c, scnL);
+    return `<div class="card pm-camp" data-id="${c.id}" style="cursor:pointer">
+      <h3>${esc(c.name)} <span class="chip">${esc(COMPANY_LBL[c.company] || c.company)}</span>${c.status === 'done' ? ' <span class="chip">จบแล้ว</span>' : ''}</h3>
+      <p class="muted">${esc(c.channel || '')}${c.live_date ? ' · ' + fmtDate(c.live_date) : ''}</p>
+      <div class="facts" style="margin-top:8px">
+        <div class="fact"><span class="l">คูปองที่ขายได้</span><span class="v">${fmt(sold)}</span></div>
+        <div class="fact"><span class="l">ใช้ไปแล้ว</span><span class="v">${fmt(used)}</span></div>
+        <div class="fact"><span class="l">ยังไม่มาใช้</span><span class="v">${fmt(sold - used)}</span></div>
+        <div class="fact"><span class="l">SKU ที่จะขาด</span><span class="v ${shortN ? 'bad' : ''}">${fmt(shortN)}</span></div>
+        <div class="fact" title="Σ ราคา × ขายได้"><span class="l">ยอดขายคูปอง</span><span class="v">${fmtBaht(m.sales)}</span></div>
+        <div class="fact" title="Σ ต้องใช้ × ต้นทุน"><span class="l">มูลค่าวัสดุที่ต้องเตรียม</span><span class="v">${fmtBaht(m.needVal)}</span></div>
+        <div class="fact" title="Σ ขาด × ต้นทุน"><span class="l">มูลค่าที่ขาด</span><span class="v ${m.shortVal > 0 ? 'bad' : ''}">${fmtBaht(m.shortVal)}</span></div>
+      </div>
+      <p class="muted" style="margin-top:8px">ผูกวัสดุแล้ว ${fmt(mapped)}/${fmt(its.length)} รายการ${mapped < its.length ? ' — ที่เหลือยังคำนวณไม่ได้' : ''}</p>
+    </div>`;
+  }).join('')}</div>`
+    : `<div class="card"><p class="muted">ยังไม่มีแคมเปญ — กด “เพิ่มแคมเปญ” หรือเริ่มจากไลฟ์ LUMIÉ ที่เตรียมไว้ให้</p></div>`}`;
+  $$('.pm-camp', body).forEach(c => c.onclick = () => { PM.camp = +c.dataset.id; renderPromo(el); });
+  $('#pmMailAll', body)?.addEventListener('click', () => promoMail(g, scnL));
+  $$('.planner-only', body).forEach(x => x.classList.toggle('hidden', !isPlanner()));
+  const add = $('#pmAdd', body); if (add) add.onclick = () => promoCampDialog(el, null);
+  const seed = $('#pmSeed', body);
+  if (seed) seed.onclick = () => openModal('เริ่มจากไลฟ์ LUMIÉ 18 ก.ย. 2569',
+    `<p>จะสร้างแคมเปญ <b>${esc(PM_SEED_LUMIE.name)}</b> ของ <b>Lumie</b> พร้อมรายการ <b>11 ตัว</b> และจำนวนคูปองที่ขายได้จริงจากสรุปยอดขายของทีม (รวม 1,416 ใบ)</p>
+     <p class="muted">หลังสร้างแล้วต้องผูกว่า “1 คูปอง = วัสดุอะไรกี่หน่วย” เองอีกทีถึงจะคำนวณของที่ต้องเตรียมได้</p>`,
+    [{ label: 'ยกเลิก', ghost: true }, { label: 'สร้างเลย', primary: true, run: async () => {
+      await api('/api/promo/campaign', { method: 'POST', body: PM_SEED_LUMIE });
+      await loadPromo(true); toast('สร้างแคมเปญแล้ว'); renderPromo(el);
+    } }]);
+}
+
+/* ==========================================================================
+   🔎 ผูกวัสดุอัตโนมัติจาก BOM  (19 ก.ย. 2569 รอบดึก)
+   --------------------------------------------------------------------------
+   เจ้าของขอ: "ตรงผูกวัสดุ ให้ auto ผูก SKU ที่ใช้เลย ดูจาก BOM นั่นแหละ"
+
+   ⚠️ ทำเป็น "เสนอแล้วให้คนกดยืนยัน" ไม่ใช่ผูกให้เองเงียบๆ — และนี่ไม่ใช่การดื้อ แต่เพราะข้อมูลจริงบอกแบบนั้น
+   ตรวจกับ BOM จริง 1,708 เมนูแล้ว (19 ก.ย. 2569):
+     · `Ultraformer` `Unnie` `LUMIÉJAROL` `Lip Fit` → **ไม่มีในบอมเลยสักเมนู** (BOM ชุดนี้เป็นเมนูฝั่ง SLC)
+     · `Botox` เจอ **72 เมนู** · `Filler` 58 · `White` 73 — เจอเยอะไม่ได้แปลว่าเดาถูก
+   ถ้าผูกให้เองเงียบๆ ตัวเลข "ของที่ต้องเตรียม" จะผิดโดยไม่มีใครรู้ แล้วไปโผล่เป็นใบสั่งซื้อจริง
+   → จับคู่ให้ + เรียงตามคะแนน + โชว์ว่าจะผูกอะไรบ้าง + ติ๊กมาให้เฉพาะตัวที่มั่นใจ แล้วคนกดยืนยันทีเดียว
+
+   ไฟล์ BOM ย่อ: public/data/bom_index.json (สร้างด้วย scripts/export_bom_index.py)
+   ========================================================================== */
+const BOM = { data: undefined, loading: false };
+async function loadBom() {
+  if (BOM.data !== undefined) return BOM.data;
+  if (BOM.loading) return null;
+  BOM.loading = true; BOM.data = null;
+  try {
+    const r = await fetch('/data/bom_index.json', { cache: 'no-cache' });
+    // เช็ค content-type ด้วย — ไฟล์ที่ไม่มีจะได้ index.html กลับมาพร้อมสถานะ 200 (ดู not_found_handling)
+    if (r.ok && (r.headers.get('content-type') || '').includes('json')) {
+      const j = await r.json();
+      if (j && Array.isArray(j.services)) BOM.data = j;
+    }
+  } catch (e) { /* ไม่มีไฟล์ก็ยังผูกมือได้ตามเดิม */ }
+  finally { BOM.loading = false; }
+  return BOM.data;
+}
+/** ตัดคำที่ไม่ช่วยแยกความต่างออก แล้วเหลือแต่คำที่มีความหมาย */
+const BOM_STOP = new Set(['1', '2', 'cc', 'ครั้ง', 'dose', 'unit', 'units', 'u', 'shot', 'size', 'ml', 'mg',
+  'โปร', 'set', 'เซ็ต', 'ราคา', 'ต่อ', 'แบบ', 'the', 'and', 'ของ']);
+// ⚠️ ชื่อโปรเขียนไทย ชื่อเมนูใน BOM เขียนอังกฤษ (และกลับกัน) — ถ้าไม่แปลงให้ตรงกันก่อน
+// "Botox เกาหลี 10 Units" จะไปเข้าคู่กับ "Botox Dysport" แทนที่จะเป็น "Botox Korea" ซึ่งใช้วัสดุคนละตัว
+// เจอจริงตอนทดสอบ 19 ก.ย. 2569 · เติมคู่คำใหม่ได้ตามที่เจอ แต่**ห้ามใส่คู่ที่ความหมายไม่ตรงกันจริงๆ**
+// เพราะมันจะดันของผิดขึ้นมาอันดับหนึ่งแล้วถูกติ๊กมาให้โดยอัตโนมัติ
+const BOM_SYN = { 'เกาหลี': 'korea', 'โบท็อกซ์': 'botox', 'โบทอกซ์': 'botox', 'ฟิลเลอร์': 'filler',
+  'ไหม': 'thread', 'ร้อยไหม': 'thread', 'เมโส': 'meso', 'วิตามิน': 'vitamin' };
+function bomTokens(name) {
+  return String(name || '').toLowerCase()
+    .replace(/[®™()+/,.\-–—]/g, ' ')
+    .split(/\s+/)
+    .map(w => BOM_SYN[w] || w)
+    .filter(w => w && !BOM_STOP.has(w));
+}
+/** คะแนนความใกล้เคียงระหว่างชื่อรายการโปรกับชื่อเมนูใน BOM (0–1) */
+function bomScore(a, b) {
+  const A = bomTokens(a), B = bomTokens(b);
+  if (!A.length || !B.length) return 0;
+  const setB = new Set(B);
+  let hit = 0;
+  for (const w of new Set(A)) if (setB.has(w)) hit++;
+  const cover = hit / new Set(A).size;                 // คำในชื่อโปรถูกครอบคลุมกี่ส่วน
+  const tight = hit / setB.size;                       // เมนูนั้นมีคำเกินมาเยอะไหม
+  const exact = String(a).trim().toLowerCase() === String(b).trim().toLowerCase() ? 0.25 : 0;
+  return Math.min(1, cover * 0.7 + tight * 0.3 + exact);
+}
+/** หาเมนู BOM ที่ใกล้เคียงที่สุด พร้อมแปลงรหัสวัสดุเป็นสินค้าของบริษัทนั้น */
+function bomMatches(itemName, company, topN = 4) {
+  const d = BOM.data; if (!d) return [];
+  return d.services.map(sv => ({ sv, score: bomScore(itemName, sv.n) }))
+    .filter(x => x.score >= 0.34)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, topN)
+    .map(x => ({
+      name: x.sv.n, group: x.sv.g, score: x.score,
+      mats: Object.entries(x.sv.m).map(([code, qty]) => {
+        // BOM ใช้รหัสแบบ inv_id (default_code ของ Odoo) — หาในสินค้าของบริษัทนี้ทั้ง inv_id และ code
+        const row = S.rows.find(r => (r.it.company || 'SLC') === company && (r.it.inv_id === code || r.it.code === code));
+        return { bomCode: code, qty, row, code: row ? row.it.code : code, has: !!row };
+      }),
+    }));
+}
+
+/** ตัวช่วยผูกวัสดุ — เสนอคู่จาก BOM แล้วให้คนกดยืนยันทีเดียว */
+async function promoAutoBom(el, camp, unmapped) {
+  const d = await loadBom();
+  if (!d) {
+    return openModal('ยังไม่มีไฟล์ BOM ในระบบ', `<p>หน้านี้ต้องใช้ไฟล์ย่อของ BOM เพื่อเดาว่า 1 คูปอง = วัสดุอะไร</p>
+      <p class="muted">สร้างด้วยคำสั่งนี้ในโฟลเดอร์ <code>dp</code> แล้ว deploy:<br>
+      <code>python scripts/export_bom_index.py</code></p>`, [{ label: 'เข้าใจแล้ว', primary: true }]);
+  }
+  // คะแนน ≥ 0.6 = ติ๊กมาให้เลย · ต่ำกว่านั้นเสนอไว้แต่ไม่ติ๊ก (คนต้องอ่านก่อน)
+  const SURE = 0.6;
+  const found = unmapped.map(it => ({ it, ms: bomMatches(it.item_name, camp.company) }));
+  const hit = found.filter(f => f.ms.length);
+  const miss = found.filter(f => !f.ms.length);
+  const rowId = (i, j) => `bm-${i}-${j}`;
+  openModal('🔎 ผูกวัสดุจาก BOM', `
+    <div class="callout warn" style="margin-bottom:12px">
+      <b>นี่คือ “ข้อเสนอ” ไม่ใช่คำตอบ</b> — BOM ชุดนี้เป็นเมนูฝั่ง SLC
+      คำว่า Botox อย่างเดียวมีในบอม <b>72 เมนู</b> ที่ใช้วัสดุต่างกัน ระบบจึงเดาแทนไม่ได้ 100%
+      <br>ติ๊กมาให้เฉพาะตัวที่ชื่อตรงกันชัดเจน · <b>ตัวที่เหลือกรุณาอ่านก่อนติ๊ก</b>
+      เพราะตัวเลขนี้จะกลายเป็นใบสั่งซื้อจริง
+    </div>
+    ${hit.length ? hit.map((f, i) => `
+      <div class="card" style="margin-bottom:10px;padding:12px">
+        <b>${esc(f.it.item_name)}</b> <span class="muted small">ขายได้ ${fmt(f.it.coupons_sold)} ใบ</span>
+        ${f.ms.map((m, j) => `
+          <label class="bm-opt" style="display:flex;gap:9px;align-items:flex-start;margin-top:9px;cursor:pointer">
+            <input type="radio" name="bm-${i}" value="${j}" ${j === 0 && m.score >= SURE ? 'checked' : ''}
+                   data-i="${i}" data-j="${j}" style="margin-top:3px">
+            <span style="flex:1">
+              <span class="tag ${m.score >= SURE ? 'tag-ok' : 'tag-warn'}">${fmt(m.score * 100)}%</span>
+              <b>${esc(m.name)}</b> ${m.group ? `<span class="muted small">· ${esc(m.group)}</span>` : ''}
+              <div class="small" style="margin-top:3px">${m.mats.map(x => x.has
+                ? `<code>${esc(x.code)}</code> × ${fmt(x.qty, 3)} <span class="muted">${esc((x.row.it.name || '').slice(0, 34))} · มีอยู่ ${fmt(x.row.r.available)}</span>`
+                : `<code>${esc(x.bomCode)}</code> × ${fmt(x.qty, 3)} <span class="bad">— ไม่มีรหัสนี้ใน ${esc(COMPANY_LBL[camp.company] || camp.company)}</span>`).join('<br>')}</div>
+            </span>
+          </label>`).join('')}
+        <label class="bm-opt" style="display:flex;gap:9px;align-items:center;margin-top:9px;cursor:pointer">
+          <input type="radio" name="bm-${i}" value="" ${f.ms[0].score >= SURE ? '' : 'checked'} data-i="${i}" data-j="">
+          <span class="muted">ข้ามตัวนี้ (ผูกเองทีหลัง)</span></label>
+      </div>`).join('') : '<p class="muted">ไม่เจอเมนูใน BOM ที่ใกล้เคียงกับรายการเหล่านี้เลย</p>'}
+    ${miss.length ? `<div class="callout" style="margin-top:10px"><b>ไม่มีใน BOM เลย ${fmt(miss.length)} รายการ</b> —
+      ${esc(miss.map(f => f.it.item_name).join(' · ').slice(0, 260))}
+      <br><span class="muted">พวกนี้เป็นเมนูที่ยังไม่มีสูตรวัสดุในระบบ BOM (ส่วนใหญ่เป็นเมนูฝั่ง Lumie) — ต้องผูกเองที่ปุ่ม “＋ ผูกวัสดุ”</span></div>` : ''}`,
+    [{ label: 'ปิด', ghost: true },
+     { label: 'ผูกตามที่เลือก', primary: true, run: async () => {
+       const picks = [];
+       $$('.bulk-modal input[type=radio]:checked').forEach(r => {
+         if (r.value === '') return;
+         const f = hit[+r.dataset.i], m = f.ms[+r.dataset.j];
+         for (const x of m.mats) if (x.has && x.qty > 0) picks.push({ item: f.it, code: x.code, qty: x.qty, from: m.name });
+       });
+       if (!picks.length) throw new Error('ยังไม่ได้เลือกอะไรเลย');
+       for (const p of picks) {
+         await api('/api/promo/sku', { method: 'POST', body: {
+           item_id: p.item.id, company: camp.company, code: p.code, qty_per: p.qty,
+           note: `ผูกอัตโนมัติจาก BOM: ${p.from}`.slice(0, 280) } });
+       }
+       await loadPromo(true);
+       toast(`ผูกวัสดุให้แล้ว ${picks.length} รายการ — ตรวจตัวเลขก่อนส่งเปิด PR นะ`, 6000);
+       renderPromo(el);
+     } }]);
+}
+
+function renderPromoCamp(el, body, camp0) {
+  // 🎚 slicer %ที่คาดว่าจะมาใช้ (21 ก.ย. 2569): ค่าที่เลื่อนอยู่ (ยังไม่บันทึก) ทับค่าที่เก็บไว้ชั่วคราว ให้เห็นผลทั้งหน้าทันที
+  const pctSaved = +camp0.redeem_pct || 0;
+  const pctLive = PM.pctTmp[camp0.id] ?? pctSaved;
+  const camp = { ...camp0, redeem_pct: pctLive };
+  const its = pmItems(camp.id);
+  const scn = PM_SCN[PM.scn] ? PM.scn : 'proj';
+  const needs = promoNeeds(camp, scn);
+  const maxBy = new Map(promoNeeds(camp, 'max').map(n => [`${n.company}|${n.code}`, n]));   // เพดาน "ถ้าขายหมด"
+  const paces = new Map(its.map(it => [it.id, pmPace(it, camp)]));
+  const riskIts = its.filter(it => paces.get(it.id).risk);
+  const daysLeft = camp.sale_end ? Math.max(0, pmDays(pmToday(), camp.sale_end)) : null;
+  const sold = its.reduce((a, x) => a + (+x.coupons_sold || 0), 0);
+  const used = its.reduce((a, x) => a + (+x.coupons_used || 0), 0);
+  const unmapped = its.filter(x => !pmSkus(x.id).length);
+  const money = promoMoney(camp, scn), shortVal = money.shortVal;   // 💰 ยอดเงินคิดที่ promoMoney() ที่เดียว (22 ก.ย. 2569)
+  body.innerHTML = `
+  <div class="card-head" style="margin-bottom:10px">
+    <button class="btn btn-ghost" id="pmBack">← กลับไปรายชื่อแคมเปญ</button>
+    <span class="spacer"></span>
+    <button class="btn planner-only" id="pmMail" title="ร่างอีเมลสรุปยอดแคมเปญนี้ถึง ${esc(FOCUS_TO.join(', '))}">📧 ส่งอีเมลสรุป</button>
+    <button class="btn planner-only" id="pmEdit">✏️ แก้ข้อมูลแคมเปญ</button>
+    <button class="btn planner-only" id="pmDel" title="ลบแคมเปญนี้พร้อมรายการทั้งหมด">🗑 ลบ</button>
+  </div>
+  <div class="card">
+    <h3>${esc(camp.name)} <span class="chip">${esc(COMPANY_LBL[camp.company] || camp.company)}</span></h3>
+    <p class="muted">${esc(camp.channel || '')}${camp.live_date ? ' · ไลฟ์วันที่ ' + fmtDate(camp.live_date) : ''}${camp.sale_end ? ` · <b>ขายคูปองได้ถึง ${fmtDate(camp.sale_end)}</b> (อีก ${fmt(daysLeft)} วัน)` : ''}${camp.note ? '<br>' + esc(camp.note) : ''}</p>
+    ${camp.sale_end ? '' : `<div class="callout warn" style="margin-top:8px"><b>ยังไม่ได้ใส่วันจบโปร</b> — ระบบจึงคาดยอดที่จะขายได้เพิ่มไม่ได้ (คิดจากที่ขายไปแล้วเท่านั้น)
+      <button class="btn btn-sm planner-only" id="pmSetEnd" style="margin-left:8px">📅 ใส่วันจบโปร</button></div>`}
+    <div class="facts" style="margin-top:10px">
+      <div class="fact"><span class="l">คูปองที่ขายได้</span><span class="v">${fmt(sold)}</span></div>
+      <div class="fact"><span class="l">ใช้ไปแล้ว</span><span class="v">${fmt(used)}</span></div>
+      <div class="fact"><span class="l">ยังไม่มาใช้</span><span class="v">${fmt(sold - used)}</span></div>
+      <div class="fact" title="Σ ราคา × จำนวนคูปองที่ขายได้ (ทุกรายการ)${money.noPrice ? ` · ${money.noPrice} รายการไม่ได้ใส่ราคา` : ''}"><span class="l">ยอดขายคูปอง (ราคา × ขายได้)</span><span class="v">${fmtBaht(money.sales)}</span>${money.salesReady ? `<span class="small muted">ถ้าขายหมด ${fmtBaht(money.salesReady)}</span>` : ''}</div>
+      <div class="fact" title="Σ ต้องใช้ × ต้นทุน/หน่วย ตามโหมดที่เลือกข้างล่าง"><span class="l">มูลค่าวัสดุที่ต้องเตรียม</span><span class="v">${fmtBaht(money.needVal)}</span></div>
+      <div class="fact"><span class="l">มูลค่าของที่ยังขาด</span><span class="v ${shortVal > 0 ? 'bad' : ''}">${fmtBaht(shortVal)}</span></div>
+      <div class="fact" title="Σ จำนวนที่แนะนำสั่ง (ปัด MOQ/ทวีคูณ) × ต้นทุน"><span class="l">AI แนะนำให้สั่ง (มูลค่า)</span><span class="v">${fmtBaht(money.orderVal)}</span></div>
+    </div>
+    ${money.noCost ? `<div class="small muted" style="margin-top:6px">⚠ ${fmt(money.noCost)} SKU ไม่มีต้นทุนในระบบ — ตัวเลขเงินต่ำกว่าจริง</div>` : ''}
+    <div class="callout warn" style="margin-top:12px">
+      <b>ข้อสมมติที่ใช้คำนวณ</b> — คาดว่าคูปองจะถูกใช้จริง <b id="pmPctLbl">${fmt(pctLive)}%</b> ภายใน <b>${fmt(camp.redeem_days)} วัน</b>
+      · <b>ตัวเลขนี้เป็นค่าที่ทีมตั้งเอง ไม่ได้มาจากข้อมูล</b> (ตั้งต้น 70% เมื่อ 19 ก.ย. 2569) · ทุกตัวเลขในตารางข้างล่างคูณด้วยค่านี้ทั้งหมด
+      <div style="display:flex;gap:12px;align-items:center;margin-top:8px;flex-wrap:wrap">
+        <label style="display:flex;gap:8px;align-items:center;flex:1;min-width:260px">🎚 เลื่อนเพื่อลองค่าอื่น
+          <input type="range" id="pmPct" min="0" max="100" step="5" value="${pctLive}" style="flex:1"></label>
+        <span class="small" id="pmPctState">${pctLive !== pctSaved
+          ? `<span class="bad">ยังไม่บันทึก (ค่าที่เก็บไว้ ${fmt(pctSaved)}%)</span> ${isPlanner() ? '<button class="btn btn-sm btn-primary" id="pmPctSave">บันทึกเป็นค่าของแคมเปญ</button> <button class="btn btn-sm btn-ghost" id="pmPctReset">คืนค่า</button>' : '<span class="muted">(ทีมของคุณดูได้อย่างเดียว — ลองได้ แต่บันทึกไม่ได้)</span>'}`
+          : '<span class="muted">= ค่าที่บันทึกไว้</span>'}</span>
+      </div>
+      <div class="small muted" style="margin-top:6px">${sold > 0
+        ? `ของจริงถึงวันนี้: ใช้ไปแล้ว <b>${fmt(used)}</b> จาก ${fmt(sold)} ใบ = <b>${fmt(used / sold * 100, 1)}%</b>${camp.live_date ? ` (ผ่านมา ${fmt(Math.max(0, pmDays(camp.live_date, pmToday())))} วัน)` : ''}
+           — ตัวเลขนี้จะเชื่อถือได้ก็ต่อเมื่อทีมอัปเดตช่อง “ใช้ไปแล้ว” ของแต่ละรายการสม่ำเสมอ · ถ้าใกล้ครบ ${fmt(camp.redeem_days)} วันแล้วยังห่างจาก ${fmt(pctLive)}% มาก ให้เลื่อนค่าให้ตรงของจริง`
+        : 'ยังไม่มีข้อมูลการใช้จริง'}</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="card-head"><h3>รายการในโปร <span class="muted">${fmt(its.length)} รายการ</span></h3>
+      <span class="spacer"></span><button class="btn planner-only" id="pmItemAdd">＋ เพิ่มรายการ</button></div>
+    ${unmapped.length ? `<div class="callout" style="margin:8px 0"><b>ยังผูกวัสดุไม่ครบ ${fmt(unmapped.length)} รายการ</b> — ${esc(unmapped.map(x => x.item_name).join(' · ').slice(0, 220))}<br>
+      <span class="muted">รายการที่ยังไม่ผูก จะไม่ถูกนับในตารางของที่ต้องเตรียมข้างล่าง</span>
+      <div style="margin-top:8px"><button class="btn btn-primary btn-sm planner-only" id="pmAutoBom">🔎 หาวัสดุจาก BOM ให้ (${fmt(unmapped.length)} รายการ)</button></div></div>` : ''}
+    <div class="tbl-wrap"><table><thead><tr>
+      <th>รายการ</th><th class="num">ราคา</th><th class="num">พร้อมขาย</th><th class="num">ขายได้</th>
+      <th class="num">ใช้ไปแล้ว</th><th class="num">ยังไม่มาใช้</th>
+      <th title="ความเร็วขายหลังไลฟ์ × วันที่เหลือจนจบโปร — ดูวิธีคิดใต้ตาราง">คาดขายถึงวันจบโปร</th>
+      <th>วัสดุต่อ 1 คูปอง</th><th></th></tr></thead><tbody>
+      ${its.map(it => {
+        const sk = pmSkus(it.id);
+        return `<tr>
+        <td><b>${esc(it.item_name)}</b>${it.note ? `<div class="muted">${esc(it.note)}</div>` : ''}</td>
+        <td class="num">${it.price === null ? '–' : fmtBaht(it.price)}</td>
+        <td class="num">${fmt(it.coupons_ready)}</td>
+        <td class="num"><b>${fmt(it.coupons_sold)}</b></td>
+        <td class="num">${fmt(it.coupons_used)}</td>
+        <td class="num">${fmt(pmOutstanding(it))}</td>
+        <td>${pmPaceCell(paces.get(it.id))}</td>
+        <td>${sk.length ? sk.map(s => `<div class="pm-sku" data-sku="${s.id}"><code>${esc(s.code)}</code> × ${fmt(s.qty_per, 3)}
+              <span class="muted">${esc((pmRow(s.company, s.code)?.it?.name || '').slice(0, 40))}</span>
+              <button class="linkish planner-only pm-sku-del" data-sku="${s.id}" title="ลบการผูกนี้">✕</button></div>`).join('')
+            : '<span class="muted">ยังไม่ผูก</span>'}</td>
+        <td><button class="btn btn-sm planner-only pm-item-sku" data-item="${it.id}">＋ ผูกวัสดุ</button>
+            <button class="btn btn-sm planner-only pm-item-edit" data-item="${it.id}">✏️</button>
+            <button class="btn btn-sm planner-only pm-item-del" data-item="${it.id}">🗑</button></td></tr>`;
+      }).join('') || '<tr><td colspan="9" class="muted">ยังไม่มีรายการ</td></tr>'}
+    </tbody></table></div>
+    <p class="small muted" style="margin-top:8px"><b>คาดขายถึงวันจบโปร คิดยังไง:</b>
+      ความเร็วขาย = (ยอดขายล่าสุด − ยอดวันไลฟ์) ÷ จำนวนวันระหว่างนั้น → คูณวันที่เหลือจนจบโปร แล้วบวกกับที่ขายไปแล้ว (ไม่เกินคูปองที่พร้อมขาย)
+      · <b>ไม่ใช้ความเร็วของวันไลฟ์</b> เพราะไลฟ์ 4 ชั่วโมงขายเร็วผิดปกติ ถ้าเอามาคูณจะเกินจริงหลายสิบเท่า
+      · ความเร็วจะเริ่มคำนวณได้เมื่อ<b>อัปเดตยอด “ขายได้” หลังวันไลฟ์อย่างน้อย 1 ครั้ง</b> (กด ✏️ แล้วแก้ตัวเลข — ระบบจำประวัติให้เอง)
+      · ยังไม่มีความเร็วแต่ขายไปแล้วเกิน ${PM_RISK_ST * 100}% → <b>สมมติว่าจะขายหมด</b> (เพื่อไม่ให้ของขาดในช่วงที่ยังไม่มีข้อมูล)</p>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="card-head"><h3>ของที่ต้องเตรียมเพราะโปรนี้ <span class="muted">${fmt(needs.length)} SKU</span></h3>
+      <span class="spacer"></span>
+      <button class="btn btn-primary planner-only" id="pmToPr" ${needs.some(n => n.short > 0) ? '' : 'disabled'}>🛒 ส่งของที่ขาดเข้าคิวเปิด PR</button></div>
+    <div class="seg" id="pmScn" style="margin:6px 0 8px">${Object.entries(PM_SCN).map(([k, v]) =>
+      `<button class="${k === scn ? 'on' : ''}" data-scn="${k}" title="${esc(v.hint)}">${esc(v.label)}</button>`).join('')}</div>
+    <div class="callout ${scn === 'sold' ? '' : 'warn'}" style="margin-bottom:8px">
+      <b>คิดแบบ “${esc(PM_SCN[scn].label)}”</b> — ${esc(PM_SCN[scn].hint)}
+      ${riskIts.length ? `<br>⚠️ <b>เสี่ยงขายหมด ${fmt(riskIts.length)} รายการ:</b> ${esc(riskIts.map(it => {
+        const p = paces.get(it.id); return `${it.item_name} (ขายไป ${fmt((p.st || 0) * 100)}%)`; }).join(' · ').slice(0, 300))}` : ''}
+      ${scn === 'sold' && riskIts.length ? '<br><span class="bad">โหมดนี้ไม่นับคูปองที่จะขายได้อีก — ถ้าขายหมดจริง ของจะไม่พอ ดูคอลัมน์ “ถ้าขายหมด”</span>' : ''}
+    </div>
+    <div class="tbl-wrap"><table><thead><tr>
+      <th>สินค้า <span class="small muted">(กดดู ROP / trend)</span></th><th class="num">ต้องใช้จากโปร</th><th class="num" title="ต้องใช้ ถ้าคูปองที่เหลือขายหมดทุกใบ">ถ้าขายหมด</th><th class="num">คงเหลือ</th><th class="num">PO ค้าง</th>
+      <th>พอไหม</th><th class="num">AI แนะนำให้สั่ง</th><th class="num">ใช้/เดือน (ปกติ)</th><th>ที่มา</th></tr></thead><tbody>
+      ${needs.map(n => `<tr class="${n.short > 0 ? 'row-bad' : ''}">
+        <td>${n.it ? `<a class="pm-open" href="javascript:void 0" data-key="${esc(n.key)}" title="เปิดหน้ารายละเอียด SKU — ROP, จุดสั่งซื้อ, เส้น trend การใช้"><b>${esc(n.it.name || n.code)}</b> ↗</a><div class="muted"><code>${esc(n.code)}</code> · ${esc(n.it.uom || '')}</div>`
+                   : `<code>${esc(n.code)}</code> <span class="bad">— ไม่พบรหัสนี้ใน ${esc(n.company)}</span>`}</td>
+        <td class="num"><b>${fmt(n.need, 1)}</b></td>
+        <td class="num">${(() => { const m = maxBy.get(`${n.company}|${n.code}`); if (!m) return '–';
+          const bad = m.need > n.have + n.po;
+          return `<span class="${bad ? 'bad' : 'muted'}" title="ถ้าขายหมด ต้องใช้ ${fmt(m.need, 1)} · มี+PO ${fmt(n.have + n.po, 1)}">${fmt(m.need, 1)}</span>${bad ? `<div class="small bad">ขาด ${fmt(m.short, 1)}</div>` : ''}`; })()}</td>
+        <td class="num">${fmt(n.have, 1)}</td>
+        <td class="num">${fmt(n.po, 1)}</td>
+        <td>${pmVerdict(n)}</td>
+        <td class="num ${n.short > 0 ? 'bad' : ''}">${n.short > 0
+          ? `<b>${fmt(n.order)}</b> <span class="small muted">${esc(n.it?.uom || '')}</span>${n.order > Math.ceil(n.short) ? `<div class="small muted" title="ปัดขึ้นตามขั้นต่ำ/ทวีคูณของผู้ขาย">ขาดจริง ${fmt(n.short, 1)} · ปัดตามเงื่อนไขผู้ขาย</div>` : ''}${n.it?.cost ? `<div class="small muted">${fmtBaht(n.order * (+n.it.cost || 0))}</div>` : ''}`
+          : '<span class="muted">–</span>'}</td>
+        <td class="num muted">${fmt(n.r.avg, 1)}</td>
+        <td class="muted">${n.from.map(f => f.via ? `🔗 ของพ่วงของ ${esc(f.via)}: ${fmt(f.base, 1)} × ${fmt(f.qty_per, 3)}` : `${esc(f.item_name)}: ${fmt(f.coupons)} ใบ × ${fmt(f.qty_per, 3)}${pmBasisTxt(f)}`).join('<br>')}
+            <div class="muted">× ${fmt(camp.redeem_pct)}% ที่คาดว่าจะมาใช้</div></td></tr>`).join('')
+        || '<tr><td colspan="9" class="muted">ยังคำนวณไม่ได้ — ต้องผูกวัสดุให้รายการในโปรก่อนอย่างน้อย 1 รายการ</td></tr>'}
+    </tbody></table></div>
+  </div>`;
+
+  $('#pmBack', body).onclick = () => { PM.camp = null; renderPromo(el); };
+  $('#pmMail', body)?.addEventListener('click', () => promoMail(promoGrand([camp], scn, true), scn));
+  $('#pmEdit', body)?.addEventListener('click', () => promoCampDialog(el, camp));
+  $('#pmDel', body)?.addEventListener('click', () => openModal('ลบแคมเปญ',
+    `<p>ลบ <b>${esc(camp.name)}</b> พร้อมรายการและการผูกวัสดุทั้งหมด? ย้อนกลับไม่ได้</p>`,
+    [{ label: 'ยกเลิก', ghost: true }, { label: 'ลบ', primary: true, run: async () => {
+      await api('/api/promo/delete', { method: 'POST', body: { kind: 'campaign', id: camp.id } });
+      PM.camp = null; await loadPromo(true); toast('ลบแล้ว'); renderPromo(el);
+    } }]));
+  $('#pmItemAdd', body)?.addEventListener('click', () => promoItemDialog(el, camp, null));
+  $$('.pm-item-edit', body).forEach(b => b.onclick = () => promoItemDialog(el, camp, its.find(x => x.id === +b.dataset.item)));
+  $$('.pm-item-sku', body).forEach(b => b.onclick = () => promoSkuDialog(el, camp, its.find(x => x.id === +b.dataset.item)));
+  $('#pmAutoBom', body)?.addEventListener('click', () => promoAutoBom(el, camp, unmapped));
+  $$('.pm-item-del', body).forEach(b => b.onclick = () => openModal('ลบรายการ', '<p>ลบรายการนี้พร้อมการผูกวัสดุของมัน?</p>',
+    [{ label: 'ยกเลิก', ghost: true }, { label: 'ลบ', primary: true, run: async () => {
+      await api('/api/promo/delete', { method: 'POST', body: { kind: 'item', id: +b.dataset.item } });
+      await loadPromo(true); toast('ลบแล้ว'); renderPromo(el);
+    } }]));
+  $$('.pm-sku-del', body).forEach(b => b.onclick = async e => {
+    e.stopPropagation();
+    try { await api('/api/promo/delete', { method: 'POST', body: { kind: 'sku', id: +b.dataset.sku } }); await loadPromo(true); renderPromo(el); }
+    catch (err) { toast('ลบไม่สำเร็จ: ' + err.message, 4000); }
+  });
+  $('#pmToPr', body)?.addEventListener('click', () => promoToQueue(el, camp, needs.filter(n => n.short > 0), scn));
+  // เจ้าของขอ 21 ก.ย. 2569: กดชื่อสินค้าแล้วไปดู ROP / จุดสั่งซื้อ / เส้น trend ได้เลย → เปิด drawer ตัวเดียวกับหน้ารายการ SKU
+  $$('.pm-open', body).forEach(a => a.onclick = e => { e.preventDefault(); openDrawer(a.dataset.key); });
+  $$('#pmScn button', body).forEach(b => b.onclick = () => { PM.scn = b.dataset.scn; renderPromoCamp(el, body, camp); });
+  $('#pmSetEnd', body)?.addEventListener('click', () => promoCampDialog(el, camp));
+  // slicer % — เลื่อน = คิดใหม่ทั้งหน้า (ยังไม่บันทึก) · บันทึก = เก็บลงแคมเปญผ่าน endpoint เดิม (planner เท่านั้น)
+  const sl = $('#pmPct', body);
+  if (sl) {
+    let t = null;
+    sl.oninput = () => { $('#pmPctLbl', body).textContent = fmt(+sl.value) + '%'; clearTimeout(t); t = setTimeout(() => { PM.pctTmp[camp0.id] = +sl.value; renderPromoCamp(el, body, camp0); }, 180); };
+    $('#pmPctSave', body)?.addEventListener('click', async () => {
+      try {
+        await api('/api/promo/campaign', { method: 'POST', body: { ...camp0, redeem_pct: pctLive } });
+        delete PM.pctTmp[camp0.id]; await loadPromo(true); toast(`บันทึก ${fmt(pctLive)}% เป็นค่าของแคมเปญแล้ว`); renderPromo(el);
+      } catch (e) { toast('บันทึกไม่สำเร็จ: ' + e.message, 4000); }
+    });
+    $('#pmPctReset', body)?.addEventListener('click', () => { delete PM.pctTmp[camp0.id]; renderPromoCamp(el, body, camp0); });
+  }
+  $$('.planner-only', body).forEach(x => x.classList.toggle('hidden', !isPlanner()));
+}
+
+function promoCampDialog(el, camp) {
+  const c = camp || { company: S.f.co === 'ALL' ? 'SLC' : S.f.co, redeem_pct: 70, redeem_days: 90, status: 'active' };
+  openModal(camp ? 'แก้ข้อมูลแคมเปญ' : 'เพิ่มแคมเปญ', `
+    <div class="form">
+      <label>บริษัท<select id="pmC-co">${companies().map(k => `<option value="${k}"${c.company === k ? ' selected' : ''}>${esc(COMPANY_LBL[k] || k)}</option>`).join('')}</select></label>
+      <label>ชื่อแคมเปญ<input id="pmC-name" value="${esc(c.name || '')}" placeholder="เช่น LUMIÉ LIVE FESTIVAL"></label>
+      <label>ช่องทาง<input id="pmC-ch" value="${esc(c.channel || '')}" placeholder="เช่น TikTok LIVE"></label>
+      <label>วันที่จัด (วันไลฟ์)<input id="pmC-date" type="date" value="${esc(c.live_date || '')}"></label>
+      <label title="วันสุดท้ายที่ยังขายคูปองได้ — ใช้คาดว่าจะขายได้เพิ่มอีกเท่าไรก่อนจบโปร">ขายคูปองได้ถึงวันที่ (จบโปร)<input id="pmC-end" type="date" value="${esc(c.sale_end || '')}"></label>
+      <label>คาดว่าคูปองจะถูกใช้จริง (%)<input id="pmC-pct" type="number" min="0" max="100" step="1" value="${c.redeem_pct ?? 70}"></label>
+      <label>ภายในกี่วัน<input id="pmC-days" type="number" min="1" max="730" step="1" value="${c.redeem_days ?? 90}"></label>
+      <label>สถานะ<select id="pmC-st"><option value="active"${c.status !== 'done' ? ' selected' : ''}>กำลังทำอยู่</option><option value="done"${c.status === 'done' ? ' selected' : ''}>จบแล้ว</option></select></label>
+      <label style="grid-column:1/-1">หมายเหตุ<textarea id="pmC-note" rows="2">${esc(c.note || '')}</textarea></label>
+    </div>
+    <p class="muted">% ที่คาดว่าจะมาใช้ คือ <b>ข้อสมมติ</b> ที่คูณกับทุกตัวเลขในหน้านี้ — พอรู้ตัวเลขจริงจากโปรรอบก่อนแล้วให้กลับมาแก้</p>`,
+    [{ label: 'ยกเลิก', ghost: true }, { label: 'บันทึก', primary: true, run: async () => {
+      const body = {
+        id: camp?.id, company: $('#pmC-co').value, name: $('#pmC-name').value.trim(), channel: $('#pmC-ch').value.trim(),
+        live_date: $('#pmC-date').value, sale_end: $('#pmC-end').value || null, redeem_pct: +$('#pmC-pct').value, redeem_days: +$('#pmC-days').value,
+        status: $('#pmC-st').value, note: $('#pmC-note').value.trim(),
+      };
+      if (!body.name) throw new Error('ยังไม่ได้ใส่ชื่อแคมเปญ');
+      const j = await api('/api/promo/campaign', { method: 'POST', body });
+      if (!camp) PM.camp = j.id;
+      await loadPromo(true); toast('บันทึกแล้ว'); renderPromo(el);
+    } }]);
+}
+
+function promoItemDialog(el, camp, item) {
+  const it = item || {};
+  openModal(item ? 'แก้รายการในโปร' : 'เพิ่มรายการในโปร', `
+    <div class="form">
+      <label style="grid-column:1/-1">ชื่อรายการ<input id="pmI-name" value="${esc(it.item_name || '')}" placeholder="เช่น Botox เกาหลี 10 Units"></label>
+      <label>ราคาขาย (฿)<input id="pmI-price" type="number" step="0.01" value="${it.price ?? ''}"></label>
+      <label>คูปองพร้อมขาย<input id="pmI-ready" type="number" step="1" value="${it.coupons_ready ?? ''}"></label>
+      <label>ขายได้<input id="pmI-sold" type="number" step="1" value="${it.coupons_sold ?? ''}"></label>
+      <label>ใช้ไปแล้ว (redeem)<input id="pmI-used" type="number" step="1" value="${it.coupons_used ?? ''}"></label>
+      <label style="grid-column:1/-1">หมายเหตุ<input id="pmI-note" value="${esc(it.note || '')}"></label>
+    </div>
+    <p class="muted">“ใช้ไปแล้ว” คือจำนวนที่ลูกค้าเดินเข้ามาใช้บริการจริงแล้ว — อัปเดตค่านี้เรื่อยๆ แล้วของที่ต้องเตรียมจะลดลงตาม</p>`,
+    [{ label: 'ยกเลิก', ghost: true }, { label: 'บันทึก', primary: true, run: async () => {
+      const body = {
+        id: item?.id, campaign_id: camp.id, item_name: $('#pmI-name').value.trim(),
+        price: $('#pmI-price').value === '' ? null : +$('#pmI-price').value,
+        coupons_ready: $('#pmI-ready').value === '' ? null : +$('#pmI-ready').value,
+        coupons_sold: $('#pmI-sold').value === '' ? null : +$('#pmI-sold').value,
+        coupons_used: $('#pmI-used').value === '' ? null : +$('#pmI-used').value,
+        note: $('#pmI-note').value.trim(),
+      };
+      if (!body.item_name) throw new Error('ยังไม่ได้ใส่ชื่อรายการ');
+      await api('/api/promo/item', { method: 'POST', body });
+      await loadPromo(true); toast('บันทึกแล้ว'); renderPromo(el);
+    } }]);
+}
+
+// ผูก "1 คูปอง = วัสดุอะไรกี่หน่วย" — ค้นหา SKU จากของบริษัทนั้นในระบบ (ไม่ให้พิมพ์รหัสมั่ว)
+function promoSkuDialog(el, camp, item) {
+  const co = camp.company || 'SLC';
+  const pool = S.items.filter(x => (x.company || 'SLC') === co);
+  openModal(`ผูกวัสดุให้ “${item.item_name}”`, `
+    <p class="muted">ลูกค้า 1 คน ที่มาใช้คูปองนี้ ใช้วัสดุตัวนี้กี่หน่วย (หน่วยเดียวกับที่ระบบนับ)</p>
+    <div class="form">
+      <label style="grid-column:1/-1">ค้นหาสินค้าใน ${esc(COMPANY_LBL[co] || co)} (${fmt(pool.length)} รายการ)
+        <input id="pmS-q" placeholder="พิมพ์รหัสหรือชื่อสินค้า…" autocomplete="off"></label>
+    </div>
+    <div id="pmS-list" class="mini-list" style="max-height:220px;overflow:auto;margin:6px 0"></div>
+    <div class="form">
+      <label>สินค้าที่เลือก<input id="pmS-code" readonly placeholder="ยังไม่ได้เลือก"></label>
+      <label>จำนวนต่อ 1 คูปอง<input id="pmS-qty" type="number" step="0.001" min="0" placeholder="เช่น 1 หรือ 0.1"></label>
+    </div>
+    <p class="muted" id="pmS-hint"></p>`,
+    [{ label: 'ยกเลิก', ghost: true }, { label: 'ผูกวัสดุ', primary: true, run: async () => {
+      const code = $('#pmS-code').value, qty = +$('#pmS-qty').value;
+      if (!code) throw new Error('ยังไม่ได้เลือกสินค้า');
+      if (!(qty > 0)) throw new Error('จำนวนต่อ 1 คูปองต้องมากกว่า 0');
+      await api('/api/promo/sku', { method: 'POST', body: { item_id: item.id, company: co, code, qty_per: qty } });
+      await loadPromo(true); toast('ผูกวัสดุแล้ว'); renderPromo(el);
+    } }]);
+  const draw = () => {
+    const q = $('#pmS-q').value.trim().toLowerCase();
+    const hit = (q ? pool.filter(x => `${x.code} ${x.inv_id || ''} ${x.name || ''}`.toLowerCase().includes(q)) : pool).slice(0, 60);
+    $('#pmS-list').innerHTML = hit.map(x => `<div class="list-row pmS-pick" data-code="${esc(x.code)}" style="cursor:pointer">
+      <span class="t"><b>${esc(x.name || x.code)}</b><br><span class="muted"><code>${esc(x.code)}</code> ${esc(x.inv_id || '')} · ${esc(x.uom || '')}</span></span></div>`).join('')
+      || '<div class="muted">ไม่เจอสินค้าที่ตรง</div>';
+    $$('.pmS-pick').forEach(d => d.onclick = () => {
+      $('#pmS-code').value = d.dataset.code;
+      const x = pool.find(p => p.code === d.dataset.code);
+      $('#pmS-hint').textContent = x ? `${x.name || ''} · ระบบนับเป็น ${x.uom || '–'} · คงเหลือตอนนี้ ${fmt(pmRow(co, x.code)?.r?.available)} ` : '';
+    });
+  };
+  $('#pmS-q').oninput = draw; draw();
+}
+
+// ส่งของที่ขาดเข้าคิวเปิด PR — ใช้ endpoint เดียวกับหน้า "เสนอซื้อ (AI)" ไม่ได้สร้างทางใหม่
+function promoToQueue(el, camp, shorts, scn = PM.scn || 'proj') {
+  if (!shorts.length) return;
+  const rows = shorts.filter(n => n.it);
+  const missing = shorts.length - rows.length;
+  openModal('ส่งเข้าคิวเปิด PR', `
+    <p>จะส่ง <b>${fmt(rows.length)} รายการ</b> ที่ของขาดจากโปร <b>${esc(camp.name)}</b> เข้าคิวให้บอทเปิดใบขอซื้อใน Odoo</p>
+    ${missing ? `<p class="bad">มี ${fmt(missing)} รหัสที่หาไม่เจอในระบบ — ข้ามไป</p>` : ''}
+    <div class="mini-list" style="max-height:220px;overflow:auto">${rows.map(n => `<div class="list-row"><span class="t">
+      <b>${esc(n.it.name || n.code)}</b><br><span class="muted"><code>${esc(n.code)}</code> · ขาด ${fmt(n.short, 1)} → <b>สั่ง ${fmt(n.order)}</b> ${esc(n.it.uom || '')}</span></span></div>`).join('')}</div>
+    <p class="muted">เหตุผลที่ส่งไปจะระบุว่ามาจากโปรนี้ พร้อมจำนวนคูปองที่ยังไม่มาใช้ — คนที่กดเปิด PR จะเห็นที่มาครบ</p>`,
+    [{ label: 'ยกเลิก', ghost: true }, { label: `ส่ง ${rows.length} รายการ`, primary: true, run: async () => {
+      const items = rows.map(n => ({
+        company: n.company, whs: n.it.whs, code: n.code, inv_id: n.it.inv_id, name: n.it.name,
+        uom: n.it.uom, supplier: n.it.supplier, qty: n.order ?? Math.ceil(n.short),
+        pack_qty: n.it.pack_qty, pack_label: n.it.pack_label,
+        reason: (n.from.every(f => f.via) ? `โปร “${camp.name}” — 🔗 ของพ่วงของ ${n.from.map(f => `${f.via} (${fmt(f.base, 1)} × ${fmt(f.qty_per, 3)})`).join(', ')} → ต้องใช้ ${fmt(n.need, 1)} · มีอยู่ ${fmt(n.have, 1)} + PO ค้าง ${fmt(n.po, 1)} → ขาด ${fmt(n.short, 1)}` + (n.order > Math.ceil(n.short) ? ` · ปัดขึ้นเป็น ${fmt(n.order)} ตามขั้นต่ำ/ทวีคูณของผู้ขาย` : '') :
+                `โปร “${camp.name}” [${PM_SCN[scn]?.label || scn}] — คูปองที่ยังไม่มาใช้ ${fmt(n.from.filter(f => !f.via).reduce((a, f) => a + f.coupons, 0))} ใบ ` +
+                (n.from.some(f => f.extra > 0) ? `(รวมคาดขายเพิ่ม ${fmt(n.from.reduce((a, f) => a + f.extra, 0))} ใบ จนจบโปร${camp.sale_end ? ' ' + camp.sale_end : ''}) ` : '') +
+                `× คาดมาใช้ ${fmt(camp.redeem_pct)}% ภายใน ${fmt(camp.redeem_days)} วัน → ต้องใช้ ${fmt(n.need, 1)} ` +
+                `· มีอยู่ ${fmt(n.have, 1)} + PO ค้าง ${fmt(n.po, 1)} → ขาด ${fmt(n.short, 1)}` +
+                (n.order > Math.ceil(n.short) ? ` · ปัดขึ้นเป็น ${fmt(n.order)} ตามขั้นต่ำ/ทวีคูณของผู้ขาย` : '')),
+        avail: n.have, po_out: n.po, cov_days: n.r.covDays, suggest_qty: n.order ?? Math.ceil(n.short), cost: n.it.cost,
+      }));
+      const j = await api('/api/pr-queue', { method: 'POST', body: { items, note: `โปร: ${camp.name}` } });
+      toast(`ส่งเข้าคิวแล้ว ${j.n} รายการ (ชุด ${j.batch})`, 5000);
+    } }]);
+}
+
+// ทำไมตารางถึงว่าง — แยกให้ออกระหว่าง "ของพอใช้จริง" กับ "บริษัทนี้ยังไม่เคยมีใครส่งค่าพยากรณ์เข้ามา"
+// เจ้าของเคยเปิดหน้านี้ค้างที่บริษัท Claire แล้วเห็น 0 รายการ จึงเข้าใจว่า AI ใช้ไม่ได้ ทั้งที่ค่าพยากรณ์อยู่ที่ SLC
+// คอลัมน์ของตารางเสนอซื้อ — ใช้ทั้งวาดหัวตารางและกำหนดว่าเรียงด้วยอะไร (ต้องเรียงลำดับตรงกับ prRow())
+// เจ้าของขอเอง 19 ก.ย. 2569 (รอบเย็น): "ขอกด Sorting ตรง column มูลค่าหน่อย"
+const PR_COLS = [
+  { k: 'name',    label: 'สินค้า',           get: x => (x.it.name || x.it.code || '').toLowerCase() },
+  { k: 'urgent',  label: 'ความเร่งด่วน',      get: x => LEVELS[x.r.level].order, title: 'วิกฤต → ระวัง → เฝ้าดู · กดซ้ำเพื่อกลับด้าน' },
+  { k: 'conf',    label: 'ความมั่นใจ',        get: x => ({ high: 0, mid: 1, low: 2, none: 3 })[x.cf.k] },
+  { k: 'avail',   label: 'เหลือ + PO',        num: true, get: x => (x.r.available || 0) + (x.r.po || 0) },
+  { k: 'cov',     label: 'พอใช้อีก',          num: true, get: x => x.r.covDays ?? 9e9 },
+  { k: 'fc',      label: 'AI คาดเดือนหน้า',   num: true, get: x => x.r.fc || 0 },
+  { k: 'vsold',   label: 'เทียบกฎเดิม',       num: true, get: x => { const o = x.old?.suggestQty || 0; return o > 0 ? x.r.suggestQty / o : -1; } },
+  { k: 'qty',     label: 'จำนวนที่จะสั่ง',     num: true, get: x => prQty(x) },
+  { k: 'value',   label: 'มูลค่า',            num: true, get: x => (+x.it.cost || 0) * prQty(x), title: 'ราคาต่อหน่วย × จำนวนที่จะสั่ง — กดเพื่อเรียงจากมากไปน้อย' },
+  { k: 'supplier', label: 'ผู้ขาย',           get: x => (x.it.supplier || '').toLowerCase() },
+];
+
+function prEmptyWhy() {
+  const co = PR.co || S.f.co;
+  const has = {};                                  // บริษัทที่มีค่าพยากรณ์อยู่จริงในฐานข้อมูล
+  for (const it of S.items) if (it.fc_next !== null && it.fc_next !== undefined) has[it.company || 'SLC'] = (has[it.company || 'SLC'] || 0) + 1;
+  const mine = co === 'ALL' ? Object.values(has).reduce((a, b) => a + b, 0) : (has[co] || 0);
+  if (!mine) {
+    const others = Object.keys(has).filter(k => k !== co);
+    return `<b>บริษัท ${esc(COMPANY_LBL[co] || co)} ยังไม่มีค่าพยากรณ์ในระบบ</b> — หน้านี้จึงว่าง ไม่ได้แปลว่าของพอใช้`
+      + (others.length ? `<br>ตอนนี้มีค่าพยากรณ์ของ: ${others.map(k => `<b>${esc(COMPANY_LBL[k] || k)}</b> ${fmt(has[k])} SKU`).join(' · ')} — กดสลับบริษัทด้านบนเพื่อดู`
+                       : `<br>ต้องรัน <code>python forecast.py</code> แล้ว <code>python push_to_dp.py --pin XXXXXX --company ${esc(co)}</code> ก่อน`);
+  }
+  if (PR.conf === 'high') return `มี ${fmt(mine)} SKU ที่มีค่าพยากรณ์ แต่ไม่มีตัวไหน<b>มั่นใจสูง</b>และของกำลังจะขาดพร้อมกัน — ลองเปลี่ยนเป็น “มั่นใจสูง + ปานกลาง”`;
+  if (PR.conf === 'good') return `มี ${fmt(mine)} SKU ที่มีค่าพยากรณ์ แต่ตัวที่ผ่านเกณฑ์ความมั่นใจยังมีของพอใช้ทุกตัว — ถ้าอยากเห็นตัวที่โมเดลไม่ค่อยมั่นใจด้วย เลือก “ทั้งหมด”`;
+  return `มี ${fmt(mine)} SKU ที่มีค่าพยากรณ์ และทุกตัวยังมีของพอใช้ตามที่โมเดลคาด — ไม่มีอะไรต้องสั่งรอบนี้`;
+}
+function viewPropose(el) {
+  const rows = proposeRows();
+  const selRows = rows.filter(x => PR.sel.has(x.key));
+  const totVal = selRows.reduce((a, x) => a + (+x.it.cost || 0) * prQty(x), 0);
+  const fcm = S.fcMeta ? Object.values(S.fcMeta)[0] : null;
+  el.innerHTML = `
+  <div class="page-head"><div><h2>เสนอซื้อ (AI) 🛒</h2>
+    <p class="muted">รายการที่โมเดลมั่นใจว่า “ของจะออกจริง” และของในมือกำลังจะไม่พอ — เลือก แก้จำนวน แล้วส่งให้บอทเปิด PR ร่างใน Odoo</p></div>
+  </div>
+  <div class="prtabs">
+    <button class="prtab ${PR.tab === 'propose' ? 'on' : ''}" data-tab="propose">รายการที่ AI เสนอ <b>${rows.length}</b></button>
+    <button class="prtab ${PR.tab === 'queue' ? 'on' : ''}" data-tab="queue">คิวที่ส่งไปแล้ว${PR.queue ? ` <b>${PR.queue.rows.filter(r => r.status === 'queued').length}</b>` : ''}</button>
+  </div>
+  <div id="prBody"></div>`;
+  $$('.prtab', el).forEach(b => b.onclick = () => { PR.tab = b.dataset.tab; viewPropose(el); });
+  if (PR.tab === 'queue') return renderPrQueue(el);
+
+  const allRows = (() => { const keep = PR.lvl; PR.lvl = ''; const r = proposeRows(); PR.lvl = keep; return r; })();
+  const byLvl = {}; for (const x of allRows) (byLvl[x.r.level] = byLvl[x.r.level] || []).push(x);
+  const tile = (k, lab, note) => {
+    const list = byLvl[k] || [];
+    return `<button class="prtile ${PR.lvl === k ? 'on' : ''} lv-${k}" data-lvl="${k}"${list.length ? '' : ' disabled'}>
+      <span class="l">${lab}</span><span class="v">${fmt(list.length)}</span>
+      <span class="s">${fmtBaht(list.reduce((a, x) => a + (+x.it.cost || 0) * prQty(x), 0))}</span>
+      <span class="s muted">${note}</span></button>`;
+  };
+  $('#prBody', el).innerHTML = `
+  <div class="prtiles">
+    ${tile('red', 'วิกฤต', 'ของจะหมดก่อนของใหม่มาถึง')}
+    ${tile('orange', 'ระวัง', 'กินเข้าไปในของเผื่อแล้ว')}
+    ${tile('yellow', 'เฝ้าดู', 'ไม่พอถึงรอบสั่งหน้า')}
+    <button class="prtile ${PR.lvl === '' ? 'on' : ''}" data-lvl=""><span class="l">ทั้งหมดที่ AI เสนอ</span><span class="v">${fmt(allRows.length)}</span>
+      <span class="s">${fmtBaht(allRows.reduce((a, x) => a + (+x.it.cost || 0) * prQty(x), 0))}</span><span class="s muted">รวมทุกระดับ</span></button>
+  </div>
+  <div class="callout" style="margin-bottom:12px">
+    <b>หน้านี้ใช้ค่าพยากรณ์จากโมเดล AI เสมอ</b> แม้สวิตช์ “🤖 DP-Forecast” ในหน้าตั้งค่าจะยังปิดอยู่ —
+    ตั้งใจให้ลองใช้เฉพาะตอนสั่งซื้อก่อน โดยที่ตัวเลขในหน้าอื่นๆ ยังเป็นกฎเดิม
+    ${fcm ? `· ค่าพยากรณ์รอบล่าสุด: เดือน <b>${esc(fcm.month || '–')}</b> (ส่งเข้ามา ${fmtDate(fcm.ts)} · ${fmt(fcm.rows)} SKU)`
+          : '· <b>ยังไม่มีค่าพยากรณ์ในระบบ</b> — ต้องรัน <code>python forecast.py</code> แล้ว <code>python push_to_dp.py</code> ก่อน'}
+  </div>
+  <div class="toolbar">
+    ${coSeg()}
+    <select id="prConf" title="กรองตามความมั่นใจของโมเดล">
+      <option value="high"${PR.conf === 'high' ? ' selected' : ''}>เฉพาะที่มั่นใจสูง</option>
+      <option value="good"${PR.conf === 'good' ? ' selected' : ''}>มั่นใจสูง + ปานกลาง (แนะนำ)</option>
+      <option value="all"${PR.conf === 'all' ? ' selected' : ''}>ทั้งหมด (รวมที่ไม่ควรเชื่อ)</option>
+    </select>
+    <input type="search" id="prq" placeholder="ค้นหารหัส / ชื่อ / ผู้ขาย…" value="${esc(PR.q)}">
+    <button class="btn btn-sm${PR.sort === 'urgent' && PR.dir === -1 ? ' btn-primary' : ''}" id="prSortReset"
+      title="กลับไปเรียงแบบแนะนำ: วิกฤตก่อน แล้วค่อยมูลค่ามากไปน้อย">↺ เรียงแบบแนะนำ</button>
+    <button class="btn btn-sm" id="prAll">เลือกทั้งหมด</button>
+    <button class="btn btn-sm" id="prNone">ล้างที่เลือก</button>
+  </div>
+  <div class="tbl-wrap"><table><thead><tr>
+    <th class="selcol"><input type="checkbox" id="prChkAll" ${rows.length && selRows.length === rows.length ? 'checked' : ''}></th>
+    ${PR_COLS.map(c => sortTh(c.k, c.label, PR.sort, PR.dir, c.num, c.title)).join('')}
+  </tr></thead><tbody>${rows.map(x => prRow(x)).join('') || `<tr><td colspan="11" class="muted" style="padding:20px">${prEmptyWhy()}</td></tr>`}</tbody></table></div>
+  <p class="small muted" style="margin-top:10px">จำนวนที่เสนอคำนวณจาก <b>สูตรเดียวกับหน้ารายการ SKU</b> (order-up-to − ของที่มี − PO ค้าง) เพียงแต่เปลี่ยนค่าเฉลี่ยย้อนหลังเป็นค่าพยากรณ์ของโมเดล และคิด safety จากตัวคูณ conformal · ปัดตาม MOQ และจำนวนต่อแพ็คแล้ว · ไม่เกินเพดานคลังที่ทีมตั้งไว้</p>
+  <div class="selbar ${selRows.length ? '' : 'hidden'}" id="prBar">
+    <span>เลือกไว้ <b>${selRows.length}</b> รายการ · รวม <b>${fmtBaht(totVal)}</b></span>
+    <div style="flex:1"></div>
+    <button class="btn btn-primary" id="prSend"${isPlanner() ? '' : ' disabled title="ทีมนี้ดูได้อย่างเดียว"'}>ส่งเข้าคิวให้บอทเปิด PR →</button>
+  </div>`;
+  bindCoSeg(el, () => viewPropose(el));
+  $$('.prtile', el).forEach(b => b.onclick = () => { PR.lvl = b.dataset.lvl; viewPropose(el); });
+  $('#prConf', el).onchange = e => { PR.conf = e.target.value; viewPropose(el); };
+  $('#prSortReset', el).onclick = () => { PR.sort = 'urgent'; PR.dir = -1; viewPropose(el); };
+  bindSortTh($('#prBody', el), PR, () => viewPropose(el));
+  let t; $('#prq', el).oninput = e => { PR.q = e.target.value; clearTimeout(t); t = setTimeout(() => { viewPropose(el); $('#prq', el).focus(); }, 250); };
+  $('#prAll', el).onclick = () => { rows.forEach(x => PR.sel.add(x.key)); viewPropose(el); };
+  $('#prNone', el).onclick = () => { PR.sel.clear(); viewPropose(el); };
+  $('#prChkAll', el).onchange = e => { if (e.target.checked) rows.forEach(x => PR.sel.add(x.key)); else PR.sel.clear(); viewPropose(el); };
+  $$('input[data-prsel]', el).forEach(cb => cb.onchange = () => {
+    cb.checked ? PR.sel.add(cb.dataset.prsel) : PR.sel.delete(cb.dataset.prsel);
+    viewPropose(el);
+  });
+  $$('input[data-prqty]', el).forEach(inp => inp.onchange = () => {
+    const k = inp.dataset.prqty, v = Math.max(0, Math.round(+inp.value || 0));
+    PR.qty.set(k, v); if (v > 0) PR.sel.add(k); else PR.sel.delete(k);
+    viewPropose(el);
+  });
+  $$('tr[data-prkey] td.lnk', el).forEach(td => td.onclick = () => openDrawer(td.closest('tr').dataset.prkey));
+  const send = $('#prSend', el); if (send) send.onclick = () => confirmSendPr(el, selRows);
+}
+/** บรรทัดของพ่วงใต้ชื่อสินค้าในตารางเสนอซื้อ — สั่งเท่านี้แล้วของพ่วงพอไหม */
+function prCompLine(x, qty) {
+  const cs = compNeeds([{ company: it2co(x.it), code: x.it.code, qty, name: x.it.name }]);
+  if (!cs.length) return '';
+  return `<span class="small" style="display:block;margin-top:2px">🔗 ${cs.map(n => n.row
+    ? `${esc(n.row.it.name || n.code)} ต้องมี ${fmt(n.need, 1)} · มี ${fmt(n.have + n.po)} ${n.short > 0 ? `<b class="bad">ขาด ${fmt(n.short, 1)}</b>` : '<span class="tag tag-ok">พอ</span>'}`
+    : `<code>${esc(n.code)}</code> <span class="bad">ไม่พบ</span>`).join(' · ')}</span>`;
+}
+function prRow(x) {
+  const { it, r, cf } = x;
+  const on = PR.sel.has(x.key), qty = prQty(x);
+  const oldQ = x.old && x.old.suggestQty !== undefined ? x.old.suggestQty : null;
+  const diff = (oldQ !== null && oldQ > 0) ? Math.round((r.suggestQty / oldQ - 1) * 100) : null;
+  const pk = packText(it, qty);
+  return `<tr class="row ${on ? 'picked' : ''}" data-prkey="${esc(x.key)}" title="${esc(prReason(x))}">
+    <td class="selcol"><input type="checkbox" data-prsel="${esc(x.key)}"${on ? ' checked' : ''}></td>
+    <td class="lnk"><div class="sku-cell"><b>${esc(it.name || it.code)}</b><span class="small muted">${esc(it.code)}${it.whs ? ' · ' + esc(it.whs) : ''}${it.class ? ' · ' + esc(it.class) : ''}</span>${prCompLine(x, qty)}</div></td>
+    <td>${chip(r.level)}</td>
+    <td><span class="chip conf-${cf.k}" title="${esc(cf.why)}">${CONF_LBL[cf.k]}</span><div class="small muted">${esc(String(it.fc_seg || '').split(' ')[0])}</div></td>
+    <td class="num">${fmt(r.available)}${r.po > 0 ? ` <span class="small muted">+${fmt(r.po)}</span>` : ''}</td>
+    <td class="num">${r.covDays === null ? '∞' : fmt(r.covDays) + ' วัน'}</td>
+    <td class="num">${fmt(r.fc)}<div class="small muted">เฉลี่ยเดิม ${fmt(r.avgHist)}</div></td>
+    <td class="num">${diff === null ? '–' : `<span class="${diff > 0 ? 'tr-up' : diff < 0 ? 'tr-down' : ''}">${diff > 0 ? '+' : ''}${diff}%</span><div class="small muted">กฎเดิม ${fmt(oldQ)}</div>`}</td>
+    <td class="num"><input class="qty-in" type="number" min="0" step="1" data-prqty="${esc(x.key)}" value="${qty}">${pk ? `<div class="small muted">${esc(pk)}</div>` : (it.uom ? `<div class="small muted">${esc(it.uom)}</div>` : '')}</td>
+    <td class="num">${it.cost ? fmtBaht((+it.cost) * qty) : '–'}</td>
+    <td class="small">${esc(it.supplier || '–')}</td>
+  </tr>`;
+}
+// ยืนยันก่อนส่ง — บอกให้ชัดว่ากำลังจะเกิดอะไรขึ้นกับ Odoo (เปิดเป็น "ร่าง" เท่านั้น ยังไม่มีใครถูก approve)
+function confirmSendPr(el, selRows) {
+  if (!selRows.length) return;
+  const byCo = {};
+  for (const x of selRows) { const k = it2co(x.it); (byCo[k] = byCo[k] || []).push(x); }
+  const total = selRows.reduce((a, x) => a + (+x.it.cost || 0) * prQty(x), 0);
+  // 🔗 ของพ่วงที่ขาด เมื่อสั่งตามรายการที่เลือก — ไม่รวมตัวที่ถูกเลือกอยู่แล้วในรายการ (จะได้ไม่สั่งซ้ำ)
+  const selKeys = new Set(selRows.map(x => `${it2co(x.it)}|${x.it.code}`));
+  const comps = compNeeds(selRows.map(x => ({ company: it2co(x.it), code: x.it.code, qty: prQty(x), name: x.it.name || x.it.code })))
+    .filter(n => n.short > 0 && n.row && !selKeys.has(`${n.company}|${n.code}`));
+  openModal(`ส่งเข้าคิวให้บอทเปิด PR`, `
+    <p>ระบบจะส่ง <b>${selRows.length}</b> รายการ (รวม <b>${fmtBaht(total)}</b>) เข้าคิวรอบอท</p>
+    <ul class="mini-list">${Object.entries(byCo).map(([co, list]) => `<li><b>${esc(COMPANY_LBL[co] || co)}</b> — ${list.length} รายการ → PR ร่าง 1 ใบ</li>`).join('')}</ul>
+    ${comps.length ? `<div class="callout" style="margin-top:10px"><b>🔗 ของพ่วงที่จะไม่พอ ถ้าสั่งตามนี้ — ${fmt(comps.length)} รายการ</b>
+      <div class="small muted">คิดจาก จำนวนที่จะสั่ง × อัตราส่วนที่ผูกไว้ − (มีอยู่ + PO ค้าง)</div>
+      ${comps.map((n, i) => `<label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;cursor:pointer">
+        <input type="checkbox" class="pr-comp" data-i="${i}" checked style="margin-top:3px">
+        <span><b>${esc(n.row.it.name || n.code)}</b> — ต้องมี ${fmt(n.need, 1)} · มี ${fmt(n.have)}${n.po ? ` +PO ${fmt(n.po)}` : ''} → <b class="bad">ขาด ${fmt(n.short, 1)} → สั่ง ${fmt(n.order)} ${esc(n.row.it.uom || '')}</b>
+          <div class="small muted">${n.from.map(f => `${esc(f.name)} ${fmt(f.qty)} × ${fmt(f.ratio, 3)}`).join(' · ')}</div></span></label>`).join('')}</div>` : ''}
+    ${prDetailFields({ multi: true, ltMax: Math.max(0, ...selRows.map(x => +x.r.lt || 0)) })}
+    <div class="callout warn" style="margin-top:12px">
+      <b>ยังไม่มีอะไรถูกสั่งซื้อ</b> — ขั้นตอนหลังจากนี้คือ บอท Auto Approve (RUN.bat ต้องเปิดอยู่) จะ<b>เปิดใบขอซื้อ + ส่งขออนุมัติให้เองภายใน ~1 นาที</b> (แท็บ <b>“🛒 PR รอเปิด”</b> ในบอทยังกดเองได้ถ้าปิดโหมดอัตโนมัติ) → PR ไปโผล่ในตารางรอ approve ของบอท ซึ่ง<b>คุณยังต้องกด Approve เอง</b>ตามปกติ</div>`, [
+    { label: 'ยกเลิก', ghost: true },
+    { label: `ส่งเข้าคิว ${selRows.length}${comps.length ? ` + ของพ่วง ${comps.length}` : ''} รายการ`, primary: true, run: async () => {
+      const det = readPrDetail({ allowEmptyTarget: true });   // target_date ว่าง = วันนี้ + LT ของแต่ละตัว
+      const today = thTodayISO();
+      const detFor = lt => ({ ...det, target_date: det.target_date || isoPlus(today, lt) });
+      const items = selRows.map(x => ({
+        company: it2co(x.it), whs: x.it.whs, code: x.it.code, inv_id: x.it.inv_id, name: x.it.name, uom: x.it.uom,
+        supplier: x.it.supplier, qty: prQty(x), pack_qty: x.it.pack_qty ?? null, pack_label: x.it.pack_label ?? null,
+        reason: prReason(x) + ' · ' + prDetailText(detFor(x.r.lt)), fc_next: x.r.fc, fc_mult: x.it.fc_mult ?? null, fc_abc: x.it.fc_abc ?? null, fc_seg: x.it.fc_seg ?? null,
+        avail: x.r.available, po_out: x.r.po, cov_days: x.r.covDays, suggest_qty: x.r.suggestQty, cost: x.it.cost ?? null, ...detFor(x.r.lt),
+      }));
+      // ของพ่วงที่ติ๊กไว้ → ส่งเข้าคิวชุดเดียวกัน พร้อมเหตุผลที่บอกว่ามาจากการสั่งตัวไหน (กฎที่มาที่ไป)
+      $$('.bulk-modal input.pr-comp:checked').forEach(cb => {
+        const n = comps[+cb.dataset.i]; if (!n) return;
+        const it = n.row.it, r = n.row.r;
+        items.push({
+          company: n.company, whs: it.whs, code: it.code, inv_id: it.inv_id, name: it.name, uom: it.uom, supplier: it.supplier,
+          qty: n.order, pack_qty: it.pack_qty ?? null, pack_label: it.pack_label ?? null,
+          reason: `🔗 ของพ่วงของ ${n.from.map(f => `${f.name} (สั่ง ${fmt(f.qty)} × ${fmt(f.ratio, 3)})`).join(', ')} → ต้องมี ${fmt(n.need, 1)} · มีอยู่ ${fmt(n.have)} + PO ค้าง ${fmt(n.po)} → ขาด ${fmt(n.short, 1)}` +
+                  (n.order > Math.ceil(n.short) ? ` · ปัดขึ้นเป็น ${fmt(n.order)} ตามขั้นต่ำ/ทวีคูณของผู้ขาย` : ''),
+          avail: r.available, po_out: r.po, cov_days: r.covDays, suggest_qty: n.order, cost: it.cost ?? null, ...detFor(r.lt),
+        });
+      });
+      const res = await api('/api/pr-queue', { method: 'POST', body: { items } });
+      PR.sel.clear(); PR.qty.clear(); PR.queue = null; PR.tab = 'queue';
+      toast(`ส่งเข้าคิวแล้ว ${res.n} รายการ (ชุด ${res.batch}) ✓`, 4000);
+      viewPropose(el);
+    } },
+  ]);
+  bindPrDetail();
+}
+const it2co = it => it.company || 'SLC';
+
+async function loadPrQueue() { PR.queue = await api('/api/pr-queue?limit=800'); }
+function renderPrQueue(el) {
+  const body = $('#prBody', el);
+  if (!PR.queue) {
+    body.innerHTML = '<div class="muted" style="padding:16px">กำลังโหลด…</div>';
+    loadPrQueue().then(() => renderPrQueue(el)).catch(e => { body.innerHTML = `<div class="callout warn">โหลดคิวไม่สำเร็จ: ${esc(e.message)}</div>`; });
+    return;
+  }
+  const rows = PR.queue.rows;
+  const byBatch = {};
+  for (const r of rows) (byBatch[r.batch] = byBatch[r.batch] || []).push(r);
+  body.innerHTML = `
+  <div class="callout" style="margin-bottom:12px">คิวนี้คือสิ่งที่บอท <b>Auto Approve</b> หยิบไป<b>เปิดใบขอซื้อ + ส่งขออนุมัติให้เอง</b>ทุก ~1 นาที (ตั้งแต่ 22 ก.ย. 2569 — RUN.bat ต้องเปิดอยู่) · สถานะ “รอบอท” นานเกิน 2–3 นาที = บอทปิดอยู่ หรือแถวนั้นเคยลองแล้วไม่ผ่าน (ดูหมายเหตุจากบอท) → ไปกดปุ่ม 🛒 เปิดใบ ในบอทเองได้ · ใบที่เปิดแล้วต้องไปกด Approve ที่บอทเหมือนเดิม</div>
+  ${Object.keys(byBatch).length ? Object.entries(byBatch).map(([b, list]) => {
+    const st = list[0].status, prs = [...new Set(list.map(r => r.odoo_pr).filter(Boolean))];
+    return `<div class="card" style="margin-bottom:14px">
+      <div class="card-head"><div><b>ชุด ${esc(b)}</b> <span class="small muted">${list.length} รายการ · ส่งโดย ${esc(list[0].created_by || '-')} · ${fmtDate(list[0].created_at)}</span></div>
+        <div>${[...new Set(list.map(r => r.status))].map(s => `<span class="tag ${PRQ_TAG[s] || ''}">${PRQ_LBL[s] || s}</span>`).join(' ')}
+        ${prs.length ? `<span class="tag">PR: ${prs.map(esc).join(', ')}</span>` : ''}
+        ${list.some(r => ['queued', 'failed'].includes(r.status)) && isPlanner() ? `<button class="btn btn-sm btn-ghost" data-prcancel="${esc(b)}">ยกเลิกชุดนี้</button>` : ''}</div></div>
+      <div class="tbl-wrap"><table><thead><tr><th>สินค้า</th><th class="num">จำนวน</th><th title="Urgency / Impact / Target date / Delivery Location ที่กรอกตอนส่ง (23 ก.ย. 2569) — แถวเก่าก่อนหน้านั้นว่าง = บอทใช้ค่าจากใบล่าสุดของบริษัท">รายละเอียดใบ</th><th>สถานะ</th><th>เลขที่ PR</th><th>หมายเหตุจากบอท</th></tr></thead>
+      <tbody>${list.map(r => `<tr><td><b>${esc(r.name || r.code)}</b><div class="small muted">${esc(r.code)}${r.whs ? ' · ' + esc(r.whs) : ''} · ${esc(COMPANY_LBL[r.company] || r.company)}</div></td>
+        <td class="num">${fmt(r.qty)} ${esc(r.uom || '')}</td>
+        <td class="small">${r.urgency || r.impact || r.target_date || r.location ? `${r.urgency ? `<span class="tag ${r.urgency === 'high' ? 'tag-crit' : ''}">U: ${esc(r.urgency)}</span>` : ''} ${r.impact ? `<span class="tag ${r.impact === 'high' ? 'tag-crit' : ''}">I: ${esc(r.impact)}</span>` : ''}${r.target_date ? `<div>📅 ${fmtDate(r.target_date)}</div>` : ''}${r.location ? `<div class="muted">📍 ${esc(r.location)}</div>` : ''}${r.pr_note ? `<div class="muted" title="${esc(r.pr_note)}">📝 ${esc(r.pr_note).slice(0, 60)}${r.pr_note.length > 60 ? '…' : ''}</div>` : ''}` : '<span class="muted">–</span>'}</td>
+        <td><span class="tag ${PRQ_TAG[r.status] || ''}">${PRQ_LBL[r.status] || r.status}</span></td>
+        <td class="small">${esc(r.odoo_pr || '–')}</td><td class="small muted">${esc(r.odoo_msg || '')}</td></tr>`).join('')}</tbody></table></div>
+    </div>`;
+  }).join('') : '<div class="muted" style="padding:20px">ยังไม่เคยส่งอะไรเข้าคิว</div>'}`;
+  $$('[data-prcancel]', el).forEach(b => b.onclick = async () => {
+    const ids = byBatch[b.dataset.prcancel].filter(r => ['queued', 'failed'].includes(r.status)).map(r => r.id);
+    await api('/api/pr-queue/cancel', { method: 'POST', body: { ids } });
+    toast('ยกเลิกแล้ว ✓'); PR.queue = null; renderPrQueue(el);
+  });
+}
+
+// โมดัลอเนกประสงค์ — ใช้สไตล์เดียวกับหน้าต่าง "แก้หลายตัวพร้อมกัน" ที่มีอยู่แล้ว
+// (ห้ามใช้ confirm() ของเบราว์เซอร์ — บอทรันใน Playwright ซึ่งปิด dialog ทิ้งอัตโนมัติ และ PWA ก็แสดงไม่สวย)
+function openModal(title, html, buttons) {
+  const wrap = document.createElement('div');
+  wrap.className = 'bulk-wrap';
+  wrap.innerHTML = `<div class="bulk-backdrop"></div>
+    <div class="bulk-modal card" role="dialog" aria-modal="true">
+      <h3>${esc(title)}</h3><div class="modal-body">${html}</div>
+      <div class="form-actions" style="margin-top:14px"></div>
+    </div>`;
+  document.body.appendChild(wrap);
+  const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  wrap.querySelector('.bulk-backdrop').onclick = close;
+  const bar = wrap.querySelector('.form-actions');
+  for (const b of buttons) {
+    const btn = document.createElement('button');
+    btn.className = 'btn ' + (b.primary ? 'btn-primary' : b.ghost ? 'btn-ghost' : '');
+    btn.textContent = b.label;
+    btn.onclick = async () => {
+      if (!b.run) return close();
+      btn.disabled = true; const old = btn.textContent; btn.textContent = 'กำลังทำ…';
+      try { await b.run(); if (b.keep) { btn.disabled = false; btn.textContent = old; } else close(); }   // keep = ทำแล้วกล่องยังอยู่ (23 ก.ย. 2569 ปุ่ม Excel ในกล่องอีเมล)
+      catch (e) { btn.disabled = false; btn.textContent = old; toast('ไม่สำเร็จ: ' + e.message, 5000); }
+    };
+    bar.appendChild(btn);
+  }
+  return close;
+}
+
+async function viewExpiry(el) {
+  if (!XP.co) XP.co = S.f.co;
+  const wasTyping = document.activeElement?.id === 'xpQ';   // re-render ระหว่างพิมพ์ค้นหา → คืน focus ให้ช่องค้นหา
+  el.innerHTML = `<div class="page-head"><div><h2>⏳ วันหมดอายุ</h2><p class="muted">กำลังโหลดข้อมูล lot…</p></div></div>`;
+  const q = `/api/lots?company=${encodeURIComponent(XP.co)}&days=${XP.days === 'expired' ? '0' : XP.days}`;
+  let d; try { d = await api(q); } catch (e) { el.innerHTML = `<div class="callout crit">${esc(e.message)}</div>`; return; }
+  if (!$('h2', el) || !location.hash.startsWith('#/expiry')) return;   // ผู้ใช้เปลี่ยนหน้าไปแล้วระหว่างรอ
+  XP.cache = d;
+  const today = d.today || new Date().toISOString().slice(0, 10);
+  const all = d.rows.map(l => { const days = lotDays(l.exp); const row = rowOfLot(l); return { ...l, days, lv: lotLevel(days), row }; });
+  // FEFO: lot ที่หมดอายุก่อนถูกใช้ก่อน → lot นี้ "เสี่ยงใช้ไม่ทัน" ถ้า Σ จำนวน (lot ที่หมดก่อนหรือพร้อมกัน + ตัวนี้) > การใช้เฉลี่ย/วัน × วันที่เหลือ
+  // ใช้ AVG/เดือน ของ SKU จาก calc.js (12 เดือนที่ปิดแล้ว · Lumie มีแค่ 2 เดือน) — ประมาณการเท่านั้น (นับรวมทุก location เข้าด้วยกัน)
+  const bySku = {};
+  for (const l of all) { if (!l.row || l.days == null) continue; const k = `${l.company}|${l.row.it.whs}|${l.row.it.code}`; (bySku[k] = bySku[k] || []).push(l); }
+  for (const arr of Object.values(bySku)) {
+    arr.sort((a, b) => a.days - b.days); let cum = 0;
+    for (const l of arr) { cum += l.qty || 0; const daily = l.row.r.avg / 30; const canUse = l.days > 0 ? daily * l.days : 0; l.cum = cum; l.canUse = canUse; l.risk = l.days >= 0 && l.row.r.avg > 0 && cum > canUse; }
+  }
+  const locs = uniq(all.map(l => l.location));
+  const qq = XP.q.trim().toLowerCase();
+  // ปีที่หมดอายุ — เจ้าของขอเอง 19 ก.ย. 2569 ("ขอ Filter ปีหน่อย")
+  // ของที่หมดอายุแล้วมีย้อนไปถึงปี 65 การไล่ดูทีละหน้าจึงไม่ไหว ต้องเลือกปีได้
+  const years = uniq(all.map(l => (l.exp || '').slice(0, 4)).filter(Boolean)).sort();
+  if (XP.year && !years.includes(XP.year)) XP.year = '';          // ปีที่เลือกไว้ไม่มีในชุดข้อมูลปัจจุบันแล้ว
+  const rows = all.filter(l => (XP.days !== 'expired' || l.lv === 'expired') && (!XP.loc || l.location === XP.loc) && (!XP.risk || l.risk || l.lv === 'expired')
+    && (!XP.year || (l.exp || '').slice(0, 4) === XP.year)
+    && (!qq || `${l.code} ${l.product_code} ${l.product} ${l.lot} ${l.location} ${l.row?.it.name || ''}`.toLowerCase().includes(qq)));
+  const sum = lv => { const a = all.filter(l => l.lv === lv); return { n: a.length, qty: a.reduce((s, l) => s + (l.qty || 0), 0), sku: new Set(a.map(l => l.product_code || l.code)).size }; };
+  const T = { expired: sum('expired'), soon: sum('soon'), watch: sum('watch') };
+  const riskN = all.filter(l => l.risk).length;
+  const meta = d.lotsMeta ? Object.entries(d.lotsMeta).filter(([co]) => XP.co === 'ALL' || co === XP.co).map(([co, m]) => `<b>${esc(COMPANY_LBL[co] || co)}</b> ${fmt(m.rows)} แถว · ${fmtDate(m.ts)} ${new Date(m.ts).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}`).join(' · ') : '';
+  const empty = d.error === 'no_table' ? 'ฐานข้อมูลยังไม่มีตาราง lot (ยังไม่ได้รัน migration 006_sku_lots.sql)' : !d.lotsMeta ? `ยังไม่มีข้อมูล lot จาก Odoo — ${isPlanner() ? 'กดปุ่ม <b>"🚀 ส่งขึ้น dp"</b> ในแท็บ ⏳ วันหมดอายุ ของโปรแกรม Auto_Approve_Odoo (ทางสำรอง: ลากไฟล์ expiry_dp_*.csv เข้าที่หน้า "ตั้งค่า" → นำเข้าจากไฟล์)' : 'ให้ทีม planner นำเข้าจากโปรแกรม Auto_Approve_Odoo'}` : '';
+  const ORDER = ['expired', 'soon', 'watch', 'ok', 'none'];
+  const tile = (lv, color, label) => `<div class="tile" data-days="${lv === 'expired' ? 'expired' : lv === 'soon' ? '90' : '180'}" style="--tile-color:${color}"><div class="n">${fmt(T[lv].n)}</div><div class="l">${label}</div><div class="sub">${fmt(T[lv].qty)} ชิ้น · ${T[lv].sku} สินค้า</div></div>`;
+  el.innerHTML = `
+  <div class="page-head"><div><h2>⏳ วันหมดอายุ</h2><p class="muted">lot ที่ยังมีของอยู่จริงใน Odoo (Stock on hand) เรียงวันหมดอายุใกล้สุดก่อน · นับวันจากวันนี้ ${fmtDate(today)}${meta ? ' · ข้อมูล lot: ' + meta : ''}</p></div>
+    <div class="toolbar" style="margin:0">${coSeg()}<button class="btn" id="xpCsv" title="ดาวน์โหลดรายการที่กรองอยู่เป็น CSV">⬇ CSV</button></div></div>
+  ${empty ? `<div class="callout warn" style="margin-bottom:14px">${empty}</div>` : ''}
+  <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+    ${tile('expired', 'var(--critical)', 'หมดอายุแล้ว (ยังค้างในระบบ)')}${tile('soon', 'var(--serious)', `ใกล้หมดอายุ ≤ ${LOT_WARN_DAYS} วัน`)}${tile('watch', 'var(--blue)', `เฝ้าระวัง ${LOT_WARN_DAYS + 1}–${LOT_WATCH_DAYS} วัน`)}
+    <div class="tile" data-risk="1" style="--tile-color:#7c3aed"><div class="n">${fmt(riskN)}</div><div class="l">⚠ เสี่ยงใช้ไม่ทันก่อนหมดอายุ</div><div class="sub">เทียบ AVG/เดือน ของ SKU กับวันที่เหลือ (FEFO)</div></div>
+  </div>
+  <div class="toolbar">
+    <select id="xpDays">${XP_DAYS.map(([k, l]) => `<option value="${k}" ${XP.days === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <select id="xpLoc">${selectOpts(locs, XP.loc, 'ทุก location')}</select>
+    <select id="xpYear" title="กรองตามปีที่หมดอายุ — ตัวเลขในวงเล็บคือจำนวน lot ของปีนั้น">
+      <option value="">ทุกปีที่หมดอายุ</option>
+      ${years.map(y => `<option value="${y}"${XP.year === y ? ' selected' : ''}>พ.ศ. ${+y + 543} (${fmt(all.filter(l => (l.exp || '').slice(0, 4) === y).length)} lot)</option>`).join('')}
+    </select>
+    <label class="small"><input type="checkbox" id="xpRisk" ${XP.risk ? 'checked' : ''}> ⚠ เฉพาะเสี่ยงใช้ไม่ทัน / หมดอายุแล้ว</label>
+    <input id="xpQ" placeholder="ค้นหา รหัส / ชื่อ / lot / location" value="${esc(XP.q)}" style="min-width:240px">
+    <span class="small muted" style="margin-left:auto">${fmt(rows.length)} แถว (lot × location) · ${fmt(rows.reduce((s, l) => s + (l.qty || 0), 0))} ชิ้น</span>
+  </div>
+  <div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>สถานะ</th><th class="num">เหลือ (วัน)</th><th>หมดอายุ</th><th>รหัส</th><th>สินค้า</th><th>Lot</th><th>Location</th><th class="num">จำนวน</th><th class="num">จองแล้ว</th><th class="num" title="AVG/เดือน ของ SKU จาก dp (ทุก lot รวมกัน)">ใช้/เดือน</th><th>ความเสี่ยง</th><th>รับเข้า</th></tr></thead><tbody>
+    ${ORDER.filter(lv => rows.some(l => l.lv === lv)).map(lv => `<tr class="grp"><td colspan="12"><b>${LOT_LBL[lv]}</b> · ${fmt(rows.filter(l => l.lv === lv).length)} แถว · ${fmt(rows.filter(l => l.lv === lv).reduce((s, l) => s + (l.qty || 0), 0))} ชิ้น</td></tr>` +
+      rows.filter(l => l.lv === lv).map(l => {
+        const cls = lv === 'expired' ? 'tag-crit' : lv === 'soon' ? 'tag-warn' : lv === 'watch' ? 'tag-po' : lv === 'ok' ? 'tag-ok' : '';
+        const key = l.row ? `${l.company}|${l.row.it.whs}|${l.row.it.code}` : '';
+        const left = l.days == null ? '–' : l.days < 0 ? `<b class="tr-down">${l.days}</b>` : l.days <= LOT_WARN_DAYS ? `<b style="color:var(--serious)">${l.days}</b>` : String(l.days);
+        const risk = l.lv === 'expired' ? '<span class="tag tag-crit">หมดอายุแล้ว</span>' : l.risk ? `<span class="tag" style="background:#efe7ff;color:#5b21b6" title="Σ ของที่ต้องใช้ให้หมดก่อน lot นี้หมดอายุ ${fmt(l.cum)} ชิ้น (FEFO) แต่ที่ ${fmt(l.row.r.avg, 1)}/เดือน ใน ${l.days} วัน ใช้ได้ราว ${fmt(l.canUse)} ชิ้น">⚠ ใช้ไม่ทัน ~${fmt(Math.max(0, l.cum - l.canUse))}</span>` : l.row && l.row.r.avg === 0 && l.days != null ? '<span class="small muted" title="SKU นี้ไม่มีการใช้ใน 12 เดือน">ไม่มีการใช้</span>' : '';
+        return `<tr class="${key ? 'row' : ''}" ${key ? `data-key="${key}"` : ''} title="${key ? 'คลิกดูรายละเอียด SKU' : 'ไม่พบ SKU นี้ในไฟล์ Master ของ dp'}"><td><span class="tag ${cls}">${lv === 'expired' ? 'หมดแล้ว' : lv === 'soon' ? 'ใกล้หมด' : lv === 'watch' ? 'เฝ้าระวัง' : lv === 'ok' ? 'ปกติ' : '–'}</span></td><td class="num">${left}</td><td>${fmtDate(l.exp)}</td>
+          <td><b>${esc(l.code || '–')}</b>${l.product_code ? `<br><span class="small muted">${esc(l.product_code)}</span>` : ''}${XP.co === 'ALL' ? ` <span class="tag tag-co">${esc(COMPANY_LBL[l.company] || l.company)}</span>` : ''}</td>
+          <td class="name" title="${esc(l.product)}">${esc(l.row?.it.name || l.product)}${l.row ? '' : ' <span class="small muted">(ไม่อยู่ใน Master)</span>'}</td><td>${esc(l.lot)}</td><td>${esc(l.location)}</td>
+          <td class="num"><b>${fmt(l.qty)}</b></td><td class="num">${l.reserved ? fmt(l.reserved) : '<span class="muted">–</span>'}</td><td class="num">${l.row ? fmt(l.row.r.avg, 1) : '<span class="muted">–</span>'}</td><td>${risk}</td><td class="small muted">${fmtDate(l.in_date)}</td></tr>`;
+      }).join('')).join('') || `<tr><td colspan="12" class="muted">ไม่มี lot ตามเงื่อนไขที่เลือก${XP.days === 'expired' ? ' — ไม่มีของหมดอายุค้างในระบบ 🎉' : ''}</td></tr>`}
+  </tbody></table></div>
+  <p class="small muted" style="margin-top:10px">ที่มา: Odoo › Inventory › Stock on hand (1 แถว = สินค้า × location × lot) ผ่านโปรแกรม Auto_Approve_Odoo · <b>ใช้/เดือน</b> = AVG ของ SKU ใน dp (จากไฟล์ Master) · <b>⚠ ใช้ไม่ทัน</b> = ประมาณการแบบ FEFO (ใช้ lot ที่หมดก่อนให้หมดก่อน) รวมทุก location — ถ้าของอยู่คนละสาขากันจริงอาจต่างจากนี้ · ดูรายละเอียดในคู่มือ</p>`;
+  bindCoSeg(el, () => { XP.co = S.f.co; viewExpiry(el); });
+  $('#xpDays', el).onchange = e => { XP.days = e.target.value; viewExpiry(el); };
+  $('#xpLoc', el).onchange = e => { XP.loc = e.target.value; viewExpiry(el); };
+  $('#xpYear', el).onchange = e => { XP.year = e.target.value; viewExpiry(el); };
+  $('#xpRisk', el).onchange = e => { XP.risk = e.target.checked; viewExpiry(el); };
+  let t; $('#xpQ', el).oninput = e => { XP.q = e.target.value; clearTimeout(t); t = setTimeout(() => viewExpiry(el), 250); };
+  $$('.tile[data-days]', el).forEach(x => x.onclick = () => { XP.days = x.dataset.days; XP.risk = false; viewExpiry(el); });
+  $('.tile[data-risk]', el).onclick = () => { XP.risk = !XP.risk; viewExpiry(el); };
+  $$('tr.row', el).forEach(tr => tr.onclick = () => openDrawer(tr.dataset.key));
+  $('#xpCsv', el).onclick = () => {
+    const head = ['Company', 'Status', 'Days left', 'Expiry', 'Code', 'Product code', 'Product', 'Lot', 'Location', 'Qty', 'Reserved', 'AVG/month', 'Risk', 'In date'];
+    const lines = [head.join(',')].concat(rows.map(l => [l.company, LOT_LBL[l.lv], l.days ?? '', l.exp || '', l.code, l.product_code, l.row?.it.name || l.product, l.lot, l.location, l.qty, l.reserved || 0, l.row ? l.row.r.avg : '', l.lv === 'expired' ? 'expired' : l.risk ? 'at-risk' : '', l.in_date || ''].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })); a.download = `expiry-${today}.csv`; a.click();
+  };
+  if (wasTyping) { const f = $('#xpQ', el); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+}
+
+// ============================================================
+//  VIEW: Import
+// ============================================================
+function viewImport(el) {
+  const metaLots = S.lotsMeta ? 'ข้อมูล lot ล่าสุด: ' + Object.entries(S.lotsMeta).map(([co, m]) => `<b>${esc(COMPANY_LBL[co] || co)}</b> ${fmt(m.rows)} แถว (${fmtDate(m.ts)})`).join(' · ') : '';
+  el.innerHTML = `
+  <div class="page-head"><div><div class="small"><a href="#/settings">← กลับไปหน้าตั้งค่า</a></div><h2>นำเข้าจากไฟล์ <span class="tag tag-warn">ทางสำรอง</span></h2><p class="muted">หน้านี้<b>ถูกเอาออกจากเมนูหลักแล้ว</b> (17 ก.ย. 2569) เพราะปกติไม่ต้องใช้ — ตัวเลขทั้งหมดดึงจาก Odoo ให้เองทุกครั้งที่เปิดโปรแกรม Auto_Approve_Odoo (ตั้งแต่ 17 ก.ย. 2569) · หน้านี้เหลือไว้เป็นทางสำรองเวลา Odoo ล่มหรืออยากย้อนข้อมูลจากไฟล์เก่า ลากได้หลายไฟล์พร้อมกัน ระบบแยกเองว่าไฟล์ไหนคืออะไร</p></div></div>
+  <div class="card"><h3>⇪ ลากไฟล์ทั้งหมดมาวางทีเดียว <span class="small muted">(Master SLC · Master Lumie · วันที่ PO · Lot/วันหมดอายุ — กี่ไฟล์ก็ได้)</span></h3>
+    <div class="drop" id="dropAll" style="padding:22px">ลากไฟล์ .xlsx / .csv มาวางที่นี่ (เลือกหลายไฟล์พร้อมกันได้) หรือคลิกเพื่อเลือกไฟล์<input type="file" id="fileAll" accept=".xlsx,.xlsm,.csv" multiple class="hidden"></div>
+    <div id="impQueue" style="margin-top:12px"></div></div>
+  <div class="grid grid-2" style="margin-top:14px">
+    <div class="card"><h3>① ไฟล์ Master Excel (SLC / Lumie)</h3>
+      <div class="steps" style="margin-bottom:12px">
+        <div><b>ดาวน์โหลดไฟล์ Master จาก SharePoint</b> (ไฟล์ 5_Inventory Management EKW_HOS … .xlsx และ 5_Lumie_Master_File.xlsx ที่ทีมใช้อยู่ — ไม่ต้องแก้อะไร) <span class="small muted">หรือใช้ <a href="#" id="tplDl">template ตัวอย่าง</a> ถ้าจะทำไฟล์ใหม่</span></div>
+        <div><b>ลากไฟล์มาวาง</b> (ช่องบนสุดหรือช่องนี้ก็ได้ ลาก 2 ไฟล์พร้อมกันได้) — ระบบอ่านชีท <code>Master Special</code> / <code>Master (new UOM) #2</code> ของ SLC (แถวหัวตารางที่มี SLC-MASTER-INV) หรือชีท <code>Lumie Master</code> และดึงต้นทุน/MOQ จาก <code>Cost per Unit</code> + <code>Cost_Vender</code> ให้เอง</div>
+        <div><b>ตรวจตัวเลขสรุป</b> (บริษัท, จำนวน SKU, ช่วงเดือน, วันที่ข้อมูล = วันที่ในเซลล์ B1) แล้วกด "นำเข้าทั้งหมด" — ข้อมูลของบริษัทนั้นจะถูกแทนที่ด้วยตัวเลขใหม่ แต่ค่าที่ทีมตั้งเฉพาะ SKU (LT, safety, status, รูป, ความคิดเห็น) ยังอยู่ครบ</div>
+      </div>
+      <p class="small muted">คอลัมน์ที่ระบบต้องมี (SLC): WHS · SLC-MASTER-INV · New Inventory ID · Old name · Class · UoM · เดือน (เลข 1–12) · AVG · PO Outstanding (EKW/TLH) · SOH (EKW/Branch/TLH/TLH-Branch/PHM) · EXP. Qty · Total months · PR &amp; PO · QTY · Date · STATUS · LT · WHS Max Capacity · UPDATE · ACTIVE / INACTIVE · Remark · Supplier — ชื่อหัวตารางต้องตรงกับไฟล์เดิม (ลำดับคอลัมน์สลับได้)</p>
+      <div class="drop" id="drop">ลากไฟล์ Master .xlsx มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์<input type="file" id="file" accept=".xlsx,.xlsm" multiple class="hidden"></div></div>
+    <div class="card"><h3>② จากโปรแกรม Auto_Approve_Odoo <span class="small muted">(วันที่ PO + Lot/วันหมดอายุ)</span></h3>
+      <p class="small muted"><b>วิธีเร็วสุด — ไม่ต้องใช้ไฟล์เลย:</b> ในโปรแกรม Auto_Approve_Odoo กดปุ่ม <b>"🚀 ส่งขึ้น dp"</b> ในแท็บ 📅 วันที่ PO และแท็บ ⏳ วันหมดอายุ — ข้อมูลจะเข้ามาที่นี่ตรงๆ (ต้องตั้ง IMPORT_KEY ให้ตรงกันทั้ง 2 ฝั่งครั้งเดียว ดู README ของโปรแกรมนั้น)</p>
+      <p class="small muted" style="margin-top:8px"><b>หรือใช้ไฟล์:</b> ปุ่ม "📤 Export" ในแท็บเดียวกันจะได้ <code>po_dates_*.csv</code> (อัปเดต<b>เฉพาะ</b>วันที่ส่งของ/เลขที่ PO/จำนวน ต่อรหัสสินค้า) และ <code>expiry_dp_*.csv</code> (แทนที่ข้อมูล lot ทั้งชุดของบริษัทนั้น) — ทั้งคู่ไม่แตะ SOH, Class, ต้นทุน หรือค่าที่ทีมตั้งไว้เลย${metaLots ? '<br>' + metaLots : ''}</p>
+      <div class="drop" id="dropOdoo">ลากไฟล์ po_dates_*.csv / expiry_dp_*.csv มาวางที่นี่ (หลายไฟล์ได้) หรือคลิกเพื่อเลือกไฟล์<input type="file" id="fileOdoo" accept=".xlsx,.xlsm,.csv" multiple class="hidden"></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>③ Office Script (กด Run ใน Excel Online) <span class="small muted">— ใช้ได้เฉพาะตอนเว็บมี URL สาธารณะ (Cloudflare)</span></h3>
+    <div class="steps" style="margin-top:8px">
+      <div><b>เปิดไฟล์ Master บน Excel Online</b><br><span class="small muted">ไฟล์เดิมบน SharePoint ที่ทีมใช้อยู่ — ไม่ต้องดาวน์โหลด</span></div>
+      <div><b>แท็บ Automate → New Script → วางโค้ดจาก <code>docs/office-script.ts</code></b><br><span class="small muted">แก้ 2 บรรทัดบนสุด: <code>APP_URL</code> = URL ของเว็บนี้ และ <code>IMPORT_KEY</code> (ขอจากผู้ดูแลระบบ) แล้วกด Save ตั้งชื่อ "Sync to Dashboard" — ทำครั้งเดียว</span></div>
+      <div><b>ทุกครั้งที่อัปเดตชีทเสร็จ กด ▶ Run</b><br><span class="small muted">สคริปต์อ่าน sheet Master + Cost per Unit + Cost_Vender แล้วส่งมาที่เว็บนี้ทันที ใช้เวลาไม่ถึง 1 นาที</span></div>
+    </div></div>
+  <div class="card" style="margin-top:14px"><h3>ประวัติการอัปเดต</h3><div id="impHist" class="small muted">กำลังโหลด…</div></div>`;
+  $('#tplDl', el).onclick = e => { e.preventDefault(); downloadTemplate(); };
+  // ทุกช่องรับหลายไฟล์ → เข้าคิวเดียวกัน (ระบบตรวจชนิดไฟล์เองจากเนื้อในไฟล์ ไม่ใช่จากช่องที่วาง)
+  for (const [dz, fi] of [['#dropAll', '#fileAll'], ['#drop', '#file'], ['#dropOdoo', '#fileOdoo']]) {
+    const drop = $(dz, el), file = $(fi, el);
+    drop.onclick = () => file.click();
+    drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); }; drop.ondragleave = () => drop.classList.remove('over');
+    drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); queueFiles([...e.dataTransfer.files]); };
+    file.onchange = () => { queueFiles([...file.files]); file.value = ''; };
+  }
+  loadHist();
+  async function loadHist() { const h = await api('/api/imports'); $('#impHist').innerHTML = h.length ? `<table><thead><tr><th>เวลา</th><th>แหล่ง</th><th>โดย</th><th class="num">SKU/แถว</th><th>เดือน</th></tr></thead><tbody>${h.map(x => `<tr><td>${fmtDate(x.ts)} ${new Date(x.ts).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}</td><td>${esc(x.source)}</td><td>${esc(x.team)}</td><td class="num">${fmt(x.items)}</td><td class="small">${(JSON.parse(x.months || '[]')).map(fmtYM).filter((_, i, a) => i === 0 || i === a.length - 1).join(' → ')}</td></tr>`).join('')}</tbody></table>` : 'ยังไม่มี'; }
+
+  // ---------- คิวไฟล์ ----------
+  const Q = [];   // {f, kind, label, summary, err, parsed, order, asOf, done, msg}
+  const KIND_LBL = { master: 'ไฟล์ Master', po: 'วันที่ PO จาก Odoo', lots: 'Lot / วันหมดอายุ จาก Odoo' };
+  const KIND_ORDER = { master: 1, po: 2, lots: 3 };   // Master ก่อนเสมอ — import Master เขียนทับ pr_eta ทั้งแถว ถ้าวันที่ PO เข้าก่อนจะโดนล้าง
+  async function queueFiles(files) {
+    for (const f of files) {
+      if (Q.some(x => x.f.name === f.name && x.f.size === f.size && !x.done)) continue;
+      const item = { f, kind: null, label: 'กำลังอ่าน…', summary: '', err: '', parsed: null, order: 9, done: false, msg: '' }; Q.push(item); renderQueue();
+      try { Object.assign(item, await analyzeFile(f)); item.order = KIND_ORDER[item.kind]; }
+      catch (e) { item.err = e.message; item.label = 'อ่านไม่ได้'; }
+      renderQueue();
+    }
+  }
+  function renderQueue() {
+    const box = $('#impQueue'); if (!box) return;
+    if (!Q.length) { box.innerHTML = ''; return; }
+    const ready = Q.filter(x => x.parsed && !x.done), busy = Q.some(x => x.running);
+    const sorted = [...Q].sort((a, b) => a.order - b.order || (a.parsed?.company || '').localeCompare(b.parsed?.company || ''));
+    box.innerHTML = `<div class="callout" style="overflow:hidden"><table style="width:100%;table-layout:auto"><thead><tr><th>#</th><th>ไฟล์</th><th>ระบบตรวจว่าเป็น</th><th>สรุป</th><th></th></tr></thead><tbody>
+      ${sorted.map(x => `<tr><td class="small muted">${x.done ? '✓' : x.running ? '⏳' : x.err ? '✗' : sorted.filter(y => y.parsed && !y.done).indexOf(x) + 1 || ''}</td><td><b>${esc(x.f.name)}</b><br><span class="small muted">${(x.f.size / 1024).toFixed(0)} KB</span></td>
+        <td>${x.kind ? `<span class="tag ${x.kind === 'master' ? 'tag-co' : 'tag-po'}">${KIND_LBL[x.kind]}</span>${x.parsed?.company ? ` <span class="tag tag-co">${esc(COMPANY_LBL[x.parsed.company] || x.parsed.company)}</span>` : ''}` : esc(x.label)}</td>
+        <td class="small" style="white-space:normal">${x.err ? `<span class="tr-down">${esc(x.err)}</span>` : x.summary}${x.kind === 'master' && !x.done ? `<br><label class="small">วันที่ข้อมูล (แก้ได้): <input type="date" data-asof="${esc(x.f.name)}" value="${x.asOf}"></label>` : ''}${x.msg ? `<br><span class="${x.done ? 'tr-up' : 'muted'}">${esc(x.msg)}</span>` : ''}</td>
+        <td>${!x.done && !x.running ? `<button class="btn" data-rm="${esc(x.f.name)}" title="เอาออกจากคิว">×</button>` : ''}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="small muted" style="margin-top:6px">ลำดับนำเข้า: ไฟล์ Master ก่อน → วันที่ PO → Lot (ถ้านำเข้า Master ทีหลัง วันที่ PO จาก Odoo จะถูกล้างกลับเป็นค่าประมาณ) · Master แทนที่ข้อมูลเฉพาะบริษัทในไฟล์ · Lot แทนที่ทั้งชุดของบริษัทในไฟล์ · วันที่ PO อัปเดตเฉพาะรหัสที่มีในไฟล์</div>
+    <div style="margin-top:8px"><button class="btn btn-primary" id="impAllGo" ${ready.length && !busy ? '' : 'disabled'}>⇪ นำเข้าทั้งหมด (${ready.length} ไฟล์)</button> ${Q.some(x => x.done) && !busy ? '<button class="btn" id="impClear">ล้างรายการ</button>' : ''} <span id="impAllMsg" class="small muted"></span></div></div>`;
+    $$('[data-rm]', box).forEach(b => b.onclick = () => { const i = Q.findIndex(x => x.f.name === b.dataset.rm); if (i >= 0) Q.splice(i, 1); renderQueue(); });
+    $$('[data-asof]', box).forEach(i => i.onchange = () => { const x = Q.find(y => y.f.name === i.dataset.asof); if (x) x.asOf = i.value || x.parsed.asOf; });
+    const clr = $('#impClear', box); if (clr) clr.onclick = () => { Q.length = 0; renderQueue(); };
+    $('#impAllGo', box).onclick = runQueue;
+  }
+  async function runQueue() {
+    const list = Q.filter(x => x.parsed && !x.done).sort((a, b) => a.order - b.order || (a.parsed.company || '').localeCompare(b.parsed.company || ''));
+    let okN = 0, lastCo = null;
+    for (const x of list) {
+      x.running = true; x.msg = 'กำลังนำเข้า…'; renderQueue();
+      try { await x.run(m => { x.msg = m; renderQueue(); }); x.done = true; okN++; if (x.kind === 'master') lastCo = x.parsed.company; }
+      catch (e) { x.msg = 'ผิดพลาด: ' + e.message + (/no such table/i.test(e.message) ? ' — ยังไม่ได้รัน migration 006_sku_lots.sql บนฐานข้อมูล' : ''); x.running = false; renderQueue(); break; }   // หยุดทั้งคิวเมื่อไฟล์ใดล้ม จะได้ไม่นำเข้าไฟล์ถัดไปทับของที่ค้าง
+      x.running = false;
+    }
+    if (lastCo) S.f.co = lastCo;
+    if (okN) { toast(`นำเข้าสำเร็จ ${okN} ไฟล์ ✓`); await loadData(); loadHist(); }
+    renderQueue();
+  }
+  // ---------- ตรวจชนิดไฟล์จากเนื้อในไฟล์ แล้วเตรียม parse + run ----------
+  async function analyzeFile(f) {
+    const buf = await f.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array', cellDates: false });
+    const toRows = n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null });
+    const lumieSheet = pickLumieSheet(wb.SheetNames);
+    const slcSheet = pickMasterSheet(wb.SheetNames, n => toRows(n).slice(0, 6).some(r => r && r.some(c => String(c || '').trim().toUpperCase() === 'SLC-MASTER-INV')));
+    if (slcSheet || lumieSheet) {
+      const sheetName = slcSheet || lumieSheet;
+      const parsed = slcSheet ? parseMaster(toRows(sheetName)) : parseLumieMaster(toRows(sheetName));
+      parsed.sheetName = sheetName; parsed.company = parsed.company || 'SLC';
+      const costs = wb.Sheets['Cost per Unit'] ? parseCostSheet(toRows('Cost per Unit')) : {};
+      const vendors = wb.Sheets['Cost_Vender'] ? parseVendorSheet(toRows('Cost_Vender')) : {};
+      applyCosts(parsed.items, costs, vendors);
+      const act = parsed.items.filter(i => i.active !== 'INACTIVE').length, withCost = parsed.items.filter(i => i.cost).length;
+      const layoutLbl = parsed.layout === 'lumie' ? 'Lumie Master' : parsed.layout === 'special' ? 'Master Special' : 'Master (new UOM)';
+      const existing = S.items.filter(i => (i.company || 'SLC') === parsed.company).length;
+      const item = { kind: 'master', parsed, asOf: parsed.asOf,
+        summary: `sheet <b>${esc(sheetName)}</b> (${layoutLbl}) · <b>${parsed.items.length.toLocaleString()}</b> SKU (ACTIVE ${act}) · เดือน <b>${fmtYM(parsed.months[0])} → ${fmtYM(parsed.months.at(-1))}</b> (${parsed.months.length} เดือน) · ข้อมูล ณ <b>${fmtDate(parsed.asOf)}</b> · มีต้นทุน ${withCost} SKU · จะแทนที่ ${existing.toLocaleString()} แถวเดิมของ ${esc(COMPANY_LBL[parsed.company] || parsed.company)}` };
+      item.run = async progress => {
+        const CH = 150, items = parsed.items, asOf = item.asOf || parsed.asOf;
+        for (let i = 0; i < items.length; i += CH) {
+          await api('/api/import', { method: 'POST', body: { source: 'excel-upload', company: parsed.company, asOf, months: parsed.months, items: items.slice(i, i + CH), final: i + CH >= items.length, totals: { items: items.length }, note: `${f.name} · ${sheetName}`, replace: i === 0 } });
+          progress(`นำเข้าแล้ว ${Math.min(items.length, i + CH)}/${items.length} SKU`);
+        }
+        progress(`เสร็จสิ้น ✓ ${items.length.toLocaleString()} SKU ของ ${COMPANY_LBL[parsed.company] || parsed.company}`);
+      };
+      return item;
+    }
+    const rows0 = toRows(wb.SheetNames[0]);
+    const norm = c => String(c ?? '').trim().toLowerCase();
+    const hasHead = (...names) => rows0.slice(0, 10).some(r => r && names.every(n => r.some(c => norm(c) === n)));
+    if (hasHead('lot', 'location')) {
+      const wbRaw = XLSX.read(buf, { type: 'array', cellDates: false, raw: true });   // CSV: คงข้อความวันที่ไว้ให้ parseLots แปลงเอง
+      const parsed = parseLots(XLSX.utils.sheet_to_json(wbRaw.Sheets[wbRaw.SheetNames[0]], { header: 1, raw: true, defval: null }));
+      const today = new Date().toISOString().slice(0, 10);
+      const expired = parsed.items.filter(i => i.exp && i.exp < today).length;
+      const cos = Object.entries(parsed.companies).map(([co, n]) => `${esc(COMPANY_LBL[co] || co)} ${n.toLocaleString()} แถว`).join(' · ');
+      const item = { kind: 'lots', parsed, summary: `<b>${parsed.items.length.toLocaleString()}</b> แถว (lot × location) — ${cos}${expired ? ` · <span class="tr-down">หมดอายุแล้วแต่ยังมีของ ${expired} แถว</span>` : ''}` };
+      item.run = async progress => {
+        const CH = 300;
+        for (const co of Object.keys(parsed.companies)) {
+          const items = parsed.items.filter(i => i.company === co);
+          for (let i = 0; i < items.length; i += CH) {
+            await api('/api/import/lots', { method: 'POST', body: { company: co, rows: items.slice(i, i + CH), replace: i === 0, final: i + CH >= items.length, totals: { rows: items.length }, note: `${f.name} · Auto_Approve_Odoo` } });
+            progress(`${COMPANY_LBL[co] || co}: นำเข้าแล้ว ${Math.min(items.length, i + CH)}/${items.length}`);
+          }
+        }
+        progress(`เสร็จสิ้น ✓ ${parsed.items.length.toLocaleString()} แถว`);
+      };
+      return item;
+    }
+    if (hasHead('code') && (hasHead('eta') || hasHead('po') || hasHead('pr_eta'))) {
+      const parsed = parsePoDates(rows0);
+      const withEta = parsed.items.filter(i => i.pr_eta).length;
+      const item = { kind: 'po', parsed, summary: `<b>${parsed.items.length.toLocaleString()}</b> รหัสสินค้า (มีวันที่คาดว่าของเข้าจาก Odoo ${withEta} รายการ)` };
+      item.run = async progress => {
+        const CH = 150, items = parsed.items; let rowsUpdated = 0;
+        for (let i = 0; i < items.length; i += CH) {
+          const r = await api('/api/import/po-dates', { method: 'POST', body: { items: items.slice(i, i + CH), note: `${f.name} · Auto_Approve_Odoo` } });
+          rowsUpdated += r.rowsUpdated || 0; progress(`อัปเดตแล้ว ${Math.min(items.length, i + CH)}/${items.length} รหัส`);
+        }
+        progress(`เสร็จสิ้น ✓ แก้ ${rowsUpdated} แถวในระบบ (รวม EKW+TLH)`);
+      };
+      return item;
+    }
+    throw new Error('ไม่รู้จักรูปแบบไฟล์นี้ — ต้องเป็นไฟล์ Master ของ SLC (มีหัว SLC-MASTER-INV) / Lumie (ชีท "Lumie Master") หรือไฟล์ po_dates_*.csv / expiry_dp_*.csv จาก Auto_Approve_Odoo');
+  }
+}
+
+// ============================================================
+//  VIEW: Settings
+// ============================================================
+function viewSettings(el) {
+  const g = S.global; const ro = !isPlanner();
+  const opt = (v, cur, l) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${l}</option>`;
+  el.innerHTML = `
+  <div class="page-head"><div><h2>ตั้งค่ากลาง</h2><p class="muted">ค่าเหล่านี้ใช้กับทุก SKU ที่ไม่ได้ตั้งค่าเฉพาะตัว · เปลี่ยนแล้วระบบคำนวณใหม่ทั้งหมดทันที</p></div></div>
+  <div class="callout" style="margin-bottom:12px">🧩 เวอร์ชันโค้ดหน้าเว็บที่เบราว์เซอร์ใช้อยู่: <b>${esc(APP_BUILD)}</b>
+    <button class="btn btn-sm" id="btnHardReload" style="margin-left:10px">🔄 ล้างแคชแล้วโหลดใหม่</button>
+    <div class="small muted" style="margin-top:4px">ถ้าเพิ่งได้โค้ดใหม่มาแต่หน้าเว็บยังทำงานแบบเดิม (เช่น ขึ้น error เก่าๆ) ให้กดปุ่มนี้ 1 ครั้ง</div></div>
+  ${ro ? '<div class="viewer-note" style="margin-bottom:12px">ทีมของคุณดูได้อย่างเดียว</div>' : ''}
+  <div class="callout" style="margin-bottom:12px;border-left-color:var(--blue)">🤖 <b>ค่าพยากรณ์จากโมเดล DP-Forecast</b> —
+    ${S.fcMeta ? Object.entries(S.fcMeta).map(([co, m]) => `<b>${esc(COMPANY_LBL[co] || co)}</b> ${fmt(m.rows)} SKU · พยากรณ์เดือน ${esc(m.month || '—')} · ส่งเข้ามาเมื่อ ${fmtDate(m.ts)}`).join(' · ')
+      : 'ยังไม่เคยมีข้อมูลเข้ามา — รัน <code>python forecast.py</code> แล้ว <code>python push_to_dp.py</code> ในโฟลเดอร์ <code>Demand_Planning_Dashbaord\\ml</code>'}
+    <div class="small muted" style="margin-top:4px">โมเดลอยู่คนละโปรเจกต์ (โฟลเดอร์ <code>ml</code>) · ค่าที่ส่งเข้ามาเก็บเป็น<b>คอลัมน์แยก ไม่ทับข้อมูลเดิม</b> จึงเปิด–ปิดสวิตช์ด้านล่างสลับดูได้ทุกเมื่อ · ความแม่นยำจากการทดสอบย้อนหลัง 7 รอบ: โมเดล 78.8% เทียบค่าเฉลี่ย 12 เดือน 64.1%</div></div>
+  ${isPlanner() ? `<div class="callout" style="margin-bottom:12px">📥 <b>นำเข้าจากไฟล์ (ทางสำรอง)</b> — ปกติข้อมูลดึงจาก Odoo ให้เองทุกครั้งที่เปิดโปรแกรม Auto_Approve_Odoo จึงเอาเมนูนี้ออกจากแถบด้านซ้ายแล้ว (17 ก.ย. 2569)
+    <a href="#/import" class="btn btn-sm" style="margin-left:10px">เปิดหน้านำเข้าจากไฟล์</a>
+    <div class="small muted" style="margin-top:4px">ใช้เฉพาะตอน Odoo ล่มหรืออยากย้อนข้อมูลจากไฟล์เก่า · <b>การนำเข้าไฟล์ Master เขียนทับทั้งแถว</b> ค่าที่แก้ไว้ในเว็บ (Class / MOQ / หมายเหตุ) จะถูกแทนที่ด้วยค่าในไฟล์</div></div>` : ''}
+  <div class="grid grid-2">
+    <div class="card"><h3>การคำนวณ</h3><form id="gForm" class="form">
+      <label><span>วิธีคิดค่าเฉลี่ย (AVG)</span><select name="avgMethod">${opt('mean', g.avgMethod, 'เฉลี่ยธรรมดา')}${opt('weighted', g.avgMethod, 'ถ่วงน้ำหนักเดือนล่าสุด')}${opt('trimmed', g.avgMethod, 'ตัดสูงสุด/ต่ำสุดทิ้ง')}${opt('median', g.avgMethod, 'มัธยฐาน')}${opt('max3', g.avgMethod, 'เฉลี่ย 3 เดือนสูงสุด')}</select></label>
+      <label><span>จำนวนเดือนที่ใช้เฉลี่ย</span><select name="avgWindow">${[3, 6, 9, 12].map(n => opt(n, g.avgWindow, n + ' เดือนล่าสุด')).join('')}</select></label>
+      <label><span>ไม่นับเดือนที่ใช้ 0</span><select name="excludeZeroMonths">${opt(false, g.excludeZeroMonths, 'ไม่ (ค่า default)')}${opt(true, g.excludeZeroMonths, 'ใช่')}</select></label>
+      <label><span>วิธีคิด Safety stock</span><select name="safetyMethod">${opt('days', g.safetyMethod, 'จำนวนวันของการใช้')}${opt('stat', g.safetyMethod, 'สถิติ z × σ × √LT')}</select></label>
+      <label><span>Safety stock (วัน)</span><input type="number" name="safetyDays" value="${g.safetyDays}"></label>
+      <label><span>Service level (แบบสถิติ)</span><select name="serviceLevel">${[0.8, 0.85, 0.9, 0.95, 0.975, 0.99].map(v => opt(v, g.serviceLevel, v * 100 + '%')).join('')}</select></label>
+      <label><span>รอบการสั่งซื้อ (วัน)</span><input type="number" name="reviewDays" value="${g.reviewDays}"></label>
+      <label><span>เพดานสต็อก (เดือน) → สีน้ำเงิน</span><input type="number" name="maxMonths" value="${g.maxMonths}"></label>
+      <label><span>Spike ratio (เดือนล่าสุด ÷ AVG)</span><input type="number" step="0.1" name="spikeRatio" value="${g.spikeRatio}"></label>
+      <label><span>นับสต็อกสาขา/คลินิกเป็นของพร้อมใช้</span><select name="includeBranch">${opt(true, g.includeBranch, 'นับ')}${opt(false, g.includeBranch, 'ไม่นับ (เข้มงวด)')}</select></label>
+      <label><span>สินค้าทดแทน: ให้สี/Status จากผลรวมกลุ่ม</span><select name="poolSubs">${opt(true, g.poolSubs, 'ใช่ (รวม Σ การใช้ vs Σ สต็อกของกลุ่ม)')}${opt(false, g.poolSubs, 'ไม่ (ดูทีละ SKU)')}</select></label>
+      <label><span>ใช้ PO ค้างส่งในการให้สี</span><select name="includePO">${opt(false, g.includePO, 'ไม่ (ให้สีจากของในมือ)')}${opt(true, g.includePO, 'ใช่ (นับ PO เป็นของแล้ว)')}</select></label>
+      <label><span>หักของใกล้หมดอายุออกจากคงเหลือ</span><select name="subtractExpiring">${opt(false, g.subtractExpiring, 'ไม่')}${opt(true, g.subtractExpiring, 'ใช่')}</select></label>
+      <label class="full" style="border-top:1px solid var(--grid);padding-top:10px;margin-top:4px"><span><b>🤖 DP-Forecast — ใช้ค่าพยากรณ์จากโมเดล ML แทนค่าเฉลี่ยย้อนหลัง</b></span>
+        <select name="useForecast">${opt(false, g.useForecast, 'ยังไม่ใช้ — คำนวณด้วยค่าเฉลี่ยเหมือนเดิม (แนะนำตอนเริ่ม)')}${opt(true, g.useForecast, 'ใช้ค่าพยากรณ์ (มีผลกับ AVG / ROP / สี / จำนวนแนะนำสั่ง ทั้งระบบ)')}</select></label>
+      <label class="full"><span>🤖 คิด Safety stock จากความคลาดเคลื่อนจริงของโมเดล <span class="small muted">(แทนการตั้งเป็นจำนวนวันเท่ากันทุกตัว)</span></span>
+        <select name="useForecastSafety">${opt(false, g.useForecastSafety, 'ยังไม่ใช้ — เผื่อตามจำนวนวันด้านบน')}${opt(true, g.useForecastSafety, 'ใช้ตัวคูณของโมเดล (ของนิ่งเผื่อน้อย ของแกว่งเผื่อมาก)')}</select></label>
+      <label><span>เพดาน Safety จากโมเดล (วัน)</span><input type="number" name="forecastSafetyCap" value="${g.forecastSafetyCap ?? 60}"></label>
+    </form><div class="form-actions">${ro ? '' : '<button class="btn btn-primary" id="gSave">💾 บันทึกค่ากลาง</button>'}</div></div>
+    <div class="card"><h3>เกณฑ์สี (อิง Lead time)</h3>
+      <div class="list">
+        <div class="list-row"><div><div class="t">${chip('red')} วิกฤต</div><div class="m">วันที่เหลือใช้ &lt; Lead time → สั่งวันนี้ของก็มาไม่ทัน ต้องเร่ง/หาทางอื่น</div></div></div>
+        <div class="list-row"><div><div class="t">${chip('orange')} ระวัง</div><div class="m">เหลือใช้ &lt; LT + Safety → ต้องเปิด PR/PO ตอนนี้</div></div></div>
+        <div class="list-row"><div><div class="t">${chip('yellow')} เฝ้าดู</div><div class="m">เหลือใช้ &lt; LT + Safety + รอบสั่ง → จะถึงจุดสั่งในรอบหน้า</div></div></div>
+        <div class="list-row"><div><div class="t">${chip('green')} ไว้ใจได้</div><div class="m">พอใช้ครอบคลุมทั้งรอบ</div></div></div>
+        <div class="list-row"><div><div class="t">${chip('blue')} สต็อกเกิน</div><div class="m">เหลือใช้ &gt; เพดาน (เดือน) → ชะลอสั่ง / ระวังหมดอายุ</div></div></div>
+        <div class="list-row"><div><div class="t">${chip('grey')} ไม่เคลื่อนไหว</div><div class="m">ไม่มีการใช้ในช่วงที่ดู → ถ้ามีของ = Dead stock</div></div></div>
+      </div>
+      <h3 style="margin-top:16px">สูตร</h3>
+      <pre>ใช้/วัน        = AVG ÷ 30
+Safety stock  = ใช้/วัน × safety days   (หรือ z × σวัน × √LT)
+ROP           = ใช้/วัน × LT + Safety stock
+Order-up-to   = ใช้/วัน × (LT + รอบสั่ง) + Safety stock
+แนะนำสั่ง      = Order-up-to − (คงเหลือ + PO ค้าง)  → ปัดตาม MOQ/ทวีคูณ, ไม่เกินเพดานคลัง
+เหลือใช้ (วัน)  = คงเหลือ ÷ ใช้/วัน</pre>
+      <h3 style="margin-top:16px">รูปสินค้าอัตโนมัติ (Google Programmable Search)</h3>
+      <p class="small">สถานะ: ${S.config.imageSearch ? '<span class="tag tag-po">พร้อมใช้ ✓</span>' : '<span class="tag tag-warn">ยังไม่ได้ตั้งค่า</span>'} · ฟรี 100 ครั้ง/วัน (เกินนั้น $5 ต่อ 1,000 ครั้ง)</p>
+      <div class="steps small">
+        <div>ไปที่ <a href="https://programmablesearchengine.google.com/controlpanel/create" target="_blank">programmablesearchengine.google.com</a> → สร้าง search engine ใหม่ → เลือก "Search the entire web" → เปิด <b>Image search</b> → copy <b>Search engine ID (cx)</b></div>
+        <div>ไปที่ <a href="https://console.cloud.google.com/apis/library/customsearch.googleapis.com" target="_blank">Google Cloud Console</a> → Enable "Custom Search API" → Credentials → Create API key</div>
+        <div>ใน CMD: <code>npx wrangler secret put GOOGLE_CSE_KEY</code> (วาง API key) และ <code>npx wrangler secret put GOOGLE_CSE_CX</code> (วาง cx) แล้ว <code>npx wrangler deploy</code></div>
+      </div>
+      <p class="small muted">ไม่ตั้งค่าก็ใช้ได้: SKU ทุกตัวมีภาพประกอบตามประเภทสินค้าให้อยู่แล้ว และในแต่ละ SKU มีปุ่ม 🔍 Google เปิดหน้าค้นรูปให้ลาก/วาง (Ctrl+V) ได้ทันที</p>
+      <h3 style="margin-top:16px">ทีมและสิทธิ์</h3><p class="small muted">แก้ PIN / เพิ่มทีมได้ที่ไฟล์ <code>src/pins.js</code> แล้ว deploy ใหม่ · ทีมที่ล็อกอินอยู่: <b>${esc(S.me.team)}</b> (${isPlanner() ? 'planner — แก้ไขได้' : 'viewer — ดูอย่างเดียว'}) <button class="btn btn-sm" id="logoutBtn2">ออกจากระบบ</button></p>
+      <h3 style="margin-top:16px">📱 ติดตั้งเป็นแอป (PWA)</h3>
+      <p class="small muted"><button class="btn btn-sm btn-primary" id="btnInstall">⬇ ติดตั้งแอปบนเครื่องนี้</button> <span id="installMsg"></span></p>
+      <p class="small muted">Windows (Edge/Chrome): กดปุ่มด้านบน หรือไอคอน "ติดตั้ง" ท้ายช่อง URL · ถ้าเคยติดตั้งไปแล้วเบราว์เซอร์จะไม่โชว์ปุ่มอีก — เปิดแอปได้จาก Start menu ("SLC Demand Planning") หรือพิมพ์ <code>edge://apps</code> / <code>chrome://apps</code> แล้วคลิกขวาที่แอป → "สร้างทางลัด/ปักหมุด" เพื่อเอาไอคอนไว้บน Desktop<br>
+      iPhone: Safari → Share → "Add to Home Screen" · Android: Chrome ⋮ → "Install app" · ใช้ได้เมื่อเปิดผ่าน URL ของ Cloudflare เท่านั้น (ไม่ใช่ localhost)</p>
+    </div>
+  </div>`;
+  $('#logoutBtn2', el).onclick = () => $('#logoutBtn').click();
+  // ติดตั้ง PWA: ใช้ event beforeinstallprompt ที่ index.html เก็บไว้ใน window.__bip (เบราว์เซอร์ยิง event นี้ก่อน app.js โหลดเสร็จ)
+  const installBtn = $('#btnInstall', el), installMsg = $('#installMsg', el);
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const syncInstall = () => {
+    if (standalone) { installBtn.disabled = true; installMsg.textContent = '✓ กำลังใช้งานในโหมดแอปอยู่แล้ว'; }
+    else if (window.__bip) { installBtn.disabled = false; installMsg.textContent = ''; }
+    else { installBtn.disabled = true; installMsg.textContent = window.__pwaInstalled ? '✓ ติดตั้งแล้ว — เปิดจาก Start menu / ไอคอนแอปได้เลย' : 'เบราว์เซอร์นี้ยังไม่เสนอให้ติดตั้ง (ติดตั้งไปแล้ว หรือเปิดจาก localhost / เบราว์เซอร์ที่ไม่รองรับ) — ดูวิธีด้านล่าง'; }
+  };
+  syncInstall();
+  window.addEventListener('beforeinstallprompt', syncInstall); window.addEventListener('appinstalled', () => { window.__pwaInstalled = true; window.__bip = null; syncInstall(); toast('ติดตั้งแอปแล้ว ✓'); });
+  installBtn.onclick = async () => {
+    const ev = window.__bip; if (!ev) return syncInstall();
+    ev.prompt(); const res = await ev.userChoice.catch(() => null);
+    if (res && res.outcome === 'accepted') { window.__bip = null; window.__pwaInstalled = true; }
+    syncInstall();
+  };
+  // ล้าง service worker + แคชทั้งหมด แล้วโหลดหน้าใหม่ — ใช้เมื่อได้โค้ดใหม่มาแต่เบราว์เซอร์ยังใช้ของเก่า
+  $('#btnHardReload', el).onclick = async () => {
+    try {
+      if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+      if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+    } catch (e) { /* ไม่เป็นไร ยังโหลดใหม่ได้อยู่ */ }
+    location.reload(true);
+  };
+  if (!ro) $('#gSave', el).onclick = async () => {
+    const fd = new FormData($('#gForm', el)); const body = {};
+    for (const [k, v] of fd.entries()) body[k] = v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v;
+    try { const r = await api('/api/settings', { method: 'PUT', body }); S.global = r.global; recompute(); toast('บันทึกค่ากลางแล้ว ✓ คำนวณใหม่ทั้งหมด'); } catch (e) { toast(e.message); }
+  };
+}
+
+// ============================================================
+//  VIEW: Logs
+// ============================================================
+async function viewLogs(el) {
+  el.innerHTML = `<div class="page-head"><div><h2>Log การใช้งาน</h2><p class="muted">ใครเข้า ใครแก้อะไร เมื่อไร</p></div><div class="toolbar" style="margin:0"><input type="search" id="lq" placeholder="กรอง…"><select id="lAct"><option value="">ทุก action</option>${['LOGIN', 'LOGIN_FAIL', 'LOGOUT', 'SKU_UPDATE', 'SKU_RESET', 'SETTINGS_UPDATE', 'IMPORT', 'IMPORT_FAIL'].map(a => `<option>${a}</option>`).join('')}</select></div></div><div class="tbl-wrap" id="lTbl"><div class="muted" style="padding:12px">กำลังโหลด…</div></div>`;
+  const logs = await api('/api/logs?limit=500');
+  const render = () => {
+    const q = $('#lq', el).value.toLowerCase(); const act = $('#lAct', el).value;
+    const rows = logs.filter(l => (!act || l.action === act) && (!q || `${l.team} ${l.target} ${l.detail}`.toLowerCase().includes(q)));
+    $('#lTbl', el).innerHTML = `<table><thead><tr><th>เวลา</th><th>ทีม</th><th>Action</th><th>เป้าหมาย</th><th>รายละเอียด</th><th>IP</th></tr></thead><tbody>${rows.map(l => `<tr><td class="small">${new Date(l.ts).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${esc(l.team)}</td><td><span class="tag ${l.action.includes('FAIL') ? 'tag-crit' : l.action === 'SKU_UPDATE' || l.action === 'IMPORT' ? 'tag-po' : ''}">${esc(l.action)}</span></td><td class="small">${esc(l.target)}</td><td class="small" style="white-space:normal;max-width:480px;word-break:break-all"><code>${esc(l.detail).slice(0, 300)}</code></td><td class="small muted">${esc(l.ip)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">ไม่มี</td></tr>'}</tbody></table>`;
+  };
+  $('#lq', el).oninput = render; $('#lAct', el).onchange = render; render();
+}
+
+// ---------- init ----------
+initPinPad();
+window.addEventListener('hashchange', route);
+document.addEventListener('click', () => { if (openMsfId) { $$('.msf-pop').forEach(p => p.classList.add('hidden')); openMsfId = null; } });
+$('#logoutBtn').onclick = async () => { await api('/api/logout', { method: 'POST' }).catch(() => {}); S.me = null; showLogin(); };
+(async () => {
+  try { S.me = await api('/api/me'); await boot(); } catch { showLogin(); }
+})();
+
+// ============================================================
+//  MEDIA: product photo + physical size
+// ============================================================
+async function loadMedia(it) {
+  const box = $('#drMedia'); if (!box) return;
+  let m = { image: null, dims: null };
+  try { m = await api(`/api/items/${encodeURIComponent(it.company || 'SLC')}/${it.whs}/${it.code}/media`); } catch {}
+  const cat = categoryOf(it.name, it.class);
+  const q = searchQuery(it);
+  const render = () => {
+    box.innerHTML = `${m.image ? `<img src="${m.image}" alt="" id="drImg">` : `<div class="media-ph">${iconFor(it.name, it.class)}<span class="small">ภาพประกอบ: ${esc(CATEGORY_LABEL[cat])}</span></div>`}
+      ${m.image && /^Odoo/.test(m.updated_by || '') ? `<div class="small muted" style="text-align:center" title="บอท Auto_Approve_Odoo ดึงมาให้ (23 ก.ย. 2569) — จากรูปสินค้าใน Odoo หรือรูปที่แนบในใบรับของ · ทีมอัปโหลดรูปทับได้ บอทจะไม่เขียนทับรูปที่มีอยู่แล้ว">🖼 รูปจาก Odoo${/\(receipt/.test(m.updated_by) ? ' (แนบในใบรับของ)' : ''}</div>` : ''}
+      <div class="media-dims">${m.dims ? `<b>ขนาด/บรรจุ:</b> ${esc(m.dims)}` : '<span class="muted small">ยังไม่ระบุขนาด</span>'}</div>
+      ${isPlanner() ? `<div class="media-actions">
+        <a class="btn btn-sm" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}" target="_blank" rel="noopener" title="เปิด Google Images แล้วลากรูปมาวางที่นี่ หรือ copy รูปแล้ว Ctrl+V">🔍 Google</a>
+        <label class="btn btn-sm">📷 ไฟล์<input type="file" accept="image/*" id="drImgFile" class="hidden"></label>
+        <button class="btn btn-sm" id="drDims">📏 ขนาด</button>${m.image ? '<button class="btn btn-sm btn-ghost btn-danger" id="drImgDel">ลบรูป</button>' : ''}</div>
+        <div class="small muted" style="text-align:center">ลากรูป/วางรูป (Ctrl+V) ลงกล่องนี้ได้</div>
+        <div id="drCandidates" class="cands"></div>` : ''}`;
+    if (!isPlanner()) return;
+    const save = async (dataUrl, srcNote) => { await api(`/api/items/${encodeURIComponent(it.company || 'SLC')}/${it.whs}/${it.code}/media`, { method: 'PUT', body: { image: dataUrl, dims: m.dims } }); m.image = dataUrl; it.has_img = 1; toast('บันทึกรูปแล้ว ✓' + (srcNote ? ' · ' + srcNote : '')); render(); };
+    $('#drImgFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { await save(await shrinkImage(f, 360)); } catch (err) { toast('อัปโหลดไม่สำเร็จ: ' + err.message); } };
+    $('#drDims').onclick = async () => {
+      const v = prompt('ขนาด / น้ำหนัก / บรรจุ (เช่น กล่อง 30×20×15 cm · 2.5 kg · 1 ลัง = 50 ชิ้น · เก็บที่คลัง EKW ชั้น A3)', m.dims || ''); if (v === null) return;
+      await api(`/api/items/${encodeURIComponent(it.company || 'SLC')}/${it.whs}/${it.code}/media`, { method: 'PUT', body: { dims: v } }); m.dims = v; it.dims = v; toast('บันทึกขนาดแล้ว ✓'); render();
+    };
+    $('#drImgDel') && ($('#drImgDel').onclick = async () => { await api(`/api/items/${encodeURIComponent(it.company || 'SLC')}/${it.whs}/${it.code}/media`, { method: 'PUT', body: { image: '', dims: m.dims } }); m.image = null; it.has_img = 0; render(); });
+    // drag & drop / paste
+    box.ondragover = e => { e.preventDefault(); box.classList.add('over'); }; box.ondragleave = () => box.classList.remove('over');
+    box.ondrop = async e => {
+      e.preventDefault(); box.classList.remove('over');
+      try {
+        const f = [...e.dataTransfer.files].find(f => f.type.startsWith('image/'));
+        if (f) return await save(await shrinkImage(f, 360));
+        const html = e.dataTransfer.getData('text/html'); const m2 = html && html.match(/<img[^>]+src="([^"]+)"/i);
+        const url = (m2 && m2[1]) || e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain');
+        if (url && /^https?:/.test(url)) return await save(await fetchAndShrink(url), 'จากเว็บ');
+        toast('ไม่พบรูปในสิ่งที่ลากมา');
+      } catch (err) { toast('ดึงรูปไม่สำเร็จ: ' + err.message); }
+    };
+    document.onpaste = async e => {
+      if ($('#drawer').classList.contains('hidden')) return;
+      const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
+      if (item) { e.preventDefault(); try { await save(await shrinkImage(item.getAsFile(), 360)); } catch (err) { toast(err.message); } }
+    };
+  };
+  render();
+}
+function searchQuery(it) {
+  // strip codes / bracketed junk, keep the product name + first size token
+  let n = String(it.name || '').replace(/\[[^\]]*\]/g, ' ').replace(/\((?:Volume|Size|Strength|Model|Length|Color)[^)]*\)/gi, m => ' ' + m.replace(/^\((?:Volume|Size|Strength|Model|Length|Color):\s*/i, '').replace(/\)$/, '')).replace(/\s+/g, ' ').trim();
+  return n.slice(0, 80);
+}
+async function fetchAndShrink(url, fallback) {
+  const tryUrl = async u => { const r = await fetch(`/api/fetch-image?url=${encodeURIComponent(u)}`, { credentials: 'same-origin' }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText); return shrinkImage(await r.blob(), 360); };
+  try { return await tryUrl(url); } catch (e) { if (fallback) return tryUrl(fallback); throw e; }
+}
+function shrinkImage(file, max) {
+  return new Promise((res, rej) => {
+    const img = new Image(); const url = URL.createObjectURL(file);
+    img.onload = () => { const sc = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); const g2 = c.getContext('2d'); g2.fillStyle = '#fff'; g2.fillRect(0, 0, c.width, c.height); g2.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.82)); };
+    img.onerror = () => rej(new Error('อ่านรูปไม่ได้')); img.src = url;
+  });
+}
+
+// ============================================================
+//  STOCK PROJECTION chart (runway with ROP / Safety / Max / MOQ bands)
+// ============================================================
+function drawProjection(it, r, cfg, whatIf = 0) {
+  const ctx = $('#drProj'); if (!ctx || !window.Chart) return;
+  S.charts.proj?.destroy();
+  const daily = r.daily; const lt = r.lt;
+  const asOf = S.asOf ? new Date(S.asOf) : new Date();
+  // "today" may be later than the data date (asOf) if the file hasn't been re-imported in a while
+  const todayD = Math.round((Date.now() - asOf.getTime()) / 86400000);
+  const H = Math.min(365, Math.max(90, lt + num0(cfg.reviewDays) + 30, (r.covDays || 0) + 15, todayD + 10));
+  const labels = Array.from({ length: H + 1 }, (_, d) => d);
+  const poEta = r.po > 0 ? (it.pr_date ? Math.max(0, Math.round((new Date(it.pr_date).getTime() + lt * 86400000 - asOf.getTime()) / 86400000)) : lt) : null;
+  const base = labels.map(d => Math.max(0, r.available - daily * d + (poEta !== null && d >= poEta ? r.po : 0)));
+  const order = labels.map(d => Math.max(0, r.available - daily * d + (poEta !== null && d >= poEta ? r.po : 0) + (d >= lt ? (whatIf || r.suggestQty) : 0)));
+  const line = (v, label, color, dash) => ({ type: 'line', label, data: labels.map(() => v), borderColor: color, borderWidth: 1.5, borderDash: dash, pointRadius: 0, fill: false });
+  const ds = [
+    { type: 'line', label: 'สต็อกถ้าไม่สั่งเพิ่ม', data: base, borderColor: '#155f70', backgroundColor: 'rgba(46,174,202,.18)', fill: true, borderWidth: 2.5, pointRadius: 0, tension: 0 },
+    { type: 'line', label: `ถ้าสั่ง ${fmt(whatIf || r.suggestQty)} ${it.uom} วันนี้ (มาถึงวันที่ ${lt})`, data: order, borderColor: '#7b5fd8', borderWidth: 2, borderDash: [6, 4], pointRadius: 0, tension: 0, hidden: !(whatIf || r.suggestQty) },
+    line(r.orderUpTo, 'Max (Order-up-to)', '#7b5fd8', [2, 3]),
+    line(r.rop, 'ROP จุดสั่งซื้อ', '#f07b4f', [6, 3]),
+    line(r.safety, 'Safety stock (Min)', '#e0475b', [3, 3]),
+  ];
+  if (num0(it.moq) > 0) ds.push(line(it.moq, `MOQ ${fmt(it.moq)}`, '#8fa4aa', [1, 3]));
+  const zones = { id: 'zones', beforeDraw(ch) { const { ctx: c, chartArea: a, scales: { y } } = ch; if (!a) return; const band = (from, to, color) => { const y1 = y.getPixelForValue(Math.min(to, y.max)), y2 = y.getPixelForValue(Math.max(from, y.min)); if (y2 <= y1) return; c.fillStyle = color; c.fillRect(a.left, y1, a.right - a.left, y2 - y1); };
+    band(0, r.safety, 'rgba(224,71,91,.08)'); band(r.safety, r.rop, 'rgba(240,123,79,.08)'); band(r.rop, r.orderUpTo, 'rgba(18,163,107,.07)'); band(r.orderUpTo, y.max, 'rgba(123,95,216,.07)'); } };
+  const todayLine = { id: 'todayLine', afterDraw(ch) {
+    if (todayD < 0 || todayD > H) return;
+    const { ctx: c, chartArea: a, scales: { x } } = ch; if (!a) return;
+    const xPix = x.getPixelForValue(todayD);
+    c.save(); c.strokeStyle = '#e0475b'; c.lineWidth = 1.5; c.setLineDash([4, 3]);
+    c.beginPath(); c.moveTo(xPix, a.top); c.lineTo(xPix, a.bottom); c.stroke();
+    c.setLineDash([]); c.fillStyle = '#e0475b'; c.font = 'bold 11px inherit'; c.textAlign = 'center';
+    c.fillText(todayD === 0 ? 'วันนี้' : `วันนี้ (+${todayD})`, xPix, a.top - 4);
+    c.restore();
+  } };
+  S.charts.proj = new Chart(ctx, { data: { labels, datasets: ds }, plugins: [zones, todayLine],
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip: { callbacks: { title: i => `อีก ${i[0].label} วัน (${fmtDate(new Date(asOf.getTime() + (+i[0].label) * 86400000))})` } } },
+      scales: { x: { title: { display: true, text: 'วันนับจากวันที่ข้อมูล', color: '#7f959c', font: { size: 11 } }, ticks: { color: '#7f959c', autoSkip: false, maxRotation: 0, callback: (v, i) => i % 30 === 0 ? (window.innerWidth < 600 ? `${i}d` : `${i} วัน · ${fmtDate(new Date(asOf.getTime() + i * 86400000))}`) : null }, grid: { display: false } }, y: { beginAtZero: true, grid: { color: '#e1edf0' }, border: { display: false }, ticks: { color: '#7f959c' } } } } });
+  $('#drProjLegend').innerHTML = `<span style="--c:#155f70">สต็อกถ้าไม่สั่ง</span>${(whatIf || r.suggestQty) ? `<span style="--c:#7b5fd8">ถ้าสั่ง ${fmt(whatIf || r.suggestQty)} วันนี้</span>` : ''}<span style="--c:#7b5fd8">Max ${fmt(r.orderUpTo)}</span><span style="--c:#f07b4f">ROP ${fmt(r.rop)}</span><span style="--c:#e0475b">Safety ${fmt(r.safety)}</span>${num0(it.moq) ? `<span style="--c:#8fa4aa">MOQ ${fmt(it.moq)}</span>` : ''}${poEta !== null ? `<span style="--c:#2eaeca">PO ${fmt(r.po)} คาดถึงวันที่ ${poEta}</span>` : ''}${todayD >= 0 && todayD <= H ? `<span style="--c:#e0475b">เส้นประ = วันนี้${todayD > 0 ? ` (ข้อมูลอายุ ${todayD} วัน)` : ''}</span>` : ''}`;
+}
+const num0 = v => (v === null || v === undefined || isNaN(+v)) ? 0 : +v;
+
+// ============================================================
+//  TEMPLATE download (Excel skeleton in the Master format)
+// ============================================================
+function downloadTemplate() {
+  const wb = XLSX.utils.book_new();
+  const today = new Date(); const ref = `${today.getDate()}-${today.getMonth() + 1}-${String(today.getFullYear()).slice(2)}`;
+  const m = []; for (let i = 11; i >= 0; i--) { const d = new Date(today.getFullYear(), today.getMonth() - 1 - i, 1); m.push(d.getMonth() + 1); }
+  const hdr = ['WHS', 'SLC-MASTER-INV', 'New Inventory ID', 'Old name', 'Class', 'UoM', ...m, 'AVG', 'PO Outstanding (EKW)', 'PO Outstanding (TLH)', 'Near Expired\n(EKW)', 'Near Expired\n(Branch)', 'Near Expired\n(TLH)', 'Remaining month /at EKW', 'Remaining month /at BRANCH', 'Remaining month /at TLH', 'TM * 30', 'RUN OUT OF STOCK DATE', 'SOH\n(EKW)', 'SOH\n(Branch)', 'SOH\n(TLH)', 'SOH\n(TLH-Branch)', 'SOH\n(PHM)', 'EXP. Qty', 'PO Outstanding (Total)', 'Total months', 'PR & PO', 'QTY', 'Date', 'STATUS', 'LT', 'WHS Max Capacity', 'UPDATE', 'ACTIVE / INACTIVE', 'Remark', 'Relabelling', 'Concat', 'Supplier'];
+  const row1 = ['', today, '', 'ใส่วันที่ของข้อมูล (SOH update) ในเซลล์ B1 — ระบบใช้กำหนดปีของคอลัมน์เดือน']; row1[hdr.indexOf('SOH\n(EKW)')] = 'SOH update :' + ref;
+  const ex = (whs, code, id, name, cls, uom, usage, soh, lt, status, sup) => { const r = [whs, code, id, name, cls, uom, ...usage, Math.round(usage.slice(-3).reduce((a, b) => a + b, 0) / 3), 0, 0, 0, 0, 0, 0, 0, 0, 0, '', ...soh, 0, 0, 0, '', 0, '', status, lt, '', '', 'ACTIVE', '', whs, whs + code, sup]; return r; };
+  const rows = [row1, hdr,
+    ex('EKW', 'IN000000427', 'FM1-80-M13018-06', '3M Cold/Hot pack gel', 'C', 'pc', [46, 45, 99, 55, 62, 27, 107, 68, 29, 13, 55, 158], [91, 41, 0, 0, 0], 12, 'OK', 'ดีเคเอสเอช-3M THAILAND'),
+    ex('TLH', 'IN000000427', 'FM1-80-M13018-06', '3M Cold/Hot pack gel', 'C', 'pc', [105, 173, 143, 134, 165, 143, 152, 157, 204, 194, 172, 99], [0, 0, 0, 6, 24], 12, 'OK', 'ดีเคเอสเอช-3M THAILAND'),
+    ex('EKW', 'IN000000164', 'FGP-01-N01001-00', 'NSS 0.9 % Normal Saline for inj. (Volume: 5 ml)', 'AR', 'pc', [4200, 4500, 4800, 5100, 4700, 4300, 4900, 5200, 4600, 4800, 5000, 4715], [9000, 1200, 0, 0, 0], 20, 'PLAN*', 'Siam Pharmaceutical')];
+  const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = hdr.map((h, i) => ({ wch: i === 3 ? 44 : i < 6 ? 16 : 10 }));
+  XLSX.utils.book_append_sheet(wb, ws, 'Master (new UOM) #2');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Product Code', 'Cost per Unit', 'Class'], ['FM1-80-M13018-06', 152.38, 'C'], ['FGP-01-N01001-00', 3.74, 'AR']]), 'Cost per Unit');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Type Auto', 'Product Code', 'Vender', 'Cost per Unit (Exc.Vat - THB)', 'Capacity', 'MOQ', 'Multiple Qty'], ['Lorry', 'FGP-01-N01001-00', 'Siam Pharmaceutical', 3.74, 20000, 1000, 500]]), 'Cost_Vender');
+  XLSX.writeFile(wb, 'Demand_Planning_Template.xlsx');
+}
+
+// ============================================================
+//  VIEW: Guide (คัมภีร์)
+// ============================================================
+/** การ์ดตัวเลขจริงของโมเดล — ดึงจากผล backtest ที่อยู่ในระบบ ไม่ได้พิมพ์ค่าตายตัวไว้
+ *  (ถ้ายังไม่มีผลในเครื่อง จะขึ้นข้อความชวนไปดูแท็บความแม่นแทน — ไม่แสดงตัวเลขลอยๆ ที่พิสูจน์ไม่ได้) */
+function mlCardStats(sk) {
+  const o = KP.data?.fcMetrics?.overall;
+  if (!o || !o.p50) {
+    return `<div class="callout">ยังไม่มีผล backtest ในเครื่องนี้ —
+      เปิดแท็บ <b>🧠 ความแม่นของ AI</b> ก่อน แล้วกลับมาหน้านี้ ตัวเลขจะขึ้นเอง</div>`;
+  }
+  const pick = k => o[k] ? o[k].Accuracy : null;
+  const cards = [
+    ['โมเดลของเรา (p50)', pick('p50'), 'ค่าที่ dp ใช้จริง', true],
+    ['เดาว่าเดือนหน้า = เดือนนี้', pick('naive'), 'เส้นฐานที่ต้องชนะให้ได้', false],
+    ['เฉลี่ย 3 เดือน', pick('ma3_b'), '', false],
+    ['เฉลี่ย 12 เดือน', pick('avg12'), 'สูตรเดิมของ dp', false],
+  ].filter(x => x[1] !== null && x[1] !== undefined);
+  const p = o.p50;
+  // MASE ในที่นี้ = MAE ของโมเดล ÷ MAE ของ "เดาเท่าเดือนก่อน" บนชุดทดสอบเดียวกัน = WAPE ÷ WAPE (ตัวหารเท่ากัน)
+  // ผลที่ส่งเข้ามาทาง /api/import/forecast-metrics บางชุดไม่มีช่อง MASE (เจอจริงตอนทดสอบ 21 ก.ย. 2569)
+  // → คิดจากความแม่นสองตัวที่มีอยู่แทน ได้ค่าเดียวกันเป๊ะ (0.213 ÷ 0.2298 = 0.927 ตรงกับ metrics.json)
+  const mase = Number.isFinite(p.MASE) ? p.MASE
+    : (o.naive && Number.isFinite(o.naive.Accuracy) && o.naive.Accuracy < 1 && Number.isFinite(p.Accuracy)
+      ? (1 - p.Accuracy) / (1 - o.naive.Accuracy) : null);
+  // MASE คือตัวเดียวที่บอกว่า "คุ้มกับความซับซ้อนไหม" — ยกขึ้นมาเป็นการ์ดใหญ่ ไม่ให้จมอยู่ในแถวตัวเลขเล็ก
+  const maseGain = (mase !== null && mase !== undefined) ? (1 - mase) * 100 : null;
+  const maseCls = maseGain === null ? '' : (maseGain >= 20 ? ' good' : maseGain >= 5 ? ' warn' : ' bad');
+  const maseWord = maseGain === null ? '' : (maseGain >= 20 ? 'ดีกว่าชัดเจน' : maseGain >= 5 ? 'ดีกว่านิดหน่อย' : maseGain > 0 ? 'ดีกว่าแทบไม่ต่าง' : 'แย่กว่าการเดา');
+  return `<div class="kpi-grid" style="margin-bottom:10px">
+    ${cards.map(([l, v, note, good]) => `<div class="kpi-card${good ? ' good' : ''}"><div class="l">${esc(l)}</div>
+      <div class="v">${fmt(v * 100, 1)}%</div><div class="s muted">${esc(note)}</div></div>`).join('')}
+  </div>
+
+  <div class="kpi-grid" style="margin-bottom:10px">
+    <div class="kpi-card${maseCls}" title="MASE = ความผิดพลาดของโมเดล ÷ ความผิดพลาดของการเดาว่าเดือนหน้าเท่าเดือนนี้ · ต่ำกว่า 1 = ดีกว่าการเดา">
+      <div class="l">MASE เทียบกับ “เดาเท่าเดือนก่อน”</div>
+      <div class="v">${fmt(mase, 3)}</div>
+      <div class="s muted">${maseGain === null ? '' : `พลาดน้อยกว่าการเดา <b>${fmt(maseGain, 1)}%</b> — ${esc(maseWord)}`}</div></div>
+    ${sk ? `
+    <div class="kpi-card${sk.med >= 0.6 ? ' good' : sk.med >= 0.4 ? ' warn' : ' bad'}"
+      title="คิดความแม่นทีละ SKU แล้วเอาตัวที่อยู่ตรงกลางมา · สูตรเดียวกับตัวบน ต่างแค่ไม่ถ่วงน้ำหนักปริมาณ">
+      <div class="l">ความแม่นรายตัว — <b>มัธยฐาน</b></div>
+      <div class="v">${fmt(sk.med * 100, 1)}%</div>
+      <div class="s muted">จาก <b>${fmt(sk.used)}</b> SKU ที่มีการใช้จริง</div></div>
+    <div class="kpi-card${sk.winPct >= 0.6 ? ' good' : sk.winPct >= 0.5 ? ' warn' : ' bad'}"
+      title="นับทีละ SKU ว่าโมเดลแม่นกว่าการเดาเท่าเดือนก่อนหรือไม่">
+      <div class="l">ชนะ “เดาเท่าเดือนก่อน” กี่ SKU</div>
+      <div class="v">${fmt(sk.winPct * 100, 0)}%</div>
+      <div class="s muted">${fmt(sk.win)} ชนะ · ${fmt(sk.tie)} เสมอ · ${fmt(sk.lose)} แพ้</div></div>` : ''}
+  </div>
+
+  ${sk ? `<div class="facts" style="margin-bottom:10px">
+    <div class="fact" title="10% ของ SKU แม่นน้อยกว่านี้"><span class="l">แย่สุด 10%</span><span class="v">${fmt(sk.p10 * 100, 1)}%</span></div>
+    <div class="fact"><span class="l">ควอไทล์ล่าง</span><span class="v">${fmt(sk.q1 * 100, 1)}%</span></div>
+    <div class="fact"><span class="l">มัธยฐาน</span><span class="v">${fmt(sk.med * 100, 1)}%</span></div>
+    <div class="fact"><span class="l">ควอไทล์บน</span><span class="v">${fmt(sk.q3 * 100, 1)}%</span></div>
+    <div class="fact" title="10% ของ SKU แม่นมากกว่านี้"><span class="l">ดีสุด 10%</span><span class="v">${fmt(sk.p90 * 100, 1)}%</span></div>
+    <div class="fact" title="ทายแล้วแย่กว่าไม่ทายเลย"><span class="l">ติดลบ</span><span class="v">${fmt(sk.neg)} ตัว (${fmt(sk.neg / sk.used * 100, 0)}%)</span></div>
+    <div class="fact" title="ไม่มีการใช้เลยตลอดช่วงทดสอบ — ตัดออกจากการนับความแม่นเพราะหารศูนย์ไม่ได้"><span class="l">ไม่มีการใช้เลย</span><span class="v">${fmt(sk.zero)} จาก ${fmt(sk.total)}</span></div>
+  </div>` : ''}
+
+  <div class="facts" style="margin-bottom:10px">
+    <div class="fact"><span class="l">ทดสอบกับกี่แถว</span><span class="v">${fmt(p.n)}</span></div>
+    <div class="fact" title="พลาดเฉลี่ยกี่ชิ้นต่อการทาย 1 ครั้ง"><span class="l">MAE</span><span class="v">${fmt(p.MAE, 1)}</span></div>
+    <div class="fact" title="เทียบกับการเดาว่าเดือนหน้าเท่าเดือนนี้ — ต่ำกว่า 1 = ดีกว่าเดา"><span class="l">MASE</span><span class="v">${fmt(mase, 2)}</span></div>
+    <div class="fact" title="บวก = เอนไปทางทายเกิน · ลบ = เอนไปทางทายขาด"><span class="l">Bias</span><span class="v">${p.Bias > 0 ? '+' : ''}${fmt(p.Bias * 100, 1)}%</span></div>
+  </div>
+
+  <div class="howto mini"><b>อ่านการ์ดข้างบนยังไง:</b> ตัวเลขแถวแรกคือ <b>ความแม่น = 1 − WAPE</b> จาก backtest จริง
+    · สิ่งที่ต้องดูไม่ใช่ "โมเดลได้กี่ %" แต่คือ <b>โมเดลชนะ “เดาว่าเดือนหน้า = เดือนนี้” ได้กี่จุด</b>
+    ${cards.length >= 2 && cards[1][1] ? `— รอบนี้ชนะอยู่ <b>${fmt((cards[0][1] - cards[1][1]) * 100, 1)} จุด</b>` : ''}
+    ${cards.length >= 4 && cards[3][1] ? ` และชนะสูตรเดิมของ dp <b>${fmt((cards[0][1] - cards[3][1]) * 100, 1)} จุด</b>` : ''}
+    · ถ้าวันไหนชนะเส้นฐานไม่ขาด แปลว่ายังไม่คุ้มกับความซับซ้อนที่เพิ่มมา</div>
+
+  <div class="callout" style="margin-top:10px"><b>⚠️ สองแถวนี้ไม่ใช่เรื่องเดียวกัน — อ่านผิดแล้วตัดสินใจผิด</b>
+    <ul style="margin:6px 0 0;padding-left:20px">
+      <li><b>ความแม่น ${fmt(pick('p50') * 100, 1)}% แถวบน = ถ่วงน้ำหนักปริมาณ</b> ของที่ใช้เยอะมีน้ำหนักมาก
+        ตัวเลขนี้จึงเป็นความแม่นของ<b>ของขายดีไม่กี่ตัว</b> ไม่ใช่ของทั้ง ${sk ? fmt(sk.total) : ''} SKU
+        ${sk ? `— <b>SKU ตรงกลางแม่นแค่ ${fmt(sk.med * 100, 1)}%</b> และ ${fmt(sk.neg)} ตัวติดลบ (ทายแล้วแย่กว่าไม่ทาย)` : ''}</li>
+      <li><b>MASE ${fmt(mase, 2)} คือตัวที่บอกว่าคุ้มไหม</b> — เทียบกับ “เฉลี่ย 12 เดือน” จะดูชนะขาด
+        แต่นั่นเพราะเฉลี่ย 12 เดือนเป็นเส้นฐานที่ไม่ดี · เทียบกับ <b>“เดาเท่าเดือนก่อน”</b> ซึ่งเป็นเส้นฐานที่ซื่อสัตย์กว่า
+        โมเดลพลาดน้อยกว่าแค่ <b>${maseGain === null ? '–' : fmt(maseGain, 1) + '%'}</b></li>
+      <li><b>มูลค่าจริงของโมเดลไม่ได้อยู่ที่ % ความแม่น</b> แต่อยู่ที่<b>ของขาดน้อยลงโดยเงินจมไม่เพิ่ม</b>
+        — ดูบล็อก <b>④ จุดสั่งซื้อ (ROP)</b> ในแท็บความแม่นของ AI ซึ่งวัดเป็น service level กับเงินจมเป็นบาท</li>
+    </ul></div>`;
+}
+
+function viewGuide(el) {
+  const g = S.global;
+  const ex = { avg: 150, lt: 12, sd: 30, rd: 30 }; const daily = ex.avg / 30; const ss = daily * ex.sd; const rop = daily * ex.lt + ss; const max = daily * (ex.lt + ex.rd) + ss;
+  el.innerHTML = `
+  <div class="page-head"><div><h2>คู่มือ · คัมภีร์ Demand Planning</h2><p class="muted">ทุกตัวเลขในระบบมาจากไหน อ่านยังไง ตัดสินใจยังไง</p></div></div>
+  <div class="guide-nav">${['คำศัพท์', 'สูตร + ตัวอย่าง', 'สีสถานะ', 'Status', 'รูปแบบการใช้', 'ABC × XYZ', 'Seasonality', 'กราฟคาดการณ์', 'วิธีทำงานประจำวัน', 'หน่วยนับ', 'ผู้ขาย', 'พยากรณ์ ML', 'นำเข้าจากไฟล์'].map((t, i) => `<a href="#g${i}">${t}</a>`).join('')}<a href="#gai">🛒 เสนอซื้อด้วย AI</a><a href="#gev">🎪 งานพิเศษ</a><a href="#gcp">🔗 ของพ่วง</a><a href="#gbr">🏬 เบิกรายสาขา</a><a href="#gml">🔬 โมเดล AI ทำงานยังไง</a><a href="#gdaily">🗓 อัปเดตข้อมูลประจำวัน</a></div>
+
+  <div class="card" id="gdaily" style="border-left:3px solid var(--brand)"><h3>🗓 อัปเดตข้อมูลประจำวัน (PowerShell)</h3>
+    <p class="muted small">ตั้งแต่ 30 ก.ย. 2569 ทุกอย่างรันในเครื่องนี้ ไม่มีข้อมูลออกนอกเครื่อง · เปิด PowerShell แล้ว <b>วางทีละบรรทัด</b> (ไม่มีคอมเมนต์ท้ายบรรทัด — PowerShell จะตีความผิด) · <code>&lt;PIN&gt;</code> = PIN ทีม Demand Planning (planner) ที่ใช้เข้าหน้านี้</p>
+    <dl class="dl">
+      <dt>① ทุกเช้า — ข้อมูลจาก Odoo (สต็อก · การใช้ · lot · วันที่ PO · ราคา · รูป · เบิกรายสาขา)</dt>
+      <dd>ดับเบิลคลิก <b>RUN.bat</b> ของ Auto_Approve_Odoo ก็พอ — บอทเปิดหน้าเว็บนี้ (<code>Start-Dashboard.bat</code>) ให้เองถ้ายังไม่เปิด แล้วส่งข้อมูลเข้าให้อัตโนมัติ · หรือสั่งจาก PowerShell:
+<pre class="small" style="white-space:pre-wrap">cd "C:\\Users\\user\\Desktop\\SLC\\vee_Backup\\Project\\Auto_Approve_Odoo\\Auto_Approve"
+.\\RUN.bat</pre>
+      ถ้าเปิดไว้ทั้งวันแล้วอยากส่งใหม่ กดปุ่ม <b>🔄 ส่งทั้งหมดขึ้น dp อีกครั้ง</b> ในหน้าบอท · <b>ห้ามปิดหน้าต่าง DP Dashboard</b> ระหว่างใช้งาน (ปิด = เว็บหยุด)</dd>
+      <dt>② เดือนละครั้ง (ต้นเดือน) — ค่าพยากรณ์ AI (แท็บ 🛒 เสนอซื้อ / 🧠 ความแม่นของ AI)</dt>
+      <dd><pre class="small" style="white-space:pre-wrap">cd "C:\\Users\\user\\Desktop\\SLC\\vee_Backup\\Project\\Demand_Planning_Dashbaord\\Demand_Planning\\ml"
+python run_all.py
+python push_to_dp.py --pin &lt;PIN&gt; --company SLC</pre>
+      Lumie ทำแยก — <b>เปิดหน้าต่าง PowerShell ใหม่</b> แล้ว:
+<pre class="small" style="white-space:pre-wrap">cd "C:\\Users\\user\\Desktop\\SLC\\vee_Backup\\Project\\Demand_Planning_Dashbaord\\Demand_Planning\\ml"
+python pull_from_dp.py --pin &lt;PIN&gt; --company Lumie
+$env:DP_SOURCE="master_lumie.pkl"
+$env:DP_COMPANY="Lumie"
+python run_all.py
+python push_to_dp.py --pin &lt;PIN&gt; --company Lumie</pre>
+      ⚠ ลืม <code>--company Lumie</code> = ตัวเลข Lumie ไปทับค่าพยากรณ์ของ SLC</dd>
+      <dt>③ เดือนละครั้ง (หลัง JO ปิดเดือน) — บริการของแต่ละสาขา (แท็บ 🏬 เบิกรายสาขา → 🩺)</dt>
+      <dd><pre class="small" style="white-space:pre-wrap">cd "C:\\Users\\user\\Desktop\\SLC\\vee_Backup\\Project\\Demand_Planning_Dashbaord\\Demand_Planning\\demand-planning-dashboard\\dp"
+python scripts\\export_branch_services.py --pin &lt;PIN&gt;</pre>
+      อ่าน JO Master (<code>Rental\\data\\Jo_Master_data.parquet</code>) + BOM (<code>BOM_COGS\\public\\margin_data.json</code>) ในเครื่อง · ต้องมี <code>pandas</code>+<code>pyarrow</code> · ใส่ <code>--dry</code> เพื่อดูผลก่อนโดยไม่ส่ง</dd>
+      <dt>เช็คว่าทุกอย่างเข้าแล้ว</dt>
+      <dd>แถบเหลือง "⚠ ข้อมูลยังไม่ครบ" ด้านบนของแต่ละหน้าหายไป · หน้า <b>Log การใช้งาน</b> มีแถว IMPORT ของวันนี้ · ถ้าบอทขึ้น "เชื่อมต่อ dp ไม่ได้" = หน้าต่าง DP Dashboard ปิดอยู่ ให้ดับเบิลคลิก <code>Start-Dashboard.bat</code> ในโฟลเดอร์ dp</dd>
+    </dl>
+  </div>
+
+  <div class="card" id="g0"><h3>📖 คำศัพท์</h3><dl class="dl">
+    <dt>AVG (ใช้เฉลี่ย/เดือน)</dt><dd>ค่าเฉลี่ยการใช้จริงย้อนหลัง <b>${g.avgWindow} เดือน</b> (ตั้งค่ากลางได้ 3/6/9/12 และเลือกวิธี: เฉลี่ยธรรมดา / ถ่วงน้ำหนักเดือนล่าสุด / ตัดค่าสูงสุด-ต่ำสุดทิ้ง / มัธยฐาน / เฉลี่ย 3 เดือนสูงสุด) — ใช้ต่อวัน = AVG ÷ 30</dd>
+    <dt>LT — Lead time</dt><dd>จำนวน <b>วัน</b> ตั้งแต่เปิด PO จนของถึงคลัง (รวมเวลา supplier ผลิต/ส่ง + ตรวจรับ) มาจากคอลัมน์ LT ในไฟล์ ปรับเฉพาะ SKU ได้</dd>
+    <dt>Safety stock (SS) — สต็อกกันเหนียว / Min</dt><dd>ของที่เผื่อไว้กันพลาด เช่น supplier ส่งช้า หรือเดือนนั้นใช้เยอะกว่าปกติ ค่ากลาง = การใช้ <b>${g.safetyDays} วัน</b> (หรือเลือกแบบสถิติ: z × σ × √LT ซึ่งจะเผื่อมากขึ้นอัตโนมัติสำหรับตัวที่ใช้แกว่งแรง) — ในกราฟคือเส้นแดง "Min"</dd>
+    <dt>ROP — <b>Reorder Point</b> (จุดสั่งซื้อ)</dt><dd>ระดับสต็อกที่ "ต้องกดสั่งเดี๋ยวนี้" ถ้าต่ำกว่านี้แล้วยังไม่สั่ง ของจะหมดก่อนที่ของใหม่จะมาถึง (ROP ไม่ใช่ Return on purchase นะครับ — คำเต็มคือ Reorder Point) สูตร = ใช้ต่อวัน × LT + Safety stock</dd>
+    <dt>Order-up-to / Max (เพดานที่ควรเติมถึง)</dt><dd>ระดับที่สั่งเติมให้ถึงในแต่ละรอบ = ใช้ต่อวัน × (LT + รอบสั่ง ${g.reviewDays} วัน) + Safety stock — สั่งแล้วจะพอใช้จนถึงรอบสั่งถัดไปโดยไม่ต้องสั่งบ่อย</dd>
+    <dt>รอบการสั่ง (Review period)</dt><dd>ทีมเปิด PO ให้ SKU นี้บ่อยแค่ไหน (ค่ากลาง ${g.reviewDays} วัน) ยิ่งรอบยาว Max ยิ่งสูง</dd>
+    <dt>คงเหลือ / พร้อมใช้ (Available)</dt><dd>SOH ทุกที่เก็บของ WHS นั้น — EKW = คลัง + สาขา, TLH = รพ. + TLH-Branch + PHM (ตั้งค่า "ไม่นับสาขา" ได้ถ้าอยากเข้มงวด) · <b>ตั้งแต่ 23 ก.ย. 2569 ตัวเลขจาก Odoo = Available (On hand − ของที่ถูกจองในใบเบิก/ใบส่งที่ยังไม่เสร็จ)</b> ตรงกับคอลัมน์ Available บนหน้า Stock on hand ของ Odoo · ยอดที่จองดูได้ที่การ์ด "สต็อกตามที่เก็บ → จองแล้ว (Odoo)" ในหน้า SKU</dd>
+    <dt>PO ค้าง (PO outstanding)</dt><dd>ของที่สั่งไปแล้วแต่ยังไม่ถึง — ไม่นับเป็นของในมือ แต่ระบบใช้ตัดสินว่า "รอส่ง" พอหรือไม่ และแสดงในกราฟคาดการณ์ · ดึงมาจากคอลัมน์ <b>"PO Outstanding"</b> ในไฟล์ Master ตรงๆ (คอลัมน์เดียวกับที่ทีมกรอกในชีท ไม่ได้คำนวณเพิ่ม) — ถ้าตัวเลขนี้ไม่เท่ากับ "QTY" ที่อยู่ในบรรทัด PR/PO ล่าสุด (ดู drawer) แปลว่ามีการรับของบางส่วนแล้ว เหลือ "ค้าง" น้อยกว่า QTY ที่เปิดไว้ตอนแรก</dd>
+    <dt>เหลือใช้ (Coverage)</dt><dd>คงเหลือ ÷ ใช้ต่อวัน = อีกกี่วันของจะหมด แปลงเป็นเดือน (÷30) และวันที่หมด</dd>
+    <dt>ต้นทุน/หน่วย (Unit cost)</dt><dd>ดึงจาก Odoo ทุกครั้งที่บอทส่ง Master (ตั้งแต่ 21 ก.ย. 2569) ตามลำดับ: <b>ช่อง Cost</b> บนฟอร์มสินค้า (standard_price) → <b>ต้นทุนเฉลี่ย</b> (avg_cost) → <b>PO ล่าสุด</b> ที่จ่ายจริง ÷ จำนวนหน่วยสินค้า ไม่รวม VAT (ป้ายสีส้ม "PO ล่าสุด") → <b>ราคาผู้ขาย</b> ในรายการผู้ขาย เฉพาะเมื่อหน่วยตรงกับหน่วยสินค้า · ชี้ที่ป้ายข้างตัวเลขจะเห็นว่ามาจากทางไหน และซื้อล่าสุดเท่าไรเมื่อไร · SKU ที่ขึ้น "–" คือไม่มีในทางใดเลย ต้องไปตั้ง Cost ใน Odoo</dd>
+    <dt>MOQ / ทวีคูณ (Multiple)</dt><dd>จำนวนขั้นต่ำที่ supplier รับสั่ง และหน่วยที่ต้องสั่งเป็นเท่า (เช่น ลังละ 50) จาก sheet Cost_Vender — ระบบปัดจำนวนแนะนำสั่งให้อัตโนมัติ</dd>
+    <dt>เพดานคลัง (WHS Max Capacity)</dt><dd>ถ้ากำหนดไว้ ระบบจะไม่แนะนำสั่งเกินที่คลังเก็บได้ (ขึ้นป้าย "cap")</dd>
+    <dt>CV — Coefficient of variation</dt><dd>ความผันผวน = SD ÷ AVG · ต่ำกว่า 0.5 = นิ่ง · 0.5–1 = แกว่ง · เกิน 1 = ผันผวนมาก คาดเดายาก</dd>
+  </dl></div>
+
+  <div class="card" id="g1" style="margin-top:14px"><h3>🧮 สูตร + ตัวอย่างคำนวณจริง</h3>
+    <p>สมมติ SKU หนึ่งใช้เฉลี่ย <b>${ex.avg}</b> ชิ้น/เดือน · LT <b>${ex.lt}</b> วัน · safety <b>${ex.sd}</b> วัน · รอบสั่ง <b>${ex.rd}</b> วัน · คงเหลือ 30 · PO ค้าง 0</p>
+    <pre>ใช้ต่อวัน      = ${ex.avg} ÷ 30              = ${daily.toFixed(2)} ชิ้น/วัน
+Safety stock  = ${daily.toFixed(2)} × ${ex.sd}              = ${ss.toFixed(0)} ชิ้น   ← เส้น Min
+ROP           = ${daily.toFixed(2)} × ${ex.lt} + ${ss.toFixed(0)}        = ${rop.toFixed(0)} ชิ้น   ← ถ้าสต็อกต่ำกว่านี้ต้องสั่ง
+Order-up-to   = ${daily.toFixed(2)} × (${ex.lt}+${ex.rd}) + ${ss.toFixed(0)}   = ${max.toFixed(0)} ชิ้น   ← เส้น Max
+แนะนำสั่ง      = ${max.toFixed(0)} − (30 + 0)          = ${(max - 30).toFixed(0)} ชิ้น  → ปัดตาม MOQ/ทวีคูณ
+เหลือใช้       = 30 ÷ ${daily.toFixed(2)}              = ${(30 / daily).toFixed(0)} วัน   < LT ${ex.lt} วัน  → 🔴 วิกฤต</pre>
+    <p class="small muted">อ่านง่ายๆ: <b>ROP คือ "เมื่อไรต้องสั่ง"</b> · <b>Order-up-to คือ "สั่งเท่าไร"</b> · <b>Safety คือ "กันพลาดไว้เท่าไร"</b></p></div>
+
+  <div class="card" id="g2" style="margin-top:14px"><h3>🎨 สีสถานะ (อิง Lead time)</h3><div class="list">
+    <div class="list-row"><div><div class="t">${chip('red')} วิกฤต</div><div class="m">เหลือใช้ &lt; LT — สั่งวันนี้ของก็มาไม่ทัน ต้องเร่ง supplier / ยืมสาขา / หาตัวแทน</div></div></div>
+    <div class="list-row"><div><div class="t">${chip('orange')} ระวัง</div><div class="m">เหลือใช้ &lt; LT + Safety — ถึงจุดสั่ง (ROP) แล้ว เปิด PR/PO วันนี้</div></div></div>
+    <div class="list-row"><div><div class="t">${chip('yellow')} เฝ้าดู</div><div class="m">เหลือใช้ &lt; LT + Safety + รอบสั่ง — จะถึงจุดสั่งภายในรอบหน้า เตรียมรวมกับ supplier เดียวกัน</div></div></div>
+    <div class="list-row"><div><div class="t">${chip('green')} ไว้ใจได้</div><div class="m">พอใช้ครอบคลุมทั้งรอบ ไม่ต้องทำอะไร</div></div></div>
+    <div class="list-row"><div><div class="t">${chip('blue')} สต็อกเกิน</div><div class="m">เหลือใช้ &gt; ${g.maxMonths} เดือน — เงินจม เสี่ยงหมดอายุ ชะลอสั่ง / โยกไปสาขาที่ใช้</div></div></div>
+    <div class="list-row"><div><div class="t">${chip('grey')} ไม่เคลื่อนไหว</div><div class="m">ไม่มีการใช้เลยในช่วงที่ดู — ถ้ามีของ = Dead stock ควรหาทางระบาย</div></div></div>
+  </div><p class="small muted" style="margin-top:8px">สีให้จาก "ของในมือ" (ไม่นับ PO) เพื่อความปลอดภัย · ปรับเกณฑ์ได้ทั้งค่ากลางและราย SKU · ถ้ามี PO ค้างระบบจะโชว์สีที่จะเป็นหลังของมาถึงคู่กัน</p></div>
+
+  <div class="card" id="g3" style="margin-top:14px"><h3>🏷 Status ที่ระบบแนะนำ</h3><dl class="dl">
+    <dt>PLAN</dt><dd>ต้องเปิด PR/PO — สีแดง/ส้ม และ PO ที่ค้างอยู่ (ถ้ามี) ยังไม่พอ</dd>
+    <dt>WAIT_PO (รอส่ง)</dt><dd>สีแดง/ส้ม/เหลือง แต่มี PO ค้างเพียงพอ — ตามของ ไม่ต้องสั่งเพิ่ม</dd>
+    <dt>OK</dt><dd>พอใช้</dd>
+    <dt>OVER</dt><dd>สต็อกเกินเพดาน</dd>
+    <dt>DEAD</dt><dd>มีของแต่ไม่ใช้เลย</dd>
+    <dt>✎ กำหนดเอง</dt><dd>ทีมเลือก override ได้ต่อ SKU (เช่น HOLD เพราะจะเลิกใช้) ระบบจะจำไว้และแสดงเครื่องหมาย ✎ · ป้าย "≠ ชีท" = ต่างจาก STATUS ในไฟล์ล่าสุด ควรตรวจสอบ</dd>
+  </dl></div>
+
+  <div class="card" id="g4" style="margin-top:14px"><h3>📈 รูปแบบการใช้ (Syntetos-Boylan)</h3><p>จัดกลุ่มจาก 2 มิติ: <b>ใช้บ่อยแค่ไหน</b> (มีเดือนที่ใช้ 0 บ่อยไหม — ADI) และ <b>ปริมาณแกว่งแค่ไหน</b> (CV²)</p><dl class="dl">
+    <dt>สม่ำเสมอ (Smooth)</dt><dd>ใช้ทุกเดือน ปริมาณใกล้เคียงกัน → ค่าเฉลี่ยเชื่อถือได้ ตั้ง auto-replenish ได้เลย</dd>
+    <dt>ใช้เป็นช่วงๆ (Intermittent)</dt><dd>บางเดือนไม่ใช้ แต่พอใช้ก็ปริมาณคงที่ → เปิด "ไม่นับเดือนที่ใช้ 0" จะได้ AVG ที่ตรงกับตอนใช้จริง</dd>
+    <dt>แกว่งแรง (Erratic)</dt><dd>ใช้ทุกเดือนแต่ปริมาณแกว่งมาก → ใช้ safety แบบสถิติ หรือเพิ่ม safety days</dd>
+    <dt>กระโดด (Lumpy)</dt><dd>ทั้งใช้ไม่สม่ำเสมอและปริมาณแกว่ง (เช่น implant สั่งตามเคส) → อย่าเชื่อ AVG อย่างเดียว ดูรายตัวและคุยกับแพทย์/หน่วยงาน</dd>
+  </dl><p class="small muted">Trend ↗/↘ = เฉลี่ย 3 เดือนท้าย เทียบ 3 เดือนแรกของช่วงที่ดู · ⚡ Spike = เดือนล่าสุด ≥ ${g.spikeRatio}× ของ AVG · ▽ Drop = ≤ 1/${g.spikeRatio}</p></div>
+
+  <div class="card" id="g5" style="margin-top:14px"><h3>🔤 ABC × XYZ — อ่านยังไง แล้วว้าวตรงไหน</h3>
+    <p><b>ABC = สำคัญแค่ไหนต่อเงิน</b> (มูลค่าการใช้ต่อเดือน = AVG × ต้นทุน) เรียงจากมากไปน้อยแล้วสะสม: <b>A</b> = กลุ่มบนสุดที่รวมกันได้ 80% ของมูลค่า (มักมีแค่ 10–20% ของ SKU) · <b>B</b> = 15% ถัดมา · <b>C</b> = 5% สุดท้ายที่เหลือ (SKU เยอะแต่เงินน้อย)</p>
+    <p><b>XYZ = คาดเดาง่ายแค่ไหน</b> (CV ความผันผวน): <b>X</b> นิ่ง CV &lt; 0.5 · <b>Y</b> แกว่ง 0.5–1 · <b>Z</b> ผันผวน &gt; 1</p>
+    <table style="font-size:13px;margin:10px 0"><thead><tr><th></th><th>X นิ่ง</th><th>Y แกว่ง</th><th>Z ผันผวน</th></tr></thead><tbody>
+      <tr><th>A เงินเยอะ</th><td style="background:var(--good-bg)"><b>AX — ทำเงิน + เดาได้</b><br>ตั้ง auto-replenish / blanket order ได้ ควบคุมแน่นแต่ไม่ต้องดูทุกวัน</td><td><b>AY</b><br>สำคัญ ดูทุกสัปดาห์ ใส่ safety พอประมาณ</td><td style="background:var(--critical-bg)"><b>AZ — เสี่ยงสุด</b><br>เงินเยอะแต่เดาไม่ได้ ต้องดูรายตัว คุยกับผู้ใช้ก่อนสั่ง</td></tr>
+      <tr><th>B</th><td>BX ระบบดูแลได้</td><td>BY ดูรายเดือน</td><td>BZ ระวัง สั่งตามเคส</td></tr>
+      <tr><th>C เงินน้อย</th><td>CX สั่งเผื่อเยอะได้ ไม่เปลือง (ลดความถี่สั่ง)</td><td>CY</td><td>CZ ถ้าไม่ใช้พิจารณาตัดออกจากรายการ</td></tr>
+    </tbody></table>
+    <p class="small muted">ความว้าว: แทนที่จะดู 1,400 SKU เท่ากันหมด ตารางนี้บอกว่า <b>เวลาของทีมควรไปอยู่ที่ช่อง AZ/AY</b> (ไม่กี่สิบตัวแต่เป็นเงินส่วนใหญ่) ส่วน CX ปล่อยให้ระบบ/กฎง่ายๆ ทำแทน · ⚠ SKU ที่ไม่มีต้นทุนใน sheet Cost per Unit จะไม่ถูกจัดกลุ่ม ควรเติมให้ครบ</p></div>
+
+  <div class="card" id="g6" style="margin-top:14px"><h3>🗓 Seasonality heatmap</h3><p>ดัชนีรายเดือน = การใช้เดือนนั้น ÷ ค่าเฉลี่ยทั้งปีของ SKU นั้น แล้วเฉลี่ยทุก SKU ใน class · <b>1.00 = ปกติ</b> · 1.30 = เดือนนั้นใช้มากกว่าปกติ 30% · 0.60 = น้อยกว่าปกติ 40%</p><p class="small muted">ใช้ยังไง: ถ้า class B3 มีดัชนี 1.4 ในเดือน ธ.ค. และ LT 50 วัน → ควรสั่งเผื่อตั้งแต่ กลาง ต.ค. · ปรับ "safety days" ของ SKU เหล่านั้นชั่วคราวก่อนถึงฤดู</p></div>
+
+  <div class="card" id="g7" style="margin-top:14px"><h3>📉 กราฟคาดการณ์สต็อก (Stock runway)</h3><p>เส้นทึบ = สต็อกที่จะเหลือในแต่ละวันถ้าใช้ตาม AVG และไม่สั่งเพิ่ม (กระโดดขึ้นเมื่อ PO ค้างมาถึง) · เส้นประม่วง = ถ้าสั่งตามที่แนะนำวันนี้ ของจะมาถึงในอีก LT วัน</p><p>แถบสีพื้นหลัง: <span class="tag tag-crit">ต่ำกว่า Safety</span> <span class="tag tag-warn">ระหว่าง Safety–ROP</span> <span class="tag" style="background:var(--good-bg)">ROP–Max = โซนปลอดภัย</span> <span class="tag tag-po">เหนือ Max = สต็อกเกิน</span> · จุดที่เส้นทึบตัดเส้น ROP (ส้ม) = วันที่ต้องสั่งอย่างช้าที่สุด · ลองพิมพ์จำนวนในช่อง What-if กราฟจะเปลี่ยนทันที</p></div>
+
+  <div class="card" id="g8" style="margin-top:14px"><h3>☀️ วิธีทำงานประจำวัน (แนะนำ)</h3><div class="steps">
+    <div><b>เช้า</b> เปิด "ภาพรวม" ดู hero band + tile แดง/ส้ม → กด tile เพื่อเห็นรายการ</div>
+    <div><b>ไล่ 15 อันดับที่ต้องจัดการก่อน</b> คลิกแต่ละตัว ดูกราฟการใช้ + คาดการณ์ ถ้าเห็นด้วยกับจำนวนที่แนะนำ → เปิด PR ใน Odoo แล้วตั้ง Status = WAIT_PO ใส่เลข PR ในหมายเหตุ</div>
+    <div><b>ตัวที่ไม่เห็นด้วย</b> ปรับ LT / safety / วิธี AVG ของ SKU นั้น (ระบบจำไว้) หรือตั้ง Status เอง พร้อมเหตุผลในหมายเหตุ — ทุกอย่างมี log</div>
+    <div><b>สัปดาห์ละครั้ง</b> ดูหน้า “ผู้ขาย” ว่ามีของที่รวมสั่งกับเจ้าเดียวกันได้ไหม และเช็กหน้า “โปรพิเศษ” ว่าคูปองถูกใช้ไปเท่าไรแล้ว</div>
+    <div><b>Export CSV</b> จากหน้ารายการ SKU เพื่อทำใบสรุปสั่งซื้อ / ส่งหัวหน้า</div>
+  </div></div>
+
+  <div class="card" style="margin-top:14px"><h3>💬 ความคิดเห็น / เหตุผลพิเศษ</h3><p>ใน drawer ของแต่ละ SKU (คลิกแถวเพื่อเปิด) มีกล่องข้อความ "ความคิดเห็น / เหตุผลพิเศษ" อยู่ด้านบน ใช้บันทึกเหตุผลที่ไม่ได้มาจากตัวเลขในระบบ เช่น SKU นี้ขึ้นวิกฤตแต่จริงๆ supplier แจ้งว่าของกำลังมา หรือกำลังรอ QC ล็อตใหม่ — กด <b>💾 บันทึก</b> เพื่อบันทึก ระบบจะเก็บว่า<b>ใครบันทึกและเมื่อไร</b>ไว้ให้อัตโนมัติ (ขึ้นใต้กล่องข้อความ และดูประวัติทั้งหมดได้ที่การ์ด "ประวัติการแก้ไข SKU นี้" ด้านล่างของ drawer) · SKU ที่มีความคิดเห็นจะมีไอคอน <b>💬</b> ต่อท้ายชื่อในตาราง "รายการ SKU" ให้เห็นโดยไม่ต้องเปิด drawer</p></div>
+  <div class="card" style="margin-top:14px"><h3>🔁 สินค้าทดแทน (Substitute group)</h3><p>สินค้าบางตัวใช้แทนกันได้ (เช่น Botox 50U / 100U, ก๊อซต่างยี่ห้อ) ถ้าดูทีละ SKU ตัวหนึ่งอาจ "วิกฤต" ทั้งที่อีกตัวมีของเต็มคลัง — ใน drawer ของ SKU กดค้นหาแล้วเพิ่มตัวที่ใช้แทนกันได้เข้า <b>กลุ่มทดแทน</b> (ระบบแนะนำตัวชื่อคล้ายกันให้ก่อน) ระบบจะรวม <b>Σ การใช้ต่อเดือน</b> และ <b>Σ สต็อก (+PO)</b> ของทั้งกลุ่ม แล้วคิดเหลือใช้/สีใหม่ · ถ้ารวมกลุ่มแล้วพอ SKU นั้นจะกลายเป็นเขียว/OK พร้อมป้าย <span class="tag tag-po">⇄</span> (ดูค่าตัวเดี่ยวได้ใน tooltip) · ปิดพฤติกรรมนี้ได้ที่ ตั้งค่า → "สินค้าทดแทน" · กลุ่มเป็นสองทางอัตโนมัติ (เพิ่ม B ใน A = A อยู่ในกลุ่ม B ด้วย)</p></div>
+  <div class="card" style="margin-top:14px"><h3>🤖 Auto PO (Class AR*)</h3><p>SKU ที่ Class ขึ้นต้นด้วย <b>AR</b> (AR-B1, AR-C …) คือของที่ Odoo สั่งเองตาม reordering rule — มีป้าย <span class="tag tag-po">auto</span> ในตาราง และตัวกรอง "เฉพาะ non-Auto PO" ทั้งหน้าภาพรวมและรายการ SKU เพื่อให้ทีมโฟกัสเฉพาะตัวที่ต้องตัดสินใจเอง</p></div>
+  <div class="card" style="margin-top:14px"><h3>📅 วันที่สั่ง / คาดว่าของเข้า / ⏰ PO เกินกำหนดส่ง</h3><p>คอลัมน์ "วันที่สั่ง" = วันที่สั่งของใบ PR/PO ล่าสุด (จาก Odoo ผ่านบอท หรือคอลัมน์ Date ในไฟล์ Master เดิม) · "คาดว่าของเข้า" = วันที่ Odoo ยืนยันจริง <b>(Odoo)</b> = <code>purchase.order.line.date_planned</code> (Expected Arrival) ที่บอทส่งมาทุกวัน ถ้ามีหลายใบเลือกใบที่เข้าเร็วสุด · <b>ถ้าไม่มี = คำนวณ: วันที่สั่ง + Lead time ของ SKU</b> — การ์ด "สต็อกตามที่เก็บ" ในหน้ารายละเอียดติดป้าย <span class="tag tag-po">Odoo</span> หรือ <span class="tag tag-warn">คำนวณ</span> และเขียนวิธีคิดไว้ใต้การ์ดเสมอ (ไม่มีวันที่จาก Odoo เกิดได้เมื่อใบยังเป็น RFQ ไม่ยืนยัน · รับของครบแล้ว · หรือเลขใบมาจากไฟล์ Master ที่ทีมกรอก) · ประมาณจากวันที่สั่ง + Lead time ถ้ายังไม่เคย sync — ถ้า<b>มี PO ค้างส่งจริง</b>และเลยวันนี้แล้วจะขึ้น ⚠ แดง แปลว่าควรตาม vendor (SKU ที่ของมาครบแล้ว/ไม่มี PO ค้างจะไม่ขึ้น ⚠ แม้วันที่ในไฟล์จะเก่า) · กราฟคาดการณ์ใช้วันนี้เป็นจุดที่ PO มาถึง</p><p>หน้า "ภาพรวม" มี tile <b>⏰ PO เกินกำหนดส่ง</b> นับจำนวน SKU ที่เข้าเงื่อนไขนี้ให้อัตโนมัติ (auto-detect) พร้อมนับ SKU ที่ใกล้ครบกำหนดใน 3 วันข้างหน้าด้วย กด tile เพื่อดูรายการ หรือติ๊ก "⏰ PO เกินกำหนดส่ง" ที่หน้า "รายการ SKU" เองก็ได้ · (ทางสำรอง: หน้า "ตั้งค่า" → นำเข้าจากไฟล์ → ช่อง <b>③ อัปเดตวันที่ PO จาก Odoo</b> ลากไฟล์ที่ export จากบอท Auto_Approve_Odoo มาวาง) (ไม่กระทบ SOH/class/ต้นทุน/ค่าที่ทีมตั้งไว้เลย) — สินค้าที่มีทั้งคลัง EKW/TLH จะได้วันที่เดียวกัน (วันส่งของเป็นเรื่องของผู้ขาย ไม่ใช่คลัง)</p></div>
+  <div class="card" style="margin-top:14px"><h3>⏳ Lot / วันหมดอายุ (จาก Odoo Stock on hand)</h3><p>คอลัมน์ <b>"หมดอายุ (lot)"</b> ในรายการ SKU = วันหมดอายุที่<b>ใกล้ที่สุด</b>ของ lot ที่ยังมีของอยู่จริง (นับทุก location: คลัง EKW, สาขา, รพ.) พร้อมจำนวน lot และจำนวนที่<b>หมดอายุแล้วแต่ยังค้างในระบบ</b> · สี: <span class="tag tag-crit">แดง</span> หมดอายุแล้ว · <span class="tag tag-warn">ส้ม</span> เหลือ ≤ ${LOT_WARN_DAYS} วัน · <span class="tag tag-po">ฟ้า</span> ≤ ${LOT_WATCH_DAYS} วัน · <span class="tag tag-ok">เขียว</span> ปกติ · นับวันจาก<b>วันนี้จริง</b> ไม่ใช่วันที่ข้อมูลของไฟล์ Master · คลิกแถวเพื่อดูการ์ด <b>"⏳ Lot / วันหมดอายุ"</b> ในหน้ารายละเอียด — ตารางนี้<b>ยุบเป็น 1 บรรทัดต่อ lot</b> (รวมทุกสาขาที่ lot นั้นกระจายอยู่) โชว์จำนวนรวม จำนวนสาขา วันผลิต วันหมดอายุ วันที่เหลือ และช่วงวันรับเข้า · lot ที่อยู่หลายสาขาจะมีลูกศร ▸ <b>กดเพื่อกางดูรายสาขา</b> (จำนวน/ที่จองแล้วของแต่ละสาขา) หรือกดปุ่ม <b>"▾ กางทุก lot"</b> เพื่อกางพร้อมกันทั้งตาราง · ถ้า lot เดียวกันมีวันหมดอายุไม่ตรงกันระหว่างสาขา (ข้อมูลใน Odoo เพี้ยน) จะมีป้ายเตือนและระบบใช้วันที่<b>ใกล้ที่สุด</b>เป็นตัวแทน</p><p><b>ที่มาของข้อมูล</b>: Odoo › Inventory › Stock on hand (1 แถว = สินค้า × location × lot, วันหมดอายุมาจาก lot ตามที่ทีมคลังกรอกตอนรับของ) ดึงผ่านโปรแกรม <b>Auto_Approve_Odoo</b> แท็บ ⏳ วันหมดอายุ → ปุ่ม <b>"🚀 ส่งขึ้น dp"</b> (ส่งเข้ามาตรงๆ ไม่ต้องใช้ไฟล์ — ต้องตั้ง IMPORT_KEY ให้ตรงกัน 2 ฝั่งครั้งเดียว) หรือปุ่ม "📤 Export ให้ dp" → ลากไฟล์ <code>expiry_dp_*.csv</code> มาวางที่เมนู "อัปเดตข้อมูล" · ข้อมูลชุดนี้แยกจากไฟล์ Master (SOH/AVG ยังมาจากไฟล์ Master เหมือนเดิม) และถูก<b>แทนที่ทั้งชุด</b>ทุกครั้งที่นำเข้า lot ที่ใช้หมดแล้วจึงหายไปเอง · จับคู่กับ SKU ด้วยรหัส SLC-MASTER-INV ก่อน ถ้า Odoo ไม่มีรหัสนี้ (สินค้าใหม่ / สินค้า Lumie ทั้งหมด) จะจับคู่ด้วย New Inventory ID แทน · ถ้าตัวเลข "คงเหลือ" กับผลรวม lot ไม่เท่ากัน = ไฟล์ Master กับ Odoo ดึงคนละเวลา (ดูวันที่ข้อมูล lot ในการ์ด)</p></div>
+  <div class="card" style="margin-top:14px"><h3>⏳ แท็บ "วันหมดอายุ" (เมนูซ้าย)</h3><p>รวม lot ทุกตัวของทุกสินค้าที่<b>ใกล้หมดอายุ</b>ไว้หน้าเดียว เรียงจากใกล้สุด — การ์ดบน 4 ใบคือ <b>หมดอายุแล้ว</b> (ยังค้างในระบบ Odoo ต้องตัดออก/ตรวจ) · <b>ใกล้หมดอายุ ≤ ${LOT_WARN_DAYS} วัน</b> · <b>เฝ้าระวัง ${LOT_WARN_DAYS + 1}–${LOT_WATCH_DAYS} วัน</b> · <b>⚠ เสี่ยงใช้ไม่ทัน</b> — กดการ์ดเพื่อกรอง · เลือกช่วงวัน / location / ค้นหารหัส-ชื่อ-lot ได้ · ปุ่ม ⬇ CSV ดาวน์โหลดรายการที่กรองอยู่ · คลิกแถวเปิดหน้ารายละเอียด SKU</p>
+  <p><b>⚠ เสี่ยงใช้ไม่ทัน</b> คำนวณแบบ <b>FEFO</b> (First-Expire-First-Out: หยิบ lot ที่หมดอายุก่อนไปใช้ก่อน): เรียง lot ของ SKU เดียวกันตามวันหมดอายุ แล้วสะสมจำนวน — lot ไหนที่ "จำนวนสะสมถึง lot นั้น" มากกว่า "AVG/เดือน ÷ 30 × วันที่เหลือ" = ใช้ไม่ทัน ตัวเลขหลัง ~ คือจำนวนที่คาดว่าจะเหลือค้างตอนหมดอายุ · ใช้ AVG เดียวกับหน้า SKU (12 เดือนที่ปิดแล้ว · Lumie มีแค่ 2 เดือน) รวมทุก location เข้าด้วยกัน จึงเป็น<b>ประมาณการ</b>เท่านั้น — ของที่อยู่คนละสาขาอาจใช้ไม่ทันจริงมากกว่านี้ · SKU ที่ไม่มีการใช้เลย (AVG = 0) จะขึ้น "ไม่มีการใช้" แทน · แถวที่ขึ้น "(ไม่อยู่ใน Master)" = Odoo มีสินค้านี้แต่ไฟล์ Master ไม่มี จึงไม่มี AVG ให้เทียบ</p></div>
+  <div class="card" style="margin-top:14px"><h3>🔄 ข้อมูลมาจากไหน (ตั้งแต่ 17 ก.ย. 2569)</h3>
+  <p>ตัวเลขส่วนใหญ่ในระบบนี้ <b>ดึงจาก Odoo ให้เองอัตโนมัติ</b> ทุกครั้งที่เปิดโปรแกรม Auto_Approve_Odoo ไม่ต้องอัปโหลดไฟล์ Excel รายวันอีกแล้ว — สิ่งที่ดึงมาให้คือ <b>คงเหลือแยกที่เก็บ</b> (คลัง / สาขา / โรงพยาบาล / ห้องยา), <b>การใช้ย้อนหลัง 12 เดือน</b>, <b>PO ค้างรับ</b>, <b>ต้นทุน/หน่วย</b>, ชื่อสินค้า, หน่วยนับ และผู้ขาย · ครบทุกบริษัทใน Odoo</p>
+  <p><b>"การใช้ต่อเดือน" นับยังไง</b> — นับตอนของ<b>ออกไปหาลูกค้า</b> (ตัดสต็อกจากการให้บริการ/ขาย) ไม่ใช่ตอนโอนของจากคลังไปสาขา · ตรวจกับไฟล์ Master ที่ทีมทำมือไว้แล้ว 24 SKU × 13 เดือน ตรงกัน <b>92.6% ของช่อง</b> และยอดรวมทั้งปีตรงกันเกือบทุกตัว (มัธยฐานอัตราส่วน 1.0000) — ที่คลาดกันคือรายการคาบเกี่ยวสิ้นเดือน</p>
+  <p><b>ค่าที่ยังเป็นของทีม แก้ได้ในระบบนี้เท่านั้น</b> (Odoo ไม่มีเก็บ จึงไม่มีอะไรมาทับ): <b>Class</b> (A/B/C/M/AR), <b>Type</b> (คลัง EKW / รพ. TLH / ทั้งสอง / ห้องยา), <b>Lead time</b>, <b>MOQ</b>, <b>สั่งเป็นทวีคูณของ</b>, <b>เพดานคลัง</b>, <b>Capacity ผู้ขาย</b>, <b>หมายเหตุ</b> และ <b>ACTIVE/INACTIVE</b><br>
+  👉 แก้ที่การ์ด <b>"🏷️ ข้อมูลหลักของ SKU"</b> ในหน้ารายละเอียดสินค้า (คลิกแถวใดก็ได้) · แก้ทีละหลายร้อยตัวได้ที่หน้า <b>"รายการ SKU"</b> — ติ๊กช่องหน้าแถว (หรือ "เลือกทั้งหมดที่กรองไว้") แล้วกด <b>"✏️ แก้ค่าหลายตัว"</b> · ทุกการแก้บันทึกชื่อผู้แก้และค่าเดิมไว้ที่เมนู "ประวัติ" และในหน้ารายละเอียดของ SKU นั้น</p>
+  <p class="small muted">ข้อยกเว้นเดียว: <b>Type</b> เปลี่ยนหมู่ไม่ได้ ต้องเปิดทีละตัว — เพราะ Type เป็นส่วนหนึ่งของกุญแจหลักของแถว (บริษัท + Type + รหัส) การย้ายจึงเป็นการย้ายแถวจริงๆ และอาจชนกับแถวที่มีรหัสเดียวกันอยู่แล้ว ระบบจะไม่รวมแถวให้เอง</p>
+  <p><b>สินค้าที่ Odoo ไม่ส่งข้อมูลมา</b> (ไม่มีของ ไม่มีการใช้ ไม่มี PO) ตัวเลขจะกลายเป็น 0 แต่ค่าที่ทีมตั้งไว้ยังอยู่ครบ · <b>สินค้าใหม่ที่เพิ่งมีใน Odoo</b> จะถูกเพิ่มเข้ามาเองโดยเดา Type จากที่ของวางอยู่ และตั้ง Lead time เริ่มต้นจากผู้ขายใน Odoo ถ้ามี — เข้ามาแล้วทีมมาแก้ Class/MOQ ทีหลังได้</p>
+  <p class="small muted"><b>ยังต้องอัปโหลด Excel อยู่ไหม — ไม่ต้องแล้ว</b> (ตั้งแต่ 17 ก.ย. 2569): ตัวเลขมาจาก Odoo เอง และค่าที่ทีมตั้งเองแก้ในเว็บได้ครบทุกตัว · ช่องลากไฟล์ยังเปิดไว้เป็นทางสำรอง แต่ระวัง — การนำเข้าไฟล์ Master เป็นการ<b>เขียนทับทั้งแถว</b> ค่าที่เพิ่งแก้ในเว็บจะถูกแทนที่ด้วยค่าในไฟล์ทันที<br>
+  ตัวเลข 2 ตัวที่ไม่มีใน Odoo จึงหยุดนิ่งไว้ที่ค่าจาก Excel ครั้งสุดท้าย: <b>AVG ของชีท</b> และ <b>Status ของชีท</b> (เก็บไว้เฉย ๆ ไม่ได้ใช้ที่ไหนแล้ว — ตัวกรอง "ต่างจากชีท" ถูกถอดออกเมื่อ 19 ก.ย. 2569 เพราะกลายเป็นการเทียบกับไฟล์เก่า ไม่ใช่ของสด) · ส่วน <b>"ใกล้หมดอายุ"</b> เปลี่ยนไปนับจากรายล็อตจริงใน Odoo แล้ว</p></div>
+  <div class="card" style="margin-top:14px"><h3>⇪ ลากหลายไฟล์พร้อมกัน (หน้า "ตั้งค่า" → นำเข้าจากไฟล์)</h3><p>ลากไฟล์ทั้งหมดมาวางทีเดียวได้ (Master SLC + Master Lumie + po_dates + expiry_dp) ระบบ<b>ตรวจชนิดจากเนื้อในไฟล์</b> ไม่ใช่จากช่องที่วางหรือชื่อไฟล์: มีหัว SLC-MASTER-INV = Master SLC · มีชีท "Lumie Master" = Master Lumie · มีคอลัมน์ lot + location = Lot/วันหมดอายุ · มีคอลัมน์ code + eta/po = วันที่ PO · ตรวจสรุปแต่ละไฟล์ (บริษัท, จำนวน, เดือน, วันที่ข้อมูล) แล้วกด <b>"นำเข้าทั้งหมด"</b> ครั้งเดียว · ลำดับนำเข้าถูกจัดให้เอง: <b>Master ก่อน → วันที่ PO → Lot</b> เพราะการนำเข้า Master เขียนทับวันที่ PO จาก Odoo (pr_eta) ทั้งแถว ถ้าสลับลำดับวันที่ PO จะหายกลับเป็นค่าประมาณ · ถ้าไฟล์ใดล้มระหว่างทาง คิวจะหยุดตรงนั้น (ไฟล์ก่อนหน้าที่เสร็จแล้วยังคงอยู่) · เมื่อโปรแกรม Auto_Approve_Odoo ส่งข้อมูลเข้ามาตรงด้วยปุ่ม 🚀 จะไม่ต้องลากไฟล์ po_dates/expiry_dp อีกเลย</p></div>
+  <div class="card" style="margin-top:14px"><h3>📦 ของในคลังน้อยกว่าการใช้ (AVG / MAX &gt; SOH WHS)</h3><p>KPI ตัวนี้ตอบคำถามง่ายๆ ว่า <b>"ของที่อยู่ในคลังตอนนี้ พอใช้อีกกี่เดือน"</b> โดยเทียบกับ <b>คลังหลักเท่านั้น</b> (SOH WHS = EKW + TLH) <b>ไม่นับของที่สาขา/PHM</b> เพราะของที่กระจายไปสาขาแล้วดึงกลับมาใช้ที่คลังไม่ได้จริงในทางปฏิบัติ</p>
+    <dl class="dl"><dt>ตัวเลขใหญ่ (AVG &gt; SOH WHS)</dt><dd>ของในคลังไม่พอแม้แต่การใช้<b>เฉลี่ย 1 เดือน</b> — เร่งด่วน ถ้า Lead time ยาวกว่า 30 วันแปลว่าจะขาดแน่ถ้าไม่มี PO ระหว่างทาง</dd>
+    <dt>ตัวเลขในบรรทัดล่าง (MAX &gt; SOH WHS)</dt><dd>ของในคลังไม่พอถ้าเดือนหน้าใช้เท่ากับ<b>เดือนที่ใช้เยอะที่สุด</b>ในช่วงที่ดู — เป็นมุมมองเผื่อเดือนพีค จะมากกว่าตัวแรกเสมอ (เพราะ MAX ≥ AVG)</dd></dl>
+    <p class="small muted">กดที่การ์ดเพื่อดูรายการ หรือติ๊ก "📦 คลังน้อยกว่าการใช้" ที่หน้า "รายการ SKU" ก็ได้ · ต่างจากสีสถานะตรงที่ <b>ไม่คิด PO ระหว่างทาง / safety stock / Lead time</b> เลย เป็นการเทียบตรงๆ ระหว่างของในคลังกับการใช้ — SKU ที่ขึ้นในนี้แต่เป็นสีเขียว มักเป็นตัวที่มี PO กำลังจะมาถึงพอดี</p></div>
+
+  <div class="card" style="margin-top:14px"><h3>📐 CV vs SD — ใช้ตัวไหน</h3><p><b>SD</b> (ส่วนเบี่ยงเบนมาตรฐาน) มีหน่วยเป็น "ชิ้น" — SD 30 ของสินค้าที่ใช้ 1,000/เดือน คือนิ่งมาก แต่ SD 30 ของสินค้าที่ใช้ 40/เดือน คือแกว่งหนัก เทียบข้าม SKU ไม่ได้ · <b>CV = SD ÷ AVG</b> ไม่มีหน่วย เทียบได้ทุกตัว: <span class="tag tag-ok">X นิ่ง</span> &lt; 0.5 · <span class="tag tag-warn">Y แกว่ง</span> 0.5–1 · <span class="tag tag-crit">Z ผันผวน</span> &gt; 1 — ระบบจึงใช้ CV เป็นคอลัมน์หลัก (SD ยังดูได้ในกราฟ/สถิติของ drawer และใช้คำนวณ safety stock แบบสถิติ)</p></div>
+  <div class="card" style="margin-top:14px"><h3>🖼 รูปสินค้า</h3><p>ทุก SKU มี <b>ภาพประกอบตามประเภท</b> (ยาฉีด / ยาเม็ด / ไซริงค์ / ก๊อซ / ไหม / เจล / เซรั่ม / น้ำยา / implant / อุปกรณ์…) ให้อัตโนมัติจากชื่อสินค้า และใส่ <b>รูปจริง</b> ได้ 3 ทางใน drawer ของแต่ละ SKU: ✨ หารูป (ระบบค้นจากเว็บให้เลือก — ต้องตั้งค่า Google Search ที่หน้า ตั้งค่า, ไม่ได้ตั้งไว้ก็ข้ามไปใช้อีก 2 ทางได้เลย), 🔍 Google (เปิดหน้าค้นรูป แล้วลากรูปมาวางในกล่อง หรือ copy รูปแล้ว Ctrl+V — ไม่ต้องตั้งค่าอะไร), หรือ 📷 อัปโหลดไฟล์จากเครื่อง · รูปจากเว็บเป็นรูป "ใกล้เคียง" เพื่อให้เห็นภาพ ไม่ใช่รูปจาก supplier เสมอไป</p></div>
+  <div class="card" style="margin-top:14px"><h3>📐 หน่วยนับ (UoM) และขนาดบรรจุ</h3>
+  <p>ตัวเลขทุกตัวในระบบ (ใช้/เดือน · คงเหลือ · ROP · แนะนำสั่ง) นับด้วย <b>หน่วยของ Odoo</b> ซึ่งอาจไม่ใช่หน่วยที่ทีมจัดซื้อสั่งจริง<br>
+  ตัวอย่าง: <i>SLC Peptide Serum (Glow Code) (Volume: 3 ml)</i> — ระบบนับเป็น <b>ml</b> จึงขึ้นว่า "แนะนำสั่ง 1,183 ml" ซึ่งเอาไปสั่งของไม่ได้ ต้องรู้ว่า <b>1 ขวด = 3 ml</b> ถึงจะแปลงเป็น <b>≈ 395 ขวด</b></p>
+  <dl class="dl">
+    <dt>ml · g · cc · L</dt><dd>ปริมาตร/น้ำหนักจริง — มักเป็นของเหลว เซรั่ม ครีม เจล</dd>
+    <dt>pc (ชิ้น)</dt><dd>นับเป็นชิ้น — เข็ม ไหม ผ้าก๊อซ ใบมีด ของที่เป็นหน่วยเดี่ยวอยู่แล้ว</dd>
+    <dt>Unit (ยูนิต)</dt><dd>หน่วยนับของ Odoo ที่ไม่ได้ระบุชัด — <b>ส่วนใหญ่เท่ากับ 1 ขวด / 1 หลอด / 1 กล่อง</b> แต่ไม่เสมอไป ถ้าไม่แน่ใจให้เช็คกับคลัง</dd>
+    <dt>Shot (ช็อต)</dt><dd>จำนวนครั้งที่ยิงได้จาก 1 หัว/ทิป — เช่น Ulthera / Oligio / Volnewmer · ระบบนับเป็นช็อต แต่สั่งซื้อเป็น<b>ทิป</b></dd>
+    <dt>Pack of N</dt><dd>ระบบนับเป็น <b>แพ็ค</b> ไม่ใช่ชิ้น — "คงเหลือ 5" หมายถึง 5 แพ็ค = ${'5 × N'} ชิ้น</dd>
+    <dt>Tablet · Capsule</dt><dd>เม็ด · แคปซูล</dd>
+  </dl>
+  <p><b>ระบบพยายามอ่านขนาดบรรจุจากชื่อสินค้าให้เอง</b> (รูปแบบ <code>(Volume: 3 ml)</code>, <code>(Volume: 600 SH)</code>, <code>(Pack of 100)</code>, <code>3,040 shot/Tip</code>) ได้ราว 1 ใน 3 ของ SKU · ตัวที่อ่านได้และหน่วยตรงกัน จะขึ้นบรรทัดสีฟ้าใต้ตัวเลข "แนะนำสั่ง" ว่าเท่ากับกี่ขวด/กี่ทิป</p>
+  <p><b>ถ้าอ่านไม่ได้หรืออ่านผิด กรอกเองได้</b> ที่การ์ด <b>"🏷️ ข้อมูลหลักของ SKU"</b> ในหน้ารายละเอียด — ช่อง <b>"ขนาดบรรจุ"</b> (กี่หน่วยต่อ 1 หน่วยสั่งซื้อ) และ <b>"ชื่อหน่วยสั่งซื้อ"</b> (ขวด/กล่อง/แพ็ค/ทิป) · ค่าที่กรอกเองจะถูกใช้ก่อนเสมอ และ<b>ไม่ถูก Odoo ทับ</b></p>
+  <p class="small muted">⚠️ กรณีที่ระบบ<b>ไม่แปลงให้</b>: ชื่อสินค้าบอกหน่วยไม่ตรงกับที่ระบบนับ เช่น <i>LipoFilter Canister (Volume: 3000 ml)</i> ที่ UoM = pc — ตัวเลข 3000 ml คือความจุของภาชนะ ไม่ใช่ตัวคูณ ถ้าเอาไปหารจะได้จำนวนที่ผิดมหาศาล ระบบจึงแสดงเป็นข้อมูลเฉยๆ และขึ้นคำเตือนในการ์ดข้อมูลหลัก</p></div>
+  <div class="card" style="margin-top:14px"><h3>🤝 ผู้ขาย / Vendor</h3>
+  <p>เมนู <b>"ผู้ขาย"</b> รวมทุกอย่างเกี่ยวกับ supplier ไว้ที่เดียว: <b>ใครขายอะไรให้เราบ้าง</b> · <b>ต้องสั่งกับเจ้าไหนเท่าไรรอบนี้</b> · <b>PO ค้างรับ</b> · <b>ส่งตรงเวลากี่ %</b> · และ <b>คะแนน</b>ที่ทีมให้เอง</p>
+  <p><b>คะแนน 5 ด้าน</b> (ส่งตรงเวลา / ราคา / คุณภาพ / บริการ / ยืดหยุ่น) — <b>ยังไม่มีสูตรคำนวณอัตโนมัติ ค่าตั้งต้นคือ 5 เต็มทุกด้าน</b> ให้ทีมปรับเอง ถ้าวันหลังตกลงสูตรกันได้ค่อยเปลี่ยนให้คำนวณอัตโนมัติ · ในหน้ารายละเอียดมีตัวเลข <b>"ส่งตรงเวลาจริง"</b> จากประวัติ PO ใน Odoo ให้ดูประกอบตอนให้คะแนน</p>
+  <p><b>🎁 ดีล / ส่วนลดพิเศษ</b> — ผู้ขายบางเจ้าลดราคาถ้าสั่งก่อนสิ้นไตรมาส (เช่น Galderma) กรอกเงื่อนไขไว้ที่หน้ารายละเอียดผู้ขาย แล้วระบบจะ <b>นับถอยหลังบนสุดของหน้า</b> และคำนวณให้ว่า <b>ควรดึงของอะไรมาสั่งก่อนบ้าง</b> เท่าไร คุ้มไหม<br>
+  ตัวเลขที่ได้: <b>ต้องสั่งรวม</b> · <b>ส่วนลดที่ได้</b> · <b>จ่ายเร็วขึ้น</b> (เงินที่ต้องควักรอบนี้แทนที่จะทยอยจ่ายเดือนถัดไป — ไม่ใช่เงินที่เสียเปล่า) · และ <b>ผลตอบแทนต่อปี</b> = ส่วนลด ÷ เงินที่จ่ายเร็วขึ้น ÷ ระยะเวลาที่เงินจม <b>เอาไปเทียบกับต้นทุนเงินของบริษัทได้ตรงๆ</b> ถ้าสูงกว่าคุ้ม ต่ำกว่าอย่าตุน</p>
+  <p>ระบบจะเตือนให้เองถ้าแผนตุนทำให้ <b>ของเกินเพดานสต็อก</b> หรือ <b>SKU ที่มีล็อตใกล้หมดอายุค้างอยู่แล้ว</b> จะยิ่งตุนจนใช้ไม่ทัน — 2 ข้อนี้ต้องดูก่อนกดสั่งทุกครั้ง</p>
+  <p id="gpx"><b>💵 ราคาซื้อ/หน่วย + แนวโน้มราคา</b> (22 ก.ย. 2569) — ตาราง "สินค้าที่ซื้อจากผู้ขายนี้" มี 2 คอลัมน์ใหม่: <b>ราคาซื้อ/หน่วย</b> เลือกสถิติได้จากกล่อง "💵 ราคาซื้อที่โชว์" (<b>ใบล่าสุด · เฉลี่ย · มัธยฐาน · สูงสุด · ต่ำสุด</b> — ระบบจำตัวเลือกไว้) และ <b>แนวโน้มราคา</b> = ราคาใบล่าสุดเทียบค่าเฉลี่ยของ 3 ใบก่อนหน้า: ต่างเกิน <b>±3%</b> = <span class="tr-down">▲ ขึ้น</span> / <span class="tr-up">▼ ลง</span> ไม่เกิน = → คงที่ · ซื้อครั้งเดียว = เทียบไม่ได้ · มีกราฟเส้นเล็กให้เห็นทิศทาง · <b>กดที่ราคา</b>เปิดประวัติทุกใบ (วันที่ · เลข PO · ผู้ขาย · จำนวน · ราคา/หน่วยสินค้า · ราคา/หน่วยซื้อ · เทียบใบก่อน) พร้อมสถิติทั้ง 5 ตัวและ "ครั้งแรก → ล่าสุด"
+  <br><b>ที่มา</b>: บรรทัด PO ใน Odoo ที่<b>ยืนยันแล้ว</b> (state purchase/done — RFQ ไม่นับเพราะยังต่อรองอยู่) · <b>ราคา/หน่วยสินค้า = ยอดบรรทัด ÷ จำนวนในหน่วยสินค้า ไม่รวม VAT</b> (สูตรเดียวกับต้นทุน "PO ล่าสุด" ในหน้า SKU) · บอท Auto_Approve_Odoo ส่งให้ทุกวัน (รอบแรกย้อนหลัง 12 เดือน จากนั้นเฉพาะใบใหม่) · ถ้าชื่อผู้ขายในระบบไม่ตรงกับชื่อใน PO จะขึ้นป้าย <span class="tag tag-warn">ผู้ขายอื่น</span> และใช้ราคาจากทุกผู้ขายแทน · บรรทัด "+N% vs ต้นทุนในระบบ" = เทียบกับต้นทุน/หน่วยที่ระบบใช้คูณมูลค่าอยู่ตอนนี้</p>
+  <p class="small muted">ที่มา: ชื่อผู้ขาย/ต้นทุนมาจาก Odoo ผูกกับสินค้าแต่ละตัว · ประวัติ PR/PO 24 เดือนมาจาก Odoo ผ่านโปรแกรม Auto_Approve_Odoo (ส่งให้เองตอนเปิด RUN.bat) · คะแนนและเงื่อนไขดีลเป็นค่าที่ทีมกรอกเอง เก็บแยกจากข้อมูล Odoo จึงไม่ถูกทับ</p></div>
+  <div class="card" style="margin-top:14px"><h3>🤖 ค่าพยากรณ์จากโมเดล ML (DP-Forecast)</h3>
+  <p>ตั้งแต่ 17 ก.ย. 2569 ระบบรับ<b>ค่าพยากรณ์ยอดใช้เดือนหน้า</b>จากโมเดล machine learning ที่เทรนจากประวัติการใช้ 13 เดือนของทุก SKU พร้อมกัน (โปรเจกต์ <code>ml</code> แยกต่างหาก) ค่าที่ส่งเข้ามาเก็บเป็น<b>คอลัมน์แยก ไม่ทับข้อมูลเดิม</b> — เห็นได้ที่คอลัมน์ <b>"พยากรณ์"</b> ในหน้ารายการ SKU และการ์ด <b>"🤖 ค่าพยากรณ์จากโมเดล"</b> ในหน้ารายละเอียด</p>
+  <p><b>ทำไมต้องมี</b> — วิธีเดิมคือเฉลี่ยยอดใช้ 12 เดือนย้อนหลัง ซึ่งตอบสนองการเปลี่ยนแปลงช้า ทดสอบย้อนหลัง 7 รอบแล้วพบว่าแม่นเพียง <b>64.1%</b> ขณะที่โมเดลได้ <b>78.8%</b> (R² 0.95) และการจำลองคลังบอกว่าใช้โมเดลแล้ว<b>ได้ของพอใช้พอๆ เดิมแต่เงินจมในสต็อกลดลงราว 22%</b></p>
+  <p><b>เปิดใช้ยังไง</b> — ไปที่หน้า <b>"ตั้งค่า"</b> → การ์ด "การคำนวณ" → สวิตช์ <b>"🤖 DP-Forecast"</b> · มี 2 สวิตช์แยกกัน: (1) ใช้ค่าพยากรณ์แทนค่าเฉลี่ย (2) คิด safety stock จากความคลาดเคลื่อนจริงของโมเดลแทนการตั้งเป็นจำนวนวันเท่ากันทุกตัว · <b>ค่าเริ่มต้นปิดทั้งคู่</b> ตั้งใจให้รันคู่กับของเดิมไปก่อน เปิด–ปิดสลับดูได้ทุกเมื่อ ตัวเลขเดิมไม่หายไปไหน</p>
+  <p><b>ข้อควรระวัง</b> — SKU ที่อยู่กลุ่ม <b>"กระโดด (Lumpy)"</b> ทดสอบแล้วพยากรณ์ไม่ได้ทุกวิธี จะมีป้ายเตือนแดงในการ์ด ให้ใช้ Min/Max ที่ตั้งเองแทน · และโมเดล<b>ยังมองไม่เห็นฤดูกาล</b> เพราะมีประวัติแค่ 13 เดือน (ไม่ครบ 2 รอบปี)</p>
+  <p class="small muted">ที่มาของตัวเลขทุกตัวอยู่ในรายงาน <code>Demand_Planning_Dashbaord\\ml\\DP_Forecast_Report.html</code> — เปิดด้วยเบราว์เซอร์ได้เลย</p></div>
+  <div class="card" id="gml" style="margin-top:14px;border-left:3px solid var(--brand-3)"><h3>🔬 โมเดล AI ทำงานยังไง — ฉบับอ่านเอาเรื่อง</h3>
+    <p class="muted" style="margin:0 0 12px">เจ้าของขอไว้ว่าอยากมีที่อ่านว่า <b>ใช้ ML อะไร · validate ยังไง · แม่นแค่ไหน · เทรนด้วยข้อมูลอะไร · ใช้ตัวแปรอะไรบ้าง</b>
+      — หน้านี้คือที่นั่น · เขียนให้คนที่ไม่ได้เรียนสถิติอ่านรู้เรื่อง แต่ไม่ลดทอนความจริง</p>
+    <div id="gmlStats">${mlCardStats()}</div>
+    <h4 style="margin:16px 0 6px">① ใช้โมเดลอะไร</h4>
+    <dl class="dl">
+      <dt>อัลกอริทึม</dt><dd><b>Gradient Boosted Trees</b> — <code>LightGBM</code> ถ้าเครื่องลงได้
+        · ถ้าไม่ได้ตกไปใช้ <code>scikit-learn HistGradientBoosting</code> ซึ่งเป็นตระกูลเดียวกันและผลใกล้เคียง
+        · ถ้าลงไม่ได้ทั้งคู่ ตกไปใช้สูตรง่าย <b>(เฉลี่ย 3 เดือน + เดือนล่าสุด) ÷ 2</b><br>
+        <span class="muted">เครื่องของเราลง lightgbm ไม่ได้ (AppLocker บล็อก DLL) จึงใช้ชั้น scikit-learn อยู่ —
+        ได้ 78.5% แทนที่จะเป็น 78.8% <b>ข้อสรุปไม่เปลี่ยน อย่าพยายามไล่ให้ตัวเลขตรงกัน</b></span></dd>
+      <dt>ทำนายอะไรจริงๆ</dt><dd>ไม่ได้ทำนาย "จำนวนชิ้น" ตรงๆ แต่ทำนาย <b>อัตราส่วนเทียบกับค่าเฉลี่ย 3 เดือน</b> ในสเกล log
+        <br><span class="muted">เพราะ SKU ในคลังต่างกันถึง 6 หลัก (บางตัวใช้เดือนละ 2 ชิ้น บางตัวเดือนละแสน)
+        ถ้าให้ทายตัวเลขดิบ โมเดลจะทุ่มความสนใจไปที่ตัวใหญ่ตัวเดียวจนตัวเล็กไม่มีความหมาย</span></dd>
+      <dt>ค่าที่เอาไปใช้จริง (p50)</dt><dd><b>โมเดล 50% + ยอดเดือนล่าสุด 50%</b> ผสมกัน
+        <br><span class="muted">เป็นการถ่วงไม่ให้โมเดลมั่นใจเกินตัว — งานพยากรณ์ในคลังสินค้า การผสมกับเส้นฐานง่ายๆ
+        มักแม่นกว่าการใช้โมเดลล้วน และล้มยากกว่ามากเวลาข้อมูลแปลก</span></dd>
+      <dt>โมเดลตัวเดียวทั้งคลัง</dt><dd>เทรนรวมทุก SKU เป็นโมเดลเดียว (<b>global model</b>) ไม่ได้แยกโมเดลต่อ SKU
+        <br><span class="muted">SKU ส่วนใหญ่มีประวัติแค่ 12 จุด — น้อยเกินกว่าจะเทรนแยกได้
+        การเทรนรวมทำให้ตัวที่ข้อมูลน้อยยืมรูปแบบจากตัวที่ข้อมูลเยอะได้ (วิธีเดียวกับที่ชนะการแข่ง M5)</span></dd>
+      <dt>ค่าความไม่แน่นอน</dt><dd>นอกจากค่ากลาง โมเดลทายช่วง <b>80% / 90% / 95%</b> ด้วย
+        แล้วปรับด้วย <b>ตัวคูณ conformal</b> ที่วัดจากการกระจายตัวของ (ของจริง ÷ ที่ทาย) ใน backtest จริง แยกตามกลุ่มการใช้
+        <br><span class="muted">ตัวคูณนี้คือค่า <code>fc_mult</code> ที่โผล่ในหน้า "เสนอซื้อ (AI)" — ยิ่งสูงแปลว่ากลุ่มนั้นพลาดได้กว้าง</span></dd>
+    </dl>
+
+    <h4 style="margin:16px 0 6px">② ตรวจสอบความแม่นยังไง (validation)</h4>
+    <div class="callout" style="margin-bottom:10px"><b>ใช้ walk-forward ไม่ใช่สุ่มแบ่ง</b> —
+      เดินไปข้างหน้าทีละเดือน <b>7 รอบ</b> (ม.ค.–ก.ค. 2569) · แต่ละรอบ <b>เทรนด้วยเดือนก่อนหน้าทั้งหมด แล้วทายเดือนถัดไปที่ยังไม่เคยเห็น</b><br>
+      <span class="small">ทำไมต้องแบบนี้: ถ้าสุ่มแบ่ง train/test แบบทั่วไป โมเดลจะได้เห็น "อนาคต" ปนอยู่ในชุดเทรน
+      แล้วรายงานความแม่นออกมาสวยเกินจริง (data leakage) · การเดินไปข้างหน้าเลียนแบบสถานการณ์จริงที่เรามีแต่อดีต</span></div>
+    <dl class="dl">
+      <dt>วัดด้วยอะไร</dt><dd><b>ความแม่น = 1 − WAPE</b> โดย <code>WAPE = Σ|ของจริง − ที่ทาย| ÷ Σของจริง</code>
+        <br><span class="muted">ใช้ WAPE เพราะทนกับเดือนที่ใช้เป็น 0 (MAPE จะหารด้วยศูนย์แล้วระเบิด)
+        และให้น้ำหนักตามขนาดจริง — ทายตัวที่ใช้เยอะพลาดจึงเจ็บกว่าตัวที่ใช้น้อย ตรงกับความจริงทางธุรกิจ</span></dd>
+      <dt>ตัวเลขอื่นที่เก็บด้วย</dt><dd><b>MAE</b> (พลาดเฉลี่ยกี่ชิ้น) · <b>RMSE</b> (ลงโทษการพลาดหนักๆ แรงกว่า) ·
+        <b>R²</b> · <b>MASE</b> (เทียบกับการเดาว่าเท่าเดือนก่อน — ต่ำกว่า 1 = ดีกว่าเดา) ·
+        <b>Bias</b> (เอนไปทางทายเกินหรือทายขาด)</dd>
+      <dt>เส้นฐานที่ต้องชนะ</dt><dd>เทียบกับ 3 วิธีเสมอ: <b>เดาว่าเดือนหน้า = เดือนนี้</b> · <b>เฉลี่ย 3 เดือน</b> ·
+        <b>เฉลี่ย 12 เดือน</b> (สูตรที่ dp ใช้อยู่)
+        <br><span class="muted">โมเดลที่ชนะแค่ "ไม่ทำอะไรเลย" ไม่นับว่าเก่ง — ดูผลจริงได้ที่แท็บ 🧠 ความแม่นของ AI</span></dd>
+    </dl>
+
+    <h4 style="margin:16px 0 6px">③ เทรนด้วยข้อมูลอะไร</h4>
+    <dl class="dl">
+      <dt>แหล่งข้อมูล</dt><dd><b>Odoo → <code>stock.move.line</code></b> เฉพาะรายการที่ปลายทางเป็นลูกค้า
+        (<code>location_dest_id.usage = 'customer'</code>, <code>state = done</code>)
+        <br><span class="muted">นิยามนี้ผ่านการพิสูจน์กับไฟล์ Master จริง 24 SKU × 13 เดือน: <b>ตรงเป๊ะ 92.6% ของช่อง</b>
+        · อีก 2 นิยามที่ลองแล้วผิด — "ออกจากคลังทั้งหมด" (รวมตัดจ่าย/ปรับสต็อก) และ "โอนคลัง→สาขา" (เพี้ยน 10 เท่า)
+        <b>ห้ามเปลี่ยนนิยามนี้โดยไม่ทดสอบซ้ำแบบเดียวกัน</b></span></dd>
+      <dt>ขนาดข้อมูล</dt><dd>รวมเป็น <b>รายเดือน</b> ต่อ (คลัง × รหัสสินค้า) · ทดสอบกับ <b>1,239 SKU × 7 รอบ = 8,673 แถว</b></dd>
+      <dt>ข้อมูลเสริม</dt><dd>ความถี่การเบิกจาก <b>JO (Job Order)</b> — จำนวนใบ/จำนวนวันที่มีการเบิก/จำนวนชิ้น ย้อนหลัง 1 และ 3 เดือน</dd>
+      <dt>⚠️ ข้อจำกัดที่ใหญ่ที่สุด</dt><dd>ข้อมูลเป็น <b>รายเดือน</b> มีแค่ 12–13 จุดต่อ SKU
+        <br><span class="muted">ทดสอบแล้วว่า <b>การเพิ่มคอลัมน์ไม่ช่วย</b> (ablation ต่างกันไม่ถึง 0.6 จุด)
+        แต่ <b>การเพิ่มความถี่ของข้อมูลคือคอขวดจริง</b> — ถ้าดึงประวัติเบิก<b>รายวัน</b> 3 ปีจาก Odoo ได้ จะเป็นการอัปเกรดที่คุ้มที่สุด
+        · สิ่งที่คุ้มรองลงมา: ตารางนัดล่วงหน้าจาก Revones (รู้ demand ก่อนเกิด) → ปฏิทินโปรโมชัน → BOM ต่อหัตถการ
+        · <b>GL ไม่ช่วย</b> เพราะรวมยอดถึงแค่ผังบัญชี ไม่ถึงระดับ SKU และปิดงบช้า</span></dd>
+    </dl>
+
+    <h4 style="margin:16px 0 6px">④ ใช้ตัวแปรอะไรบ้าง (34 ตัว)</h4>
+    <div class="tbl-wrap"><table><thead><tr><th>กลุ่ม</th><th>ตัวแปร</th><th>ทำไมถึงใส่</th></tr></thead><tbody>
+      <tr><td><b>ประวัติการใช้</b></td><td><code>lag1 lag2 lag3 lag6 lag12</code></td><td>ยอดใช้ย้อนหลัง 1/2/3/6/12 เดือน — ตัวที่มีน้ำหนักที่สุด</td></tr>
+      <tr><td><b>ค่าเฉลี่ยเคลื่อนที่</b></td><td><code>ma3 ma6 ma12</code></td><td>ระดับการใช้ที่นิ่งแล้ว ตัดสัญญาณรบกวนรายเดือนออก</td></tr>
+      <tr><td><b>ความผันผวน</b></td><td><code>sd3 sd6 sd12 cv6 nz6 nz12 max6 gap</code></td><td>แกว่งแค่ไหน · กี่เดือนที่มีการใช้จริง · เว้นช่วงนานไหม — บอกว่าควรเชื่อค่าเฉลี่ยแค่ไหน</td></tr>
+      <tr><td><b>แนวโน้ม</b></td><td><code>trend36 trend612</code></td><td>3 เดือนล่าสุดเทียบ 6 เดือน และ 6 เทียบ 12 — จับขาขึ้น/ขาลง</td></tr>
+      <tr><td><b>ความถี่การเบิก (JO)</b></td><td><code>jo_lines jo_n jo_days jo_qty</code> (ย้อน 1 และ 3 เดือน)</td><td>แยก "ใช้เยอะเพราะมีคนไข้เยอะ" ออกจาก "ใช้เยอะเพราะเบิกก้อนใหญ่ครั้งเดียว"</td></tr>
+      <tr><td><b>ปฏิทิน</b></td><td><code>moy wd</code></td><td>เดือนอะไร · มีวันทำการกี่วัน — เดือนสั้นย่อมใช้น้อยกว่า</td></tr>
+      <tr><td><b>คุณสมบัติสินค้า</b></td><td><code>lt is_auto_po whs cls_letter prefix uom</code></td><td>Lead time · เป็น Auto PO ไหม · คลัง · Class · กลุ่มรหัส · หน่วยนับ</td></tr>
+    </tbody></table></div>
+    <div class="howto" style="margin-top:10px"><b>ตัดตัวแปรทิ้งแล้วเป็นยังไง (ablation test):</b>
+      ตัดข้อมูล JO ทิ้ง → 78.6% · ตัดคุณสมบัติสินค้า → 78.8% · ตัดปฏิทิน → 78.3% · ตัดความผันผวน → 78.9%
+      · <b>เหลือแค่ lag ล้วนๆ ไม่มีอะไรเสริมเลย → 78.6%</b> เทียบกับครบทุกตัว 78.8%<br>
+      <b>อ่านว่าอะไร:</b> ตัวแปรเสริมทั้งหมดรวมกันให้ผลต่างไม่ถึง <b>0.6 จุด</b> — แปลว่า
+      <b>งานเกือบทั้งหมดมาจากประวัติการใช้ย้อนหลังล้วนๆ</b> · นี่เป็นข้อเท็จจริงที่ควรรู้ก่อนจะทุ่มเวลาหาข้อมูลเพิ่ม
+      ทางที่คุ้มกว่าคือเพิ่ม<b>ความถี่</b>ของข้อมูล ไม่ใช่เพิ่มจำนวนคอลัมน์</div>
+
+    <h4 style="margin:16px 0 6px">⑤ ข้อควรระวังเวลาเอาไปใช้</h4>
+    <ul class="bullets">
+      <li><b>โมเดลไม่เห็นสิ่งที่ยังไม่เคยเกิด</b> — ของใหม่ โปรไลฟ์ สาขาเปิดใหม่ โมเดลไม่มีทางรู้
+        เพราะมันเรียนจากประวัติการเบิกเท่านั้น · นี่คือเหตุผลที่มีแท็บ <b>🎁 โปรพิเศษ</b> แยกต่างหาก</li>
+      <li><b>กลุ่ม Erratic / Lumpy ทายไม่ได้จริงๆ</b> — backtest ได้ 38% และ −5% ตามลำดับ
+        ระบบจึงไม่เสนอซื้อของกลุ่มนี้ด้วยค่าพยากรณ์ แต่ใช้กฎ min–max แทน</li>
+      <li><b>ความแม่น % ข้างบนไม่ได้แปลว่าทุกตัวแม่นเท่านั้น</b> — เป็นค่า<b>ถ่วงน้ำหนักปริมาณ</b>ทั้งคลัง
+        ของที่ใช้เยอะจึงมีน้ำหนักมากกว่ามาก · ตัวที่บอกภาพจริงกว่าคือ <b>ความแม่นรายตัว — มัธยฐาน</b>
+        ในการ์ดด้านบน (ต่ำกว่าเลขถ่วงน้ำหนักมาก) · อยากดูทีละตัวให้ไปแท็บ <b>🧠 ความแม่นของ AI → รายสินค้า</b></li>
+      <li><b>อย่าเอาไปเทียบกับ "เฉลี่ย 12 เดือน" อย่างเดียว</b> — เส้นฐานนั้นไม่ดีอยู่แล้ว ชนะมันไม่ได้แปลว่าเก่ง
+        · เส้นฐานที่ซื่อสัตย์คือ <b>"เดาว่าเดือนหน้าเท่าเดือนนี้"</b> และตัวที่ตอบคำถามนี้คือ <b>MASE</b> ในการ์ดด้านบน</li>
+      <li><b>ตัวเลขนี้จะเก่าลงเรื่อยๆ</b> — ต้องรันโมเดลใหม่เดือนละครั้ง ไม่งั้นค่าพยากรณ์จะอิงข้อมูลเก่าไปเรื่อยๆ</li>
+    </ul>
+    <p class="small muted" style="margin-top:12px">รายละเอียดเชิงเทคนิคฉบับเต็มอยู่ในโฟลเดอร์ <code>ml</code>
+      (<code>CLAUDE.md</code>, <code>SKILL.md</code>, รายงาน <code>DP_Forecast_Report.html</code>)
+      · ตัวเลขในหน้านี้อ้างอิงผล backtest รอบล่าสุดที่นำเข้าระบบ</p>
+  </div>
+
+  <div class="card" id="gev" style="margin-top:14px"><h3>🎪 งานพิเศษ / Event — ประชุมวิชาการ, live demo, workshop</h3>
+    <p>งานที่เรารู้ล่วงหน้าว่า<b>ต้องเอาของไปใช้เท่าไรต่อหัตถการ/subject</b> และ<b>ใครรับต้นทุน</b> (SLC ออกเอง หรือเรียกเก็บผู้จัด/แพทย์/subject) — ต่างจากโปรพิเศษที่ต้องเดา % ลูกค้าที่จะมาใช้</p>
+    <dl class="dl">
+      <dt>ใส่ยังไง</dt><dd>เมนู <b>🎪 งานพิเศษ</b> → เพิ่มงาน (ชื่อ วันงาน ผู้จัด) → เพิ่มรายการของทีละบรรทัด: subject/หัตถการ · สินค้า · จำนวน · ใครรับต้นทุน · หลังจบงานกรอก "ใช้จริง"</dd>
+      <dt>ระบบคิดอะไรให้</dt><dd><b>ต้องใช้</b> = Σ ทุกบรรทัดของ SKU นั้น · <b>ขาด</b> = ต้องใช้ − คงเหลือ − PO ค้าง (ตัวเลขชุดเดียวกับหน้ารายการ SKU) · ของพ่วง 🔗 เติมให้เอง ·
+        <b>เงิน 2 ก้อน</b>: SLC ออกเอง / ยอดเรียกเก็บ = จำนวน × ต้นทุน/หน่วย (ตามป้ายที่มาของต้นทุน) · กรอก "ใช้จริง" แล้วยอดเรียกเก็บตามจริงจะขึ้นคู่กัน · ของที่ขาดส่งเข้าคิว PR ได้ พร้อมเหตุผลบอกงาน/subject</dd>
+      <dt>ข้อจำกัด</dt><dd>ยังไม่หักการใช้ปกติของสาขาระหว่างรอถึงวันงาน (ดูคอลัมน์ "ใช้/เดือน (ปกติ)" ประกอบถ้างานอีกหลายสัปดาห์) · ยอดเรียกเก็บใช้ต้นทุนของเรา ไม่ใช่ราคาขาย — ถ้าจะบวกกำไรให้คิดตอนออกใบแจ้งหนี้</dd>
+      <dt>💰 ยอดรวม + 📧 อีเมล (22 ก.ย. 2569)</dt><dd>การ์ด <b>รวมทุกงานที่ยังไม่จบ</b> บนสุดของหน้า (และการ์ดเดียวกันในโปรพิเศษ) = Σ ทุกงานสถานะ “วางแผน”: SLC ออกเอง · เรียกเก็บ · มูลค่าวัสดุทั้งหมด · มูลค่าที่ขาด · AI แนะนำให้สั่ง — ตัวเลขชุดเดียวกับในแต่ละงาน (คิดที่ <code>evTotals()</code> / <code>promoMoney()</code> ที่เดียว) · ปุ่ม <b>📧 ส่งอีเมลสรุป</b> ร่างอีเมลถึง ${esc(FOCUS_TO.join(', '))} พร้อมยอดเงินและรายการที่ขาด — <b>ระบบไม่ได้ส่งเอง</b> ต้องกดส่งในโปรแกรมอีเมล (ระบบบันทึกไว้ว่าส่งเรื่องอะไรเมื่อไร)</dd>
+    </dl></div>
+
+  <div class="card" id="gcp" style="margin-top:14px"><h3>🔗 ของพ่วง — ของที่ต้องใช้คู่กันเสมอ (ปากกา → เข็ม)</h3>
+    <p>ยาปากกาอย่าง Wegovy / Mounjaro ทุกครั้งที่ฉีดต้องใช้เข็ม แต่ในระบบ <b>ไม่มีอะไรผูกสองตัวนี้ไว้</b> (BOM ก็ไม่มีเข็ม) และจากข้อมูลจริง
+      เข็มมักไม่ถูกเบิกออกใน Odoo ครบทุกครั้ง → AVG/ROP ของเข็มจึงต่ำกว่าความจริง</p>
+    <dl class="dl">
+      <dt>ผูกยังไง</dt><dd>เปิด SKU ตัวหลัก (ปากกา) → การ์ด <b>🔗 ของพ่วง</b> → “＋ ผูกของพ่วง” → เลือกเข็ม → ใส่ว่าใช้ตัวหลัก 1 หน่วยต้องใช้เข็มกี่หน่วย
+        <span class="muted">(ปากกาที่นับเป็น Shot → 1 เข็ม/shot · ปากกาที่นับเป็นแท่ง 4 dose → 4 เข็ม/แท่ง)</span></dd>
+      <dt>แล้วระบบทำอะไรให้</dt><dd>
+        <b>หน้า SKU</b>: เทียบ “ควรใช้” (AVG ปากกา × อัตราส่วน) กับ “เบิกจริง” ของเข็ม — ถ้าต่ำกว่า 50% ขึ้นเตือนว่าเบิกออกไม่ครบ ·
+        <b>หน้าโปรพิเศษ</b>: คูปองปากกาที่ผูกวัสดุแล้ว จะเติมเข็มให้อัตโนมัติในตารางของที่ต้องเตรียม (ที่มาบอกว่า 🔗 ของพ่วงของอะไร) ·
+        <b>หน้าเสนอซื้อ</b>: ใต้ชื่อปากกาบอกว่าสั่งเท่านี้แล้วเข็มพอไหม และตอนส่งเข้าคิว PR จะเสนอเข็มที่ขาดให้ติ๊กส่งไปด้วย</dd>
+      <dt>ข้อจำกัด</dt><dd>ผูกได้เฉพาะสินค้าในบริษัทเดียวกัน · ไม่ไล่ของพ่วงซ้อนกันหลายชั้น · การเช็ค “พอไหม” ในหน้าเสนอซื้อคิดจากของในมือ + PO ค้าง ไม่หักการใช้ปกติของเข็มเอง (ตัวนั้น ROP ของเข็มดูอยู่แล้ว)</dd>
+    </dl></div>
+
+  <div class="card" id="gpen" style="margin-top:14px"><h3>💉 ปากกา / แบ่งฉีด — ต้นทุนต่อ shot (ค่าปักปากกา)</h3>
+    <p>SLC และ Lumie คิดค่าปักปากกา <b>ต่อ shot</b> ไม่ใช่ต่อแท่ง (มีคอร์สที่ขายพ่วงปากกา “1 shot”) แต่ Odoo เก็บต้นทุน<b>ต่อแท่ง</b> → ระบบคำนวณต่อ shot ให้จากการ์ด <b>🏷️ ข้อมูลหลักของ SKU › 💉 ปากกา / แบ่งฉีด</b> ในหน้ารายละเอียด SKU</p>
+    <dl class="dl">
+      <dt>สูตร</dt><dd><b>shot ต่อแท่ง = ปักได้กี่ครั้ง × (ปริมาณต่อแท่ง ÷ ปริมาณต่อครั้ง)</b> · <b>ต้นทุน/shot = ต้นทุนต่อแท่ง (Odoo) ÷ shot ต่อแท่ง</b><br>
+        ตัวอย่าง Wegovy ต้นทุน ฿7,479/แท่ง · ปริมาณ 10 ml · ปัก 4 ครั้ง · แบ่งฉีด 2.5 ml → 4 × (10 ÷ 2.5) = 16 shot/แท่ง → 7,479 ÷ 16 = <b>฿467.44/shot</b></dd>
+      <dt>ค่าตั้งต้น</dt><dd>ปัก <b>4 ครั้ง</b> (เผื่อ golden dose ที่ปักได้ 5 ครั้ง — แก้ช่อง “ปักได้กี่ครั้งต่อแท่ง” ได้) · แบ่งฉีด <b>2.5 ml</b> ต่อครั้ง (สูตรยังไม่เปลี่ยน) · ปริมาณต่อแท่งอ่านจากชื่อสินค้า “(Volume: 10 ml)” ให้ ถ้าชื่อไม่มีให้กรอกเอง · ช่องว่าง = ใช้ค่าตั้งต้น</dd>
+      <dt>โชว์เฉยๆ vs ใช้จริง</dt><dd>ค่าเริ่มต้นแค่<b>โชว์</b>ตัวเลขต่อ shot ในการ์ด · เลือก “<b>ใช่ — แทนต้นทุนจาก Odoo</b>” แล้วบันทึก → ต้นทุน/หน่วยของ SKU นั้น<b>ทุกหน้า</b> (ตาราง SKU · มูลค่าสต็อก · เสนอซื้อ · โปรพิเศษ · งานพิเศษ · KPI · ผู้ขาย) กลายเป็นต่อ shot พร้อมป้ายส้ม <b>ต่อ shot</b> (ชี้ป้ายเห็นสูตรเต็ม) · หัวหน้ารายละเอียด SKU ยังบอก “แท่งละ ฿…” ไว้คู่กัน</dd>
+      <dt>ข้อควรระวัง</dt><dd>เปิดใช้เฉพาะ SKU ที่<b>หน่วยนับเป็น Shot</b> — ถ้าระบบนับเป็นแท่ง/Unit แล้วใช้ต้นทุนต่อ shot มูลค่าจะต่ำกว่าจริง 16 เท่า (การ์ดเตือนให้) · ต้นทุนต่อแท่งยังมาจาก Odoo ทุกวันตามเดิม ค่าที่ทีมตั้ง (ครั้ง/ml) ไม่ถูก import ทับ</dd>
+    </dl></div>
+
+  <div class="card" id="gbr" style="margin-top:14px"><h3>🏬 การเบิกรายสาขา — demand อยู่ที่ไหน</h3>
+    <p>เมนู <b>🏬 เบิกรายสาขา</b> และการ์ดในหน้า SKU แสดงว่า<b>แต่ละสาขาเบิกของออกไปให้ลูกค้าเท่าไร</b> รายเดือน จาก Odoo โดยตรง</p>
+    <dl class="dl">
+      <dt>ที่มา</dt><dd><code>stock.move.line</code> ที่ปลายทางเป็นลูกค้า — <b>นิยามเดียวกับ "การใช้ต่อเดือน"</b> ที่พิสูจน์กับไฟล์ Master แล้ว
+        แค่แยกเพิ่มตาม location ต้นทาง (= สาขาที่ให้บริการ เช่น <code>CLP-CNI</code>) · <b>รวมทุกสาขา = ยอดใช้ของ SKU</b> ตัวเดียวกับที่ใช้คิด AVG/ROP</dd>
+      <dt>ไม่นับอะไร</dt><dd>การโอนคลัง→สาขา (นั่นคือการเติมสต็อก ไม่ใช่ demand · เคยทดสอบแล้วเพี้ยน 10 เท่า) · การตัดจ่าย/ปรับสต็อก</dd>
+      <dt>ชื่อสาขา</dt><dd><code>รหัสสาขา-ประเภท</code>: CNI คลินิก · HCN Hair · SRN Wellness · LUM Lumie ในสาขา · EKW-* คลังกลาง (เบิกตรงจากคลัง) · TLH-* รพ.</dd>
+      <dt>แนวโน้ม</dt><dd>3 เดือนล่าสุด เทียบ 3 เดือนก่อนหน้า · สีแดง = ขึ้นเกิน +20% (สาขานั้นกำลังใช้มากขึ้น ควรดูว่าของไปถึงทันไหม)</dd>
+      <dt>สัดส่วนของ SKU</dt><dd>สาขานี้กินกี่ % ของยอดใช้ทั้งหมดของ SKU — สูง = สาขานี้คือผู้ใช้หลัก ถ้าสต็อกที่สาขานี้ขาด ยอดรวมจะหายไปด้วย</dd>
+      <dt>อัปเดตเมื่อไร</dt><dd>ทุกครั้งที่บอท Auto_Approve_Odoo ส่ง Master ขึ้นมา (เปิด RUN.bat หรือ AURA ตอน 8 โมง) · ต้องเป็นบอทรุ่น 21 ก.ย. 2569 ขึ้นไป</dd>
+    </dl></div>
+
+  <div class="card" id="gexport" style="margin-top:14px"><h3>⇩ Export หน้านี้ · 📧 ส่งเมล — มีทุกหน้า (มุมขวาล่าง)</h3>
+    <p>ปุ่มลอยมุมขวาล่างมีในทุกหน้ารายงาน (ยกเว้น อัปเดตข้อมูล / ตั้งค่า / คู่มือ) — เอา<b>สิ่งที่เห็นอยู่บนจอตอนนั้น</b>ออกไปได้เลย ไม่ต้องคำนวณใหม่</p>
+    <dl class="dl">
+      <dt>⇩ Export หน้านี้</dt><dd>ได้ไฟล์ Excel <code>dp_&lt;หน้า&gt;_&lt;วันที่&gt;.xlsx</code> ชีต “สรุป” = หัวเรื่อง + ตัวเลขบนไทล์/การ์ด + ตัวกรองที่เปิดอยู่ · ต่อด้วย 1 ชีตต่อ 1 ตาราง (ตามที่กรอง/เรียง/แก้จำนวนไว้ในช่องกรอก) · ตัวเลขเป็นตัวเลขจริง คิดต่อในสูตรได้</dd>
+      <dt>📧 ส่งเมล</dt><dd>ร่างอีเมลข้อความสรุปหน้านั้น (ตัวเลขสำคัญ + ตารางไม่เกิน 40 แถว) ถึงคุณหลุยส์/คุณโอ๊ค (แก้ผู้รับได้) → กด <b>“⇩ Excel ไว้แนบ”</b> ในกล่องเดียวกันแล้ว <b>“เปิดโปรแกรมอีเมล”</b> → แนบไฟล์เองใน Outlook ก่อนส่ง (เว็บส่งอีเมล/แนบไฟล์เองไม่ได้ · ระบบบันทึกไว้ว่าส่งเรื่องอะไรให้ใครเมื่อไร)</dd>
+      <dt>หน้ารายการ SKU / ผู้ขาย</dt><dd>ยังมีปุ่ม “Export CSV” เดิม (คอลัมน์ครบทุกตัวรวมที่ซ่อน) — ปุ่มลอยเอาเฉพาะคอลัมน์ที่โชว์อยู่</dd>
+    </dl></div>
+  <div class="card" id="gai" style="margin-top:14px;border-left:3px solid var(--brand)"><h3>🛒 ให้ AI ช่วยสั่งของ — ทำยังไงทีละขั้น</h3>
+    <p>โมเดลพยากรณ์ (DP-Forecast) คัดให้ว่า <b>ของตัวไหนจะออกจริงและกำลังจะไม่พอ</b> แล้วส่งต่อให้บอทเปิดใบขอซื้อ (PR) ใน Odoo ให้
+      — <b>ทุกขั้นมีคนกด ไม่มีอะไรสั่งซื้อเองอัตโนมัติ</b></p>
+    <ol class="dl" style="padding-left:20px">
+      <li><b>ดูรายตัว</b> — เปิด SKU ไหนก็ได้ จะมีกล่อง <b>“🤖 AI แนะนำให้สั่งตอนนี้”</b> อยู่บนสุด บอกจำนวนที่ควรสั่ง เหตุผล และความมั่นใจ
+        <div class="small muted">กล่องนี้ใช้ค่าพยากรณ์เสมอ แม้สวิตช์ DP-Forecast ในหน้าตั้งค่าจะยังปิด — ตัวเลข “แนะนำสั่ง” ในแถบสรุปด้านบนยังเป็นกฎเดิม กล่องจะบอกให้ว่าต่างกันกี่ %</div></li>
+      <li><b>ทางลัด: กด “🛒 เปิด PR” ที่มุมขวาบนของหน้ารายละเอียด SKU ได้เลย</b> (22 ก.ย. 2569) — ขึ้นกล่องให้ยืนยันจำนวน (ตั้งต้นจาก AI แนะนำ ถ้าไม่มีค่าพยากรณ์ใช้กฎเดิม · ปัด MOQ/ทวีคูณให้) + พิมพ์เหตุผลเพิ่มได้ · เตือนถ้ามีในคิวอยู่แล้ว · ติ๊กของพ่วงที่จะไม่พอ → ส่งเข้า<b>คิวเดียวกัน</b>กับหน้าเสนอซื้อ แล้วข้ามไปขั้นที่ 5 ได้เลย
+        <div class="small muted"><b>📋 รายละเอียดใบ PR</b> (23 ก.ย. 2569) — ในกล่องเดียวกันมีช่อง <b>Urgency / Impact</b> (ตั้งต้น High) · <b>Target date</b> (ตั้งต้น = วันนี้ + Lead time ของ SKU · แก้ให้เร็วขึ้นได้ถ้ารีบ) · <b>Delivery Location</b> (ตั้งต้น EKW-WHS) · <b>Note</b> (ตั้งต้น “สินค้าเร่งด่วนพิเศษ — ต้องการของภายใน …” พิมพ์แก้ได้) → บอทเอาไปใส่บนใบใน Odoo ตามนั้น (วันที่เปิดใบ = วันนี้ · Target date ไปที่ Request Date ของบรรทัด · Note ไปช่องหมายเหตุด้านล่างพร้อมวันที่) · กล่อง “ส่งเข้าคิว” ของหน้าเสนอซื้อก็มีชุดเดียวกัน (Target date ว่าง = แต่ละตัวใช้ วันนี้ + LT ของตัวเอง)</div>
+        <div class="small muted">เหตุผลในคิวจะขึ้นต้นด้วย <code>[หน้า SKU]</code> พร้อมตัวเลขที่มา (AI แนะนำ / กฎเดิม / เหลือใช้กี่วัน / ROP / AVG) และข้อความที่พิมพ์ — ไม่มีอะไรถูกสั่งจนกว่าจะไปกดที่บอทอีกครั้ง</div></li>
+      <li><b>ดูทั้งภาพ</b> — เมนู <b>“เสนอซื้อ (AI)”</b> รวมทุกตัวที่ AI เสนอ แบ่งเป็น <span class="chip lv-red">วิกฤต</span> <span class="chip lv-orange">ระวัง</span> <span class="chip lv-yellow">เฝ้าดู</span> กดที่ไทล์เพื่อกรอง</li>
+      <li><b>เลือกและแก้จำนวน</b> — ติ๊กรายการที่จะสั่ง แก้ตัวเลขในช่อง “จำนวนที่จะสั่ง” ได้ตามใจ (ระบบบอกให้ว่าเท่ากับกี่ขวด/กี่ทิป)</li>
+      <li><b>ส่งเข้าคิว</b> — กดปุ่มด้านล่าง “ส่งเข้าคิวให้บอทเปิด PR” <span class="small muted">(ยังไม่มีอะไรเกิดขึ้นใน Odoo)</span></li>
+      <li><b>เปิด PR — บอททำให้เอง</b> (ตั้งแต่ 22 ก.ย. 2569) — ถ้า RUN.bat เปิดอยู่ บอทเช็คคิวทุก 1 นาที แล้ว<b>เปิดใบขอซื้อ + ส่งขออนุมัติ</b>ให้ทันที (แถวหนึ่งเปิดได้ครั้งเดียว ไม่ซ้ำ) · ปิดโหมดนี้ได้ที่ <code>config.yaml → pr_queue.auto_create: false</code> แล้วกดปุ่ม “🛒 เปิดใบ + ส่งขออนุมัติ” ในบอทเองเหมือนเดิม
+        <div class="small muted">แถวที่บอทลองแล้วไม่ผ่าน (เช่น หาสินค้าใน Odoo ไม่เจอ) จะขึ้นสถานะ “ล้มเหลว” พร้อมหมายเหตุที่แท็บคิว — แก้แล้วส่งเข้าคิวใหม่ หรือกดปุ่มในบอทเอง</div></li>
+      <li><b>ดูผล</b> — เลขที่ PR จะกลับมาโชว์ที่แท็บ <b>“คิวที่ส่งไปแล้ว”</b> ของหน้าเสนอซื้อ · บอทส่งใบขออนุมัติต่อให้แล้ว (action_send_request) จึงไปโผล่ในแท็บ <b>“รอ approve”</b> ของบอทให้กด Approve ตามปกติ</li>
+    </ol>
+    <p class="small muted" style="margin-bottom:0">PR ที่ได้เป็น <b>ร่าง (draft)</b> ยังต้องผ่านการอนุมัติตามปกติเหมือนใบที่พิมพ์เอง · AI ไม่เสนอของกลุ่ม
+      “กระโดด/แกว่ง” และของที่มีประวัติใช้น้อยกว่า 6 เดือน เพราะการทดสอบย้อนหลังบอกว่าพยากรณ์กลุ่มนั้นไม่แม่น</p>
+  </div>
+  <div class="card" id="g9" style="margin-top:14px"><h3>⇪ อัปเดตข้อมูล</h3><p><b>ไม่ต้องทำอะไร</b> — ข้อมูลอัปเดตเองทุกครั้งที่เปิดโปรแกรม Auto_Approve_Odoo · เมนู "อัปเดตข้อมูล" ถูกเอาออกจากแถบด้านซ้ายแล้ว (17 ก.ย. 2569) ทางสำรองย้ายไปอยู่ที่หน้า <b>"ตั้งค่า"</b> → ปุ่ม "เปิดหน้านำเข้าจากไฟล์" เผื่อ Odoo ล่มหรืออยากย้อนข้อมูลเก่า · ค่าที่ทีมตั้งเฉพาะ SKU, status, หมายเหตุ, รูปภาพ จะไม่หายเมื่ออัปเดตข้อมูลจาก Odoo — แต่<b>การนำเข้าไฟล์ Excel เขียนทับทั้งแถว</b> รวมถึง Class/MOQ/หมายเหตุ ที่เพิ่งแก้ในเว็บ</p></div>`;
+  // การ์ดตัวเลขของโมเดลต้องใช้ผล backtest — โหลดทีหลังแล้วค่อยเติมเข้าไป
+  // (ตัวสำรองที่ฝังมากับเว็บโหลดได้เองโดยไม่ต้องพึ่ง /api/kpi — ดูคอมเมนต์ที่ loadKpi)
+  (async () => {
+    await fillBundledMetrics();
+    try { await loadKpi(); } catch (e) { /* ไม่มีของสดก็ใช้ตัวสำรอง */ }
+    // ผลรายตัว (มัธยฐาน / ชนะ naive กี่ตัว) อยู่ในไฟล์คนละตัวกับ metrics.json — ไม่มีก็ยังโชว์การ์ดได้ แค่ขาดแถวรายตัว
+    let sk = null;
+    try { sk = btSkuStats(await loadBtDetail()); } catch (e) { /* ไม่มีไฟล์ detail ก็ข้ามไป */ }
+    const box = $('#gmlStats', el);
+    if (box && document.body.contains(box)) box.innerHTML = mlCardStats(sk);
+  })();
+}
+
+// ถ้ามี pr_eta (วันที่ Odoo คำนวณ/ยืนยันจริง จาก sync PO) ใช้ตรงๆ เลย แม่นกว่าเพราะไม่ต้องพึ่ง lt_days ทั่วไปของ SKU
+// ถ้าไม่มี (ยังไม่เคย sync จาก Odoo หรือเพิ่ง import Excel ทับมาใหม่) กลับไปประมาณจาก pr_date (วันที่สั่ง) + lead time เหมือนเดิม
+function etaOf(x) {
+  if (x.it.pr_eta) { const d = new Date(x.it.pr_eta); if (!isNaN(d)) return x.it.pr_eta.slice(0, 10); }
+  if (!x.it.pr_date) return null; const d = new Date(x.it.pr_date); if (isNaN(d)) return null; return new Date(d.getTime() + (x.r.lt || 0) * 86400000).toISOString().slice(0, 10);
+}
+// สถานะ "ของควรมาส่งวันไหน" ของ PO ที่ยังค้างอยู่จริง (มี PO Outstanding > 0) — ใช้ทำ auto-detect เกินกำหนด/ใกล้ครบกำหนด
+// คืน null ถ้าไม่มี PO ค้างจริง หรือไม่มีวันที่สั่งให้คำนวณ (กันไม่ให้ PO เก่าที่ของมาแล้วค้างเป็น "เกินกำหนด" ตลอดไป)
+function poDueInfo(it, r) {
+  if (!(r.po > 0)) return null;
+  const eta = etaOf({ it, r });
+  if (!eta || !S.asOf) return null;
+  const days = Math.round((new Date(eta) - new Date(S.asOf)) / 86400000);
+  return { eta, days, late: days < 0 };
+}
+// "คาดว่าของเข้า" สำหรับการ์ดสต็อกตามที่เก็บ (22 ก.ย. 2569) — เจ้าของถาม "เช็ควันที่ของเข้าคลังได้ไหม ถ้าไม่มีเอาวัน PO + LT ก็ได้ และบอกว่ามาจากการคำนวณแบบนี้"
+//   src = 'odoo' : it.pr_eta — Expected Arrival ของบรรทัด PO ใน Odoo (purchase.order.line.date_planned) ที่บอทส่งมาผ่าน /api/import/po-dates
+//   src = 'calc' : ไม่มี pr_eta → วันที่สั่ง (pr_date) + Lead time ของ SKU (r.lt) — เป็นค่าประมาณ ต้องบอกผู้ใช้ตรงๆ ว่าคำนวณ
+//   ต่างจาก poDueInfo() ตรงที่ไม่บังคับว่าต้องมี PO ค้าง (การ์ดนี้ให้ดูใบล่าสุดได้เสมอ แต่จะติดป้าย "ไม่มี PO ค้างแล้ว" ถ้า r.po = 0)
+function poEtaInfo(it, r) {
+  const eta = etaOf({ it, r }); if (!eta) return null;
+  const src = (it.pr_eta && !isNaN(new Date(it.pr_eta))) ? 'odoo' : 'calc';
+  const base = S.asOf ? new Date(S.asOf) : new Date();
+  const days = Math.round((new Date(eta) - base) / 86400000);
+  return { eta, src, days, late: days < 0, lt: r.lt || 0, outstanding: r.po > 0 };
+}
+function poEtaCell(it, r) {
+  const e = poEtaInfo(it, r);
+  if (!e) return r.po > 0 ? `<div title="มี PO ค้างส่งใน Odoo แต่ dp ยังไม่ได้รับเลขใบ/วันที่ของใบนั้น — จะมาพร้อมรอบส่งวันที่ PO ของบอท (RUN.bat)">คาดว่าของเข้า<b class="muted">ยังไม่มีวันที่</b><span class="small muted">รอบอทส่งวันที่ PO</span></div>` : '';
+  const when = e.days < 0 ? `เลยมาแล้ว ${fmt(-e.days)} วัน` : e.days === 0 ? 'วันนี้' : `อีก ${fmt(e.days)} วัน`;
+  const srcTxt = e.src === 'odoo' ? 'จาก Odoo' : `คำนวณ: สั่ง + LT ${fmt(e.lt)} วัน`;
+  const color = !e.outstanding ? 'var(--muted)' : e.late ? 'var(--critical)' : 'var(--blue)';
+  const tip = e.src === 'odoo' ? `วันที่ Odoo คาดว่าของเข้า (Expected Arrival ของบรรทัด PO) — บอท Auto_Approve_Odoo ส่งมาให้ทุกวัน`
+    : `Odoo ยังไม่ได้ส่งวันที่ของใบนี้มา จึงประมาณจาก วันที่สั่ง ${fmtDate(it.pr_date)} + Lead time ${fmt(e.lt)} วัน = ${fmtDate(e.eta)}`;
+  return `<div id="drEta" data-src="${e.src}" title="${esc(tip)}">คาดว่าของเข้า <span class="tag ${e.src === 'odoo' ? 'tag-po' : 'tag-warn'}" style="font-size:10px">${e.src === 'odoo' ? 'Odoo' : 'คำนวณ'}</span><b style="color:${color}">${fmtDate(e.eta)}</b><span class="small muted">${when} · ${srcTxt}${e.outstanding ? '' : ' · ไม่มี PO ค้างแล้ว'}</span></div>`;
+}
+function poEtaNote(it, r) {
+  const e = poEtaInfo(it, r);
+  if (!e && !(r.po > 0)) return '';
+  let t;
+  if (!e) t = `มี PO ค้างส่ง ${fmt(r.po)} ${esc(it.uom || '')} (จาก purchase.order.line ใน Odoo) แต่ยังไม่มีเลขใบ/วันที่ — บอทส่ง "วันที่ PO" ให้ทุกวันตอนเปิด RUN.bat (เฉพาะใบที่ยืนยันแล้วและยังไม่รับของ)`;
+  else if (e.src === 'odoo') t = `<b>ที่มาของวันที่:</b> Odoo › ใบสั่งซื้อ ${esc(it.pr_po || '')} › Expected Arrival (date_planned) ของบรรทัดสินค้านี้ — บอทเลือกใบที่ของจะเข้า<b>เร็วที่สุด</b>ถ้ามีหลายใบ · สั่ง ${fmtDate(it.pr_date)} → คาดเข้า ${fmtDate(e.eta)}${e.outstanding ? '' : ' · ตอนนี้ไม่มี PO ค้างแล้ว (ของน่าจะเข้าครบ) เลขใบจึงเป็นใบเก่าที่ค้างอยู่ในระบบ'}`;
+  else t = `<b>ที่มาของวันที่:</b> <u>คำนวณ</u> = วันที่สั่ง ${fmtDate(it.pr_date)} + Lead time ของ SKU ${fmt(e.lt)} วัน = <b>${fmtDate(e.eta)}</b> — เพราะ Odoo ยังไม่ได้ส่งวันที่คาดเข้าของใบ ${esc(it.pr_po || '')} มา (เกิดได้ 3 กรณี: ใบยังเป็น RFQ ไม่ยืนยัน · รับของครบแล้ว · หรือเลขใบมาจากไฟล์ Master ที่ทีมกรอกเอง) · ถ้าใบนี้ยืนยันใน Odoo แล้ว วันที่จริงจะมาแทนเองหลังบอทส่งรอบถัดไป`;
+  return `<p class="small muted" id="drEtaNote" style="margin:8px 0 0">${t}</p>`;
+}
+
+// KPI "ของในคลังน้อยกว่าการใช้" (ทีมขอไว้ 3 ก.ย. 2569) — เทียบกับ **คลังหลักเท่านั้น** (SOH WHS = EKW + TLH)
+// ตามที่เจ้าของเลือก ไม่นับของที่สาขา/PHM เพราะของที่สาขาเบิกกลับมาใช้ที่คลังไม่ได้ในทางปฏิบัติ
+//   avgGap = ของในคลังไม่พอแม้แต่การใช้เฉลี่ย 1 เดือน (เร่งด่วนกว่า)
+//   maxGap = ของในคลังไม่พอถ้าเจอเดือนที่ใช้เยอะสุดในช่วงที่ดู (เผื่อเดือนพีค) — maxGap ครอบ avgGap เสมอ เพราะ MAX ≥ AVG
+function usageGap(r) {
+  const soh = r.sohMain;
+  const avgGap = r.avg > 0 && soh < r.avg;
+  const maxGap = r.stats.max > 0 && soh < r.stats.max;
+  return { soh, avgGap, maxGap, any: avgGap || maxGap };
+}
+
+
+// ============================================================
+//  SUBSTITUTES (สินค้าทดแทน) — group editor in drawer
+// ============================================================
+function similarCandidates(row) {
+  const base = String(row.it.name || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/\[.*?\]/g, ' ').replace(/[^a-z0-9ก-๙ ]/g, ' ').split(/\s+/).filter(w => w.length > 2);
+  if (!base.length) return [];
+  const key = base.slice(0, 2).join(' ');
+  return S.rows.filter(y => y.it.code !== row.it.code && String(y.it.name || '').toLowerCase().includes(key)).slice(0, 6);
+}
+function renderSubs(row) {
+  const box = $('#drSubs'); if (!box) return;
+  const it = row.it; const r = row.r;
+  let members = (it.grp && S.groups[it.grp]) ? S.groups[it.grp].filter(y => y.it.code !== it.code).map(y => y.it.code) : [];
+  const draw = () => {
+    const rows = members.map(c => S.rows.find(y => y.it.code === c)).filter(Boolean);
+    const r = (S.rows.find(y => y.it.code === it.code) || row).r;
+    const pool = r.pool;
+    box.innerHTML = `<h3>🔁 สินค้าทดแทน <span class="small muted">(ใช้แทนกันได้ → นับความต้องการและสต็อกรวมกัน)</span></h3>
+      ${pool ? `<div class="callout ${pool.level === 'green' ? 'ok' : pool.level === 'red' ? 'crit' : 'warn'}" style="margin-bottom:8px">รวมกลุ่ม ${pool.n} SKU: ใช้ ${fmt(pool.avg)}/เดือน · คงเหลือรวม <b>${fmt(pool.available)}</b>${pool.po ? ` (+PO ${fmt(pool.po)})` : ''} → เหลือใช้ <b>${pool.covDays === null ? '∞' : pool.covDays + ' วัน'}</b> ${chip(pool.level)} <span class="small muted">· ตัวเดี่ยว: ${chip(r.ownLevel)}</span>${r.pooled ? ' <span class="small">→ ระบบใช้ผลรวมกลุ่มให้สี/Status</span>' : ''}</div>` : ''}
+      <div class="list">${rows.map(y => `<div class="list-row"><div><div class="t">${esc(y.it.name)}</div><div class="m">${esc(y.it.code)} · ${esc(y.it.whs)} · ใช้ ${fmt(y.r.avg)}/ด. · คงเหลือ ${fmt(y.r.available)} ${chip(y.r.ownLevel || y.r.level)}</div></div>${isPlanner() ? `<button class="btn btn-sm btn-ghost btn-danger" data-rm="${esc(y.it.code)}">×</button>` : ''}</div>`).join('') || '<span class="small muted">ยังไม่ได้กำหนดสินค้าทดแทน</span>'}</div>
+      ${isPlanner() ? `<div style="margin-top:10px;position:relative"><input type="search" id="subQ" placeholder="พิมพ์ค้นหา SKU ที่ใช้แทนกันได้ เช่น botox, gauze 4x4…" style="width:100%"><div id="subList" class="sub-list"></div></div>
+      <div class="form-actions"><span class="small muted" style="margin-right:auto" id="subHint"></span><button class="btn btn-primary" id="subSave" type="button">💾 บันทึกกลุ่มทดแทน</button></div>` : ''}`;
+    if (!isPlanner()) return;
+    const list = $('#subList'); const q = $('#subQ');
+    const show = (cands, label) => { list.innerHTML = (label ? `<div class="small muted" style="padding:4px 8px">${label}</div>` : '') + cands.filter(y => !members.includes(y.it.code)).map(y => `<div class="sub-item" data-add="${esc(y.it.code)}"><b>${esc(y.it.code)}</b> ${esc(y.it.name)} <span class="muted">· ${esc(y.it.whs)} · เหลือ ${fmt(y.r.available)}</span></div>`).join('') || '<div class="small muted" style="padding:4px 8px">ไม่พบ</div>'; $$('.sub-item', list).forEach(d => d.onclick = () => { members.push(d.dataset.add); draw(); }); };
+    const sim = similarCandidates(row); if (sim.length) show(sim, 'ชื่อคล้ายกัน — อาจใช้แทนกันได้:');
+    q.oninput = () => { const v = q.value.trim().toLowerCase(); if (!v) { list.innerHTML = ''; return; } show(S.rows.filter(y => y.it.code !== it.code && `${y.it.code} ${y.it.name}`.toLowerCase().includes(v)).slice(0, 10)); };
+    $$('[data-rm]', box).forEach(b => b.onclick = () => { members = members.filter(c => c !== b.dataset.rm); draw(); });
+    $('#subSave').onclick = async () => {
+      try {
+        const res = await api(`/api/items/${encodeURIComponent(it.company || 'SLC')}/${it.whs}/${it.code}/subs`, { method: 'PUT', body: { codes: members } });
+        const gid = res.group; const all = [it.code, ...members]; const oldG = it.grp;
+        for (const y of S.rows) { if (all.includes(y.it.code)) y.it.grp = gid; else if (oldG && y.it.grp === oldG) y.it.grp = null; }
+        recompute(); toast('บันทึกกลุ่มทดแทนแล้ว ✓'); renderSummary(it, S.rows.find(y => y.it.code === it.code).r, it.manual_status); draw();
+      } catch (e) { toast('บันทึกไม่สำเร็จ: ' + e.message); }
+    };
+  };
+  draw();
+}

@@ -1,0 +1,293 @@
+// ============================================================
+//  Demand Planning calculation engine (shared: Worker + Browser)
+//  Pure functions — no I/O. Same code runs server-side and client-side
+//  so numbers on screen == numbers in API.
+// ============================================================
+
+export const DEFAULT_SETTINGS = {
+  avgMethod: 'mean',        // mean | weighted | trimmed | median | max3
+  avgWindow: 12,            // months used for average (last N closed months)
+  excludeZeroMonths: false, // ignore months with 0 usage when averaging (for intermittent items)
+  safetyMethod: 'days',     // days | stat
+  safetyDays: 30,           // safety stock expressed as days of demand (when safetyMethod = days)
+  serviceLevel: 0.95,       // used when safetyMethod = stat
+  reviewDays: 30,           // review period / ordering cycle (days) → order-up-to level
+  maxMonths: 6,             // above this coverage = overstock (blue)
+  includeBranch: true,      // count branch / clinic stock as available
+  includePO: false,         // colour is based on on-hand only (conservative). PO shown separately.
+  subtractExpiring: false,  // subtract near-expired qty from available stock
+  spikeRatio: 1.5,          // last month > ratio × avg  => spike ; < 1/ratio => drop
+  minQty: null,             // planner min (optional) – overrides ROP when higher
+  maxQty: null,             // planner max (optional) – caps order-up-to level
+  ltDays: null,             // override lead time (days); null = use sheet LT
+  poolSubs: true,           // when a SKU has substitutes, colour/status use the pooled group (Σ demand vs Σ stock)
+  // --- DP-Forecast (โมเดล ML · 17 ก.ย. 2569) — ปิดไว้ก่อนโดยตั้งใจ ให้รันคู่กับ AVG เดิมจนกว่าเจ้าของจะมั่นใจ ---
+  useForecast: false,       // ใช้ item.fc_next (ค่าพยากรณ์เดือนหน้า) แทนค่าเฉลี่ยย้อนหลัง
+  useForecastSafety: false, // ใช้ item.fc_mult (ตัวคูณ conformal) คิด safety stock แทน safetyDays ตายตัว
+  forecastSafetyCap: 60,    // เพดาน safety เป็นวัน — กันเคสของที่ประวัติขาดๆ หายๆ แล้วตัวคูณพุ่งถึง 6 เท่า
+};
+
+export const Z_TABLE = { 0.8: 0.84, 0.85: 1.04, 0.9: 1.28, 0.95: 1.65, 0.975: 1.96, 0.98: 2.05, 0.99: 2.33 };
+
+export const LEVELS = {
+  red:    { key: 'red',    label: 'วิกฤต',     color: '#e0475b', order: 0 },
+  orange: { key: 'orange', label: 'ระวัง',     color: '#f07b4f', order: 1 },
+  yellow: { key: 'yellow', label: 'เฝ้าดู',    color: '#f2b31c', order: 2 },
+  green:  { key: 'green',  label: 'ไว้ใจได้',  color: '#12a36b', order: 3 },
+  blue:   { key: 'blue',   label: 'สต็อกเกิน', color: '#7b5fd8', order: 4 },
+  grey:   { key: 'grey',   label: 'ไม่เคลื่อนไหว', color: '#8fa4aa', order: 5 },
+};
+
+export const STATUS_LABEL = {
+  PLAN: 'PLAN — ต้องสั่ง',
+  WAIT_PO: 'รอส่ง — PO อยู่ระหว่างทาง',
+  OK: 'OK',
+  OVER: 'OVER — สต็อกเกิน',
+  DEAD: 'DEAD — มีของแต่ไม่ใช้',
+  NONE: '—',
+};
+
+const num = v => (v === null || v === undefined || v === '' || isNaN(+v)) ? 0 : +v;
+const round = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
+
+export function mergeSettings(global, sku) {
+  const g = { ...DEFAULT_SETTINGS, ...(global || {}) };
+  const s = sku || {};
+  for (const k of Object.keys(s)) {
+    if (s[k] === null || s[k] === undefined || s[k] === '') continue;
+    g[k] = s[k];
+  }
+  return g;
+}
+
+// ---------- averaging ----------
+export function computeAverage(series, cfg) {
+  // series: array of monthly qty oldest -> newest (already limited to closed months)
+  let win = series.slice(-Math.max(1, cfg.avgWindow | 0));
+  let vals = cfg.excludeZeroMonths ? win.filter(v => v > 0) : win.slice();
+  if (!vals.length) return 0;
+  switch (cfg.avgMethod) {
+    case 'weighted': { // linear weights, newest heaviest
+      let sw = 0, s = 0;
+      vals.forEach((v, i) => { const w = i + 1; sw += w; s += v * w; });
+      return s / sw;
+    }
+    case 'trimmed': { // drop single highest & lowest when >= 4 points
+      if (vals.length >= 4) {
+        const sorted = vals.slice().sort((a, b) => a - b).slice(1, -1);
+        return sorted.reduce((a, b) => a + b, 0) / sorted.length;
+      }
+      return vals.reduce((a, b) => a + b, 0) / vals.length;
+    }
+    case 'median': {
+      const s = vals.slice().sort((a, b) => a - b); const m = s.length >> 1;
+      return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+    }
+    case 'max3': { // average of 3 highest months (aggressive / safety-first)
+      const s = vals.slice().sort((a, b) => b - a).slice(0, 3);
+      return s.reduce((a, b) => a + b, 0) / s.length;
+    }
+    default:
+      return vals.reduce((a, b) => a + b, 0) / vals.length;
+  }
+}
+
+// ---------- demand pattern analytics ----------
+export function analyzeSeries(series, cfg) {
+  const win = series.slice(-Math.max(1, cfg.avgWindow | 0));
+  const n = win.length;
+  const mean = n ? win.reduce((a, b) => a + b, 0) / n : 0;
+  const variance = n > 1 ? win.reduce((a, v) => a + (v - mean) ** 2, 0) / (n - 1) : 0;
+  const std = Math.sqrt(variance);
+  const cv = mean > 0 ? std / mean : 0;
+  // linear regression slope (units / month)
+  let slope = 0;
+  if (n >= 3) {
+    const xm = (n - 1) / 2;
+    let sxy = 0, sxx = 0;
+    win.forEach((v, i) => { sxy += (i - xm) * (v - mean); sxx += (i - xm) ** 2; });
+    slope = sxx ? sxy / sxx : 0;
+  }
+  // trend % = average of last 3 months vs average of first 3 months in the window (intuitive for planners)
+  const k = Math.min(3, Math.max(1, Math.floor(n / 2)));
+  const first = win.slice(0, k).reduce((a, b) => a + b, 0) / k;
+  const lastK = win.slice(-k).reduce((a, b) => a + b, 0) / k;
+  let trendPct = first > 0 ? (lastK - first) / first * 100 : (lastK > 0 ? 300 : 0);
+  trendPct = Math.max(-100, Math.min(300, trendPct));
+  const zeroMonths = win.filter(v => v <= 0).length;
+  const nonZero = n - zeroMonths;
+  const adi = nonZero ? n / nonZero : Infinity;           // average demand interval
+  const last = n ? win[n - 1] : 0;
+  const prev = n > 1 ? win[n - 2] : 0;
+  const lastRatio = mean > 0 ? last / mean : 0;
+  let pattern = 'none';
+  if (mean > 0) {
+    const cv2 = cv * cv;
+    if (adi < 1.32 && cv2 < 0.49) pattern = 'smooth';
+    else if (adi >= 1.32 && cv2 < 0.49) pattern = 'intermittent';
+    else if (adi < 1.32 && cv2 >= 0.49) pattern = 'erratic';
+    else pattern = 'lumpy';
+  }
+  let trend = 'flat';
+  if (mean > 0 && n >= 3) {
+    if (trendPct > 20) trend = 'up'; else if (trendPct < -20) trend = 'down';
+  }
+  let spike = 'none';
+  if (mean > 0 && n >= 3) {
+    if (lastRatio >= cfg.spikeRatio) spike = 'spike';
+    else if (last <= 0 && prev > 0) spike = 'stop';
+    else if (lastRatio <= 1 / cfg.spikeRatio) spike = 'drop';
+  }
+  const max = n ? Math.max(...win) : 0, min = n ? Math.min(...win) : 0;
+  return { n, mean: round(mean, 2), std: round(std, 2), cv: round(cv, 2), slope: round(slope, 2), trendPct: round(trendPct, 0),
+           zeroMonths, adi: adi === Infinity ? null : round(adi, 2), pattern, trend, spike, last, prev, lastRatio: round(lastRatio, 2), max, min };
+}
+
+export const PATTERN_LABEL = {
+  smooth: 'สม่ำเสมอ (Smooth)', intermittent: 'ใช้เป็นช่วงๆ (Intermittent)', erratic: 'แกว่งแรง (Erratic)', lumpy: 'กระโดด (Lumpy)', none: 'ไม่มีการใช้',
+};
+
+// ---------- main evaluation ----------
+/**
+ * item: row from items table
+ * series: monthly usage oldest -> newest (closed months only)
+ * cfg: merged settings
+ * asOf: Date
+ */
+export function evaluate(item, series, cfg, asOf = new Date()) {
+  const avgHist = computeAverage(series, cfg);
+  // ค่าพยากรณ์จากโมเดล ML ใช้แทนค่าเฉลี่ยย้อนหลังได้ (ต้องเปิดสวิตช์ที่หน้าตั้งค่า และ SKU นั้นต้องมีค่าจริง)
+  const fc = (item.fc_next === null || item.fc_next === undefined || isNaN(+item.fc_next)) ? null : +item.fc_next;
+  const useFc = !!cfg.useForecast && fc !== null;
+  const avg = useFc ? fc : avgHist;
+  const daily = avg / 30;
+  const stats = analyzeSeries(series, cfg);
+  const lt = cfg.ltDays !== null && cfg.ltDays !== undefined ? num(cfg.ltDays) : num(item.lt_days);
+
+  // stock by location — main = warehouse (EKW) + hospital (TLH) ; branch = Branch + TLH-Branch + PHM
+  // (each import layout zeroes the columns that don't apply to the row, so summing is safe for both layouts)
+  const sohMain = num(item.soh_ekw) + num(item.soh_tlh);
+  const sohBranch = num(item.soh_branch) + num(item.soh_tlh_branch) + num(item.soh_phm);
+  const sohAll = sohMain + sohBranch;
+  const expQty = num(item.exp_qty);
+  const po = num(item.po_out_ekw) + num(item.po_out_tlh);
+
+  let available = cfg.includeBranch ? sohAll : sohMain;
+  if (cfg.subtractExpiring) available = Math.max(0, available - expQty);
+  const position = available + po;   // inventory position
+
+  const covDays = daily > 0 ? available / daily : (available > 0 ? Infinity : 0);
+  const covDaysPO = daily > 0 ? position / daily : (position > 0 ? Infinity : 0);
+
+  // safety stock
+  let safety = 0, safetyDaysEff = 0;
+  if (cfg.safetyMethod === 'stat') {
+    const z = Z_TABLE[cfg.serviceLevel] ?? 1.65;
+    const sigmaDaily = stats.std / Math.sqrt(30);
+    safety = z * sigmaDaily * Math.sqrt(Math.max(lt, 1));
+    safetyDaysEff = daily > 0 ? safety / daily : 0;
+  } else if (cfg.useForecastSafety && item.fc_mult && +item.fc_mult > 1 && daily > 0) {
+    // เผื่อจากการกระจายตัวของความคลาดเคลื่อนจริงของโมเดล (conformal) แทนการตั้งเป็นจำนวนวันเท่ากันทุกตัว
+    safety = Math.min((+item.fc_mult - 1) * daily * Math.max(lt, 1), daily * num(cfg.forecastSafetyCap || 60));
+    safetyDaysEff = safety / daily;
+  } else {
+    safetyDaysEff = num(cfg.safetyDays);
+    safety = daily * safetyDaysEff;
+  }
+  let rop = daily * lt + safety;                          // reorder point (units)
+  if (cfg.minQty !== null && cfg.minQty !== undefined && num(cfg.minQty) > rop) rop = num(cfg.minQty);
+  let orderUpTo = daily * (lt + num(cfg.reviewDays)) + safety;   // target level
+  if (cfg.maxQty !== null && cfg.maxQty !== undefined && num(cfg.maxQty) > 0) orderUpTo = Math.min(orderUpTo, num(cfg.maxQty));
+  const ropDays = daily > 0 ? rop / daily : 0;
+
+  // thresholds in days (user rule: red < LT ; orange < LT + safety ; yellow < LT + safety + review ; green)
+  const redDays = lt;
+  const orangeDays = lt + safetyDaysEff;
+  const yellowDays = lt + safetyDaysEff + num(cfg.reviewDays);
+  const basisDays = cfg.includePO ? covDaysPO : covDays;
+
+  function levelOf(days) {
+    if (avg <= 0) return 'grey';
+    if (days < redDays) return 'red';
+    if (days < orangeDays) return 'orange';
+    if (days < yellowDays) return 'yellow';
+    if (days > num(cfg.maxMonths) * 30) return 'blue';
+    return 'green';
+  }
+  const level = levelOf(basisDays);
+  const levelPO = levelOf(covDaysPO);
+
+  // suggested quantities
+  let suggestQty = 0, minToGreen = 0, capped = false;
+  if (avg > 0) {
+    suggestQty = Math.max(0, orderUpTo - position);
+    minToGreen = Math.max(0, daily * orangeDays - position);
+    if (suggestQty > 0) {
+      const moq = num(item.moq), mult = num(item.mult);
+      if (moq > 0 && suggestQty < moq) suggestQty = moq;
+      if (mult > 0) suggestQty = Math.ceil(suggestQty / mult) * mult;
+      const cap = num(item.whs_max) || num(item.capacity);
+      if (cap > 0 && position + suggestQty > cap) { suggestQty = Math.max(0, cap - position); capped = true; }
+      suggestQty = Math.ceil(suggestQty);
+    }
+  }
+
+  // auto status
+  let status = 'OK';
+  if (avg <= 0) status = available > 0 ? 'DEAD' : 'NONE';
+  else if (level === 'red' || level === 'orange') status = (po > 0 && (levelPO === 'green' || levelPO === 'yellow' || levelPO === 'blue')) ? 'WAIT_PO' : 'PLAN';
+  else if (level === 'yellow') status = po > 0 ? 'WAIT_PO' : (suggestQty > 0 ? 'PLAN' : 'OK');
+  else if (level === 'blue') status = 'OVER';
+
+  const runOut = daily > 0 && isFinite(covDays) ? new Date(asOf.getTime() + covDays * 86400000) : null;
+  const daysToROP = daily > 0 ? (available - rop) / daily : null;
+  const orderBy = daysToROP !== null ? new Date(asOf.getTime() + Math.max(0, daysToROP) * 86400000) : null;
+
+  // deviation vs sheet & planner
+  const sheetStatus = String(item.sheet_status || '').toUpperCase().replace('*', '').trim();
+  const sheetNorm = sheetStatus.startsWith('PLAN') ? 'PLAN' : sheetStatus.startsWith('รอส่ง') ? 'WAIT_PO' : sheetStatus === 'OK' ? 'OK' : sheetStatus || null;
+  const mismatch = sheetNorm && avg > 0 && (
+    (status === 'PLAN' && sheetNorm === 'OK') || (status === 'OK' && sheetNorm === 'PLAN'));
+
+  const value = num(item.cost) * available;
+  const suggestValue = num(item.cost) * suggestQty;
+
+  return {
+    avg: round(avg, 1), daily: round(daily, 3), lt,
+    avgSrc: useFc ? 'forecast' : 'history', avgHist: round(avgHist, 1), fc,   // เก็บทั้ง 2 ค่าไว้เสมอ เพื่อให้เทียบกันได้ในหน้าจอ
+    safetySrc: (cfg.safetyMethod === 'stat') ? 'stat' : (cfg.useForecastSafety && item.fc_mult && +item.fc_mult > 1 && daily > 0 ? 'forecast' : 'days'),
+    sohMain, sohBranch, sohAll, expQty, po, available, position,
+    covDays: isFinite(covDays) ? round(covDays, 0) : null, covMonths: isFinite(covDays) ? round(covDays / 30, 1) : null,
+    covDaysPO: isFinite(covDaysPO) ? round(covDaysPO, 0) : null, covMonthsPO: isFinite(covDaysPO) ? round(covDaysPO / 30, 1) : null,
+    safety: round(safety, 1), safetyDays: round(safetyDaysEff, 0), rop: round(rop, 1), ropDays: round(ropDays, 0),
+    orderUpTo: round(orderUpTo, 1), redDays, orangeDays: round(orangeDays, 0), yellowDays: round(yellowDays, 0),
+    level, levelPO, status, sheetNorm, mismatch: !!mismatch,
+    suggestQty, minToGreen: Math.ceil(minToGreen), capped,
+    runOut: runOut ? runOut.toISOString().slice(0, 10) : null,
+    orderBy: orderBy ? orderBy.toISOString().slice(0, 10) : null,
+    daysToROP: daysToROP !== null && isFinite(daysToROP) ? round(daysToROP, 0) : null,
+    value: round(value, 0), suggestValue: round(suggestValue, 0),
+    stats,
+  };
+}
+
+// seasonal index per calendar month across a list of series rows {months:[ym], values:[]}
+export function seasonalIndex(rows) {
+  const sum = Array(12).fill(0), cnt = Array(12).fill(0);
+  for (const r of rows) {
+    const mean = r.values.reduce((a, b) => a + b, 0) / (r.values.length || 1);
+    if (mean <= 0) continue;
+    r.months.forEach((ym, i) => { const m = +ym.slice(5, 7) - 1; sum[m] += r.values[i] / mean; cnt[m]++; });
+  }
+  return sum.map((s, i) => cnt[i] ? round(s / cnt[i], 2) : null);
+}
+
+// ABC by value share (A: top 80%, B: next 15%, C: rest)
+export function abcClassify(list, valueKey) {
+  const sorted = list.filter(x => x[valueKey] > 0).sort((a, b) => b[valueKey] - a[valueKey]);
+  const total = sorted.reduce((a, x) => a + x[valueKey], 0);
+  let cum = 0; const out = new Map();
+  for (const x of sorted) { cum += x[valueKey]; const p = cum / total; out.set(x, p <= 0.8 ? 'A' : p <= 0.95 ? 'B' : 'C'); }
+  return out;
+}
+export function xyzOf(cv) { return cv < 0.5 ? 'X' : cv < 1 ? 'Y' : 'Z'; }

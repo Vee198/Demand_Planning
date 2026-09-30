@@ -1,0 +1,1924 @@
+# CLAUDE.md — Demand Planning Dashboard (SLC)
+
+คำแนะนำสำหรับ Claude / Claude Code เมื่อทำงานในโปรเจกต์นี้ อ่านไฟล์นี้ก่อนแก้อะไร
+
+## โปรเจกต์นี้คืออะไร
+เว็บแอปให้ทีม Demand Planning ของ SLC (คลินิกความงาม) ดูว่า SKU ไหนต้องสั่งซื้อ เท่าไร เมื่อไร แทนการไล่ดูทีละแถวในไฟล์ Excel "Master (new UOM) #2" บน SharePoint
+เจ้าของโปรเจกต์: Veerachai (vee.vs@slc-group.com) · ผู้ใช้จริง: น้องทีม Demand Planning (planner) และทีมอื่น (viewer)
+
+## 🚨 โหมดใช้งานจริง (30 ก.ย. 2569): **รันในเครื่องเจ้าของเท่านั้น — เลิกใช้ Cloudflare แล้ว** (อ่านก่อนทุกครั้ง)
+
+**ที่มา**: บริษัทห้ามเอาข้อมูลบริษัทออกไปไว้ข้างนอก + Worker `demand-planning` บน Cloudflare ไม่ออนไลน์แล้ว
+(30 ก.ย. 2569 ตรวจ DNS: `demand-planning.vee-vs.workers.dev` ไม่มี A record · AAAA = `100::` เหมือนชื่อที่ไม่มี Worker) → เจ้าของเข้าโปรแกรมไม่ได้
+เจ้าของเลือก: **ใช้คนเดียวบนเครื่องตัวเองก่อน** · เริ่มข้อมูลจาก `backup.sql` (10 ก.ย. 2569) · ถ้า work ค่อยคุยเรื่องแชร์ทีม
+**เครื่องหลักตอนนี้**: `C:\Users\user\Desktop\SLC\vee_Backup\Project\...` (desktop-j7sbpjn) — ไม่ใช่ `C:\Users\vee.vs\...` แล้ว
+· โฟลเดอร์ dp = `...\Demand_Planning_Dashbaord\Demand_Planning\demand-planning-dashboard\dp` (เป็น git clone ของ `github.com/veerachai17449/Demand_Planning`)
+· บอท = `...\Auto_Approve_Odoo\Auto_Approve`
+
+| | ใช้อะไร |
+|---|---|
+| server | **`server/local-server.mjs`** — Node.js ≥ 22.5 ธรรมดา (ไม่มี wrangler ไม่มี telemetry) · โค้ด API เดิม `src/index.js` ทั้งก้อน **ไม่ได้แก้สักบรรทัด** |
+| ฐานข้อมูล | **`data/dp.sqlite`** ไฟล์เดียว (`node:sqlite` ในตัว Node) · `env.DB` = ตัวแปลง D1 → SQLite ใน local-server.mjs (รองรับ `prepare().bind().all()/first()/run()/raw()` + `batch()` เป็น transaction) |
+| เปิดครั้งแรก | ไม่มี `data/dp.sqlite` → นำเข้า `backup.sql` (หาที่ `DP_BACKUP` → `data/backup.sql` → `dp/backup.sql`) แล้วรัน `db/schema.sql` (IF NOT EXISTS) · ตารางอื่นๆ (`vendor_*`, `pr_queue`, `promo_*`, `events` …) ถูกสร้างเองโดย `ensure*()` ตอนมี request แรกเหมือนบน D1 |
+| สำรอง | ทุกครั้งที่เปิด (วันละครั้ง) `VACUUM INTO data/backups/dp-YYYY-MM-DD.sqlite` · เก็บ 14 ไฟล์ล่าสุด — **ไม่มี Cloudflare สำรองให้แล้ว นี่คือสำรองเดียว** |
+| เปิดใช้ | ดับเบิลคลิก **`Start-Dashboard.bat`** → `http://localhost:8787` · ฟังแค่ `127.0.0.1` (เครื่องนี้เท่านั้น) · `DP_HOST=0.0.0.0` ถ้าวันหน้าจะให้คนใน LAN เข้า (ตอนนั้นต้องเปลี่ยน PIN ทุกทีมก่อน) |
+| secret | `SESSION_SECRET` สุ่มครั้งแรกเก็บที่ `data/session.secret` · `IMPORT_KEY` (ถ้าต้องการ) ใส่ใน `.dev.vars` หรือ `data/local.env` แบบ `KEY=VALUE` |
+| บอท | `config.yaml → dp.url: http://localhost:8787` (แก้แล้ว 30 ก.ย.) · **เปิด Start-Dashboard.bat ก่อน RUN.bat** · บอทต้องอยู่เครื่องเดียวกัน · login ด้วย PIN Sync Bot เหมือนเดิม |
+
+- **ไม่ต้อง deploy อีกแล้ว** — แก้ไฟล์ใน `public/` แล้ว F5 · แก้ `src/` ต้องปิดหน้าต่าง Start-Dashboard แล้วเปิดใหม่
+- **ห้ามแนะนำ `npx wrangler …` / `wrangler deploy` / `--remote` อีก** — หัวข้อเก่าๆ ด้านล่างที่พูดถึง Cloudflare/D1 remote/โควตา D1 เป็น**ประวัติ** เก็บไว้เพราะเหตุผลเชิงออกแบบ (ดัชนี, delta, upsert WHERE เปลี่ยนจริง) ยังดีอยู่ แต่ขั้นตอนใช้ไม่ได้แล้ว
+- `wrangler.toml` เก็บไว้เป็นประวัติ (ไม่ได้ใช้) · `package.json` ตัด wrangler ออกจาก devDependencies · `npm start` = รัน local-server
+- **migration**: `db/migrations/*.sql` ไม่ต้องรันเอง — ทุกอย่างเป็น `ensure*()` / `schema.sql` IF NOT EXISTS · ถ้าต้องรัน SQL เองให้ใช้ `python -c "import sqlite3; …"` กับ `data/dp.sqlite` **ตอนปิด Start-Dashboard แล้วเท่านั้น**
+- **ข้อจำกัดที่ต้องรู้**: ข้อมูลที่ทีมตั้งเองหลัง 10 ก.ย. 2569 (sku_settings/รูป/note/แคมเปญ/event/คะแนนผู้ขาย ที่ทำบน Cloudflare) **ไม่ได้ตามมา** — เจ้าของเลือกเริ่มจาก backup 10 ก.ย. เอง · ตัวเลขฝั่ง Odoo บอทเติมให้ในรอบแรก
+- ปุ่ม **"🌐 Publish Dashboard"** ในบอท **ถอดออกแล้ว 30 ก.ย. 2569** (เจ้าของสั่ง) · `/api/dashboard/publish` ตอบ 410 · ไฟล์ `dashboard/deploy_cf.py` ยังอยู่เป็นประวัติ ห้ามเอาปุ่มกลับ
+- เทสต์: `DP_PORT=8799 DP_DATA_DIR=/tmp/x node server/local-server.mjs` แล้วชี้เทสต์เดิมไปที่พอร์ตนั้น (เทสต์ที่เขียนไว้ใช้ `wrangler dev` — เปลี่ยนแค่วิธีเปิด server) · 30 ก.ย. รัน `e2e_phase2.mjs` ได้ 26/27 (ข้อที่ตกนับ class C+moq 50 ทั้งตาราง ซึ่งข้อมูลจริงมีอยู่แล้ว 1 ตัว = สมมติฐานของเทสต์ ไม่ใช่บั๊ก) + เปิดครบ 17 หน้าไม่มี JS error + บอท `DpClient` login/ส่ง lot เข้าได้
+
+## (ประวัติ — ยกเลิกแล้ว 30 ก.ย. 2569) โหมดใช้งานจริงเดิม: เจ้าของเปิดผ่าน Cloudflare (deploy) เป็นหลัก — แก้ 8 ก.ย. 2569
+
+**อ่านหัวข้อนี้ก่อนทุกครั้งที่จะส่งโค้ด** — เอกสารเดิมเขียนว่า "ใช้ในเครื่องอย่างเดียว ไม่ deploy แล้ว" ซึ่ง**ไม่จริงแล้ว**
+เจ้าของกลับมาเปิดเว็บผ่าน **URL ของ Cloudflare** (`https://demand-planning.vee-vs.workers.dev/` — Worker ชื่อ `demand-planning`)
+เรื่องนี้ทำให้ Claude หลงทางไป 3 รอบเมื่อ 7-8 ก.ย. 2569: ส่งไฟล์ลงเครื่อง + ตรวจฐานข้อมูล local แล้วยืนยันว่า "ข้อมูลครบ/โค้ดใหม่ลงแล้ว"
+ทั้งที่เจ้าของมองอีกระบบหนึ่งอยู่ตลอด (โค้ดเก่า + ฐานข้อมูล remote คนละชุด)
+
+- **มี 2 ระบบแยกกันสมบูรณ์**:
+  | | โค้ด | ฐานข้อมูล | ใช้เมื่อไร |
+  |---|---|---|---|
+  | **Cloudflare (ตัวจริงที่เจ้าของใช้)** | ต้อง `npx wrangler deploy` ถึงจะอัปเดต | D1 **remote** (มี import ของจริง เช่น 8 ก.ย. 69 = 2,541 SKU) | เจ้าของ + ทีมเปิดใช้งานจริง |
+  | local (`Start-Dashboard.bat`) | อ่านไฟล์จากดิสก์ทันที | D1 **local** ใต้ `.wrangler\` (ข้อมูลคนละชุด — seed 3,147 แถว) | ทดสอบเท่านั้น |
+- **ส่งไฟล์ลงเครื่องอย่างเดียว = เจ้าของไม่เห็นอะไรเปลี่ยนเลย** ต้องบอกให้ deploy ทุกครั้ง:
+  ```cmd
+  cd "C:\Users\vee.vs\Desktop\Project\Demand_Planning_Dashbaord\demand-planning-dashboard\dp"
+  npx wrangler d1 execute demand-planning --remote --file=./db/migrations/<ไฟล์>.sql -y   :: ถ้ามี migration ใหม่ (ต้อง --remote!)
+  npx wrangler deploy
+  ```
+- **migration ต้องรันทั้ง 2 ที่** ถ้าจะให้ local ใช้ทดสอบต่อได้ (`--local` และ `--remote`) — ที่สำคัญคือ **`--remote`** เพราะนั่นคือข้อมูลจริง
+- ก่อนแตะฐานข้อมูล remote ให้เจ้าของสำรองก่อนเสมอ: `npx wrangler d1 export demand-planning --remote --output=backup.sql`
+- **วิธีเช็คว่าเจ้าของกำลังดูตัวไหน**: ถามว่าเปิดจาก URL อะไร (workers.dev = Cloudflare / localhost:8787 = ในเครื่อง) หรือดูป้ายเวอร์ชันโค้ดในหน้า "ตั้งค่า" (`APP_BUILD`) เทียบกับที่เพิ่งส่งไป
+
+## วิธีเปิดแบบ local (สำหรับทดสอบ)
+วิธีเปิด:
+ดับเบิลคลิก **`Start-Dashboard.bat`** ในโฟลเดอร์โปรเจกต์ — จะรัน `npx wrangler dev` ให้เอง (ติดตั้ง dependency ให้อัตโนมัติถ้ายังไม่มี) แล้วเปิดเบราว์เซอร์ไปที่ `http://localhost:8787` ให้ ต้องเปิดหน้าต่าง console ที่เด้งขึ้นมาค้างไว้ตลอดเวลาที่ใช้งาน (ปิดหน้าต่างนั้น = server หยุด เว็บใช้ไม่ได้) ข้อมูลอยู่ในเครื่องนี้เครื่องเดียว (local D1 ใต้ `.wrangler\`)
+
+**ห้ามดับเบิลคลิกเปิด `public/index.html` ตรงๆ (file://) เด็ดขาด — พังเสมอ ไม่ว่าจะแก้ path ยังไงก็ตาม** เพราะ:
+1. ทุก asset ใช้ absolute path (`/css/app.css`, `/js/app.js` …) ซึ่งถูกต้องแล้วสำหรับตอนมี server เสิร์ฟ (resolve จาก root ของ server) — แต่ตอนเปิดแบบไฟล์ browser จะไปหาที่ root ของทั้งเครื่อง (`file:///css/app.css`) แล้วหาไม่เจอ
+2. `app.js` โหลดแบบ `<script type="module">` ซึ่ง browser บล็อกการโหลด ES module ผ่าน `file://` (CORS) อยู่ดี ต่อให้แก้ path ก็ยังพัง
+3. ที่สำคัญที่สุด: ทั้งแอปพึ่ง **server คุยกับฐานข้อมูล** ตลอด — PIN login (`/api/login`), โหลด/บันทึก SKU (`/api/items`), log (`/api/logs`), import (`/api/import`) ไม่มีทางทำงานได้แบบไฟล์เปล่าๆ ไม่มี server
+→ **ถ้าเจ้าของบอกว่า "เว็บพัง" เพราะดับเบิลคลิกไฟล์ตรงๆ ให้อธิบายแล้วชี้ไปที่ `Start-Dashboard.bat` แทน อย่าพยายามแก้ path ให้เปิดแบบไฟล์ตรงๆ ได้ — ทำไม่ได้จริงถ้ายังอยากได้ login/แก้ค่า SKU/log ครบเหมือนเดิม (เคยถามเจ้าของแล้วเมื่อ 2 ก.ย. 2569 เลือกทางนี้)**
+
+`wrangler.toml`'s `database_id` เป็นของจริงที่เจ้าของสร้างไว้ตอนยัง deploy ขึ้น Cloudflare (`3e01ee65-8e3f-4f28-a4f5-d7a155cd14e1`) — **ห้ามเปลี่ยนกลับเป็น placeholder หรือ dummy UUID อีก** เพราะ local D1 state ใต้ `.wrangler\state\v3\d1\` ผูกกับ id นี้อยู่แล้ว เปลี่ยน id = ข้อมูลเดิม (SKU settings, log) หายไปกลายเป็นฐานข้อมูลว่างใหม่ — `wrangler dev` (ไม่ใส่ `--remote`) ใช้แค่ id นี้เป็น key อ้างอิงไฟล์ local เท่านั้น ไม่ได้ต่อเน็ตไป Cloudflare จริง ไม่ต้อง login ก็รันได้
+
+### เคสจริงที่เกิดขึ้นแล้ว: migration ฟ้อง `no such table: items` (3 ก.ย. 2569 — แก้จบแล้ว)
+ชื่อไฟล์ SQLite ใต้ `.wrangler\state\v3\d1\miniflare-D1DatabaseObject\` = **hash ของ `database_id` ล้วนๆ** (ทดสอบยืนยันกับ wrangler 4.127.1 แล้ว: เปลี่ยน `binding` หรือ `database_name` ไฟล์ไม่เปลี่ยนชื่อ, เปลี่ยน `database_id` เมื่อไหร่ได้ไฟล์ใหม่ทันที)
+- ไทม์ไลน์ที่เกิดจริง: 26 ส.ค. 11:06 UTC สร้าง schema + import ข้อมูล 3,147 SKU ตอน `wrangler.toml` ยังใช้ id **เก่า/placeholder** → ได้ไฟล์ `a8ace64f….sqlite` · 11:09 UTC (3 นาทีต่อมา) แก้ `database_id` เป็นตัวจริง → key เปลี่ยน แต่ยังไม่มีใครรัน wrangler อีกเลย · 3 ก.ย. รันครั้งแรกหลังจากนั้น wrangler เลยสร้าง **ฐานข้อมูลใหม่ว่างเปล่า** `d5ad67c8….sqlite` → migration 004 ฟ้อง `no such table: items` (ข้อมูลไม่ได้หาย แค่ wrangler มองคนละไฟล์)
+- วิธีแก้ที่ใช้ไปแล้ว (ถ้าเกิดอีกให้ทำแบบเดียวกัน): stage ไฟล์ `.sqlite` + `.sqlite-wal` ตัวเก่าออกมา → เปิดด้วย python `sqlite3` แล้ว `PRAGMA wal_checkpoint(TRUNCATE)` (ข้อมูลจริงค้างอยู่ใน WAL 1 MB ไฟล์หลักเหลือแค่ header 4 KB) → รัน `db/schema.sql` (เป็น `CREATE ... IF NOT EXISTS` ทั้งไฟล์ ปลอดภัยกับข้อมูลเดิม) + migration ที่ยังไม่ได้ลง → `PRAGMA journal_mode=DELETE` **ก่อนส่งกลับ** (สำคัญ: กัน `-wal` เก่าที่ค้างบนเครื่องถูก replay ทับข้อมูลที่เพิ่งกู้) → เขียนกลับทับไฟล์ชื่อ **hash ของ id ปัจจุบัน** พร้อมเขียนไฟล์ `-wal`/`-shm` ให้เป็น 0 ไบต์ · **ห้ามแตะไฟล์ hash เก่า** เก็บไว้เป็น backup
+- `a8ace64f….sqlite` (+`-wal` 1 MB) = backup ข้อมูล ณ 26 ส.ค. 2569 ยังอยู่ในเครื่อง ห้ามลบทิ้งถ้าไม่ได้ถามเจ้าของ
+- **เจ้าของรันคำสั่งใน PowerShell ไม่ใช่ cmd (เห็นจาก prompt `PS C:\…>` 10 ก.ย. 2569)** — **ห้ามใส่คอมเมนต์ `:: …` ท้ายคำสั่ง** PowerShell จะส่ง `::` และข้อความไทยเป็น argument (wrangler ฟ้อง `Unknown arguments: ::`) หรือตีความวงเล็บ `(…)` เป็น subexpression แล้วล้มทั้งบรรทัด ทำให้ migration/secret ไม่ได้รันโดยไม่รู้ตัว → ให้เขียนคำสั่งเปล่าๆ บรรทัดละคำสั่ง แล้วอธิบายเป็นข้อความข้างนอก code block แทน (ถ้าจำเป็นจริงใช้ `#` ซึ่ง PowerShell รองรับ)
+- `npx wrangler d1 export … --remote` เคยล้ม `Authentication error [code: 10000]` ทั้งที่ login แล้ว (10 ก.ย. 2569, wrangler 4.126) — OAuth token จาก `wrangler login` ไม่มี scope ของ D1 export ทางแก้: `npx wrangler logout` แล้ว `npx wrangler login` ใหม่ (ได้ scope ชุดใหม่) · migration ที่เป็น `CREATE TABLE IF NOT EXISTS` ล้วน (เช่น 006) ข้าม backup ได้ ไม่แตะตารางเดิม · ข้อความ `Assertion failed: !(handle->flags & UV_HANDLE_CLOSING) … async.c` ตอน wrangler ปิดตัวบน Windows เป็นบั๊ก libuv ไม่กระทบผลลัพธ์ (ดูบรรทัดก่อนหน้าว่าสำเร็จหรือไม่)
+- ก่อนสั่งเจ้าของรันคำสั่ง wrangler ทุกครั้ง **ย้ำว่าต้อง `cd` เข้าโฟลเดอร์ `…\demand-planning-dashboard\dp` ก่อน** (ที่อยู่ของ `wrangler.toml`) — เคยรันจากโฟลเดอร์แม่แล้วได้ error คนละเรื่อง (`Couldn't find a D1 DB with the name or binding 'demand-planning'`) ทำให้วินิจฉัยหลงทาง
+
+**ผลกระทบ: วิธีอัปเดตข้อมูล "B. Office Script" ใช้ไม่ได้แล้ว** — Office Script รันบน Excel Online (คลาวด์ของ Microsoft) ต้องยิง `fetch()` ไปหา URL สาธารณะ (`APP_URL` ใน `docs/office-script.ts`) ตอนนี้ไม่มี URL สาธารณะแล้ว (เว็บอยู่แค่ `http://localhost:8787` ในเครื่องเจ้าของ ซึ่ง Excel Online เข้าไม่ถึง) เหลือแค่วิธี **A. ลากไฟล์ Excel อัปโหลดเอง** ที่ใช้ได้ — โค้ด office-script.ts ไม่ต้องลบ (เผื่อวันหลังกลับไป deploy อีก) แต่บอกเจ้าของว่าใช้ไม่ได้ตอนนี้ถ้าถูกถาม
+
+## Stack / โครงสร้าง
+- **ตั้งแต่ 30 ก.ย. 2569**: `server/local-server.mjs` (Node.js + `node:sqlite`) รัน `src/index.js` (Hono — เขียนแบบ Worker ไว้ แต่ไม่ได้รันบน Cloudflare แล้ว) + เสิร์ฟ `public/` · ฐานข้อมูล `data/dp.sqlite` · ดูหัวข้อ 🚨 ด้านบน · (ของเดิม: Cloudflare Workers + D1 + Static Assets)
+- Frontend = vanilla ES modules ไม่มี build step: `public/js/app.js` (UI ทั้งหมด), `public/js/calc.js` (สูตร), `public/js/parser.js` (อ่าน Excel), `public/css/app.css`
+- `calc.js` และ `parser.js` **ถูก import ทั้งจาก Worker และ browser** — ห้ามใส่ DOM / Node API ในสองไฟล์นี้
+- `public/js/icons.js` = จัดประเภทสินค้าจากชื่อ + SVG ภาพประกอบ · รูปจริงผ่าน `/api/image-search` (Google CSE, optional) + `/api/fetch-image` proxy
+- `src/graph.js` = sync อัตโนมัติจาก SharePoint ผ่าน Microsoft Graph app registration (ต้อง IT สร้างให้ + ตั้ง secret `GRAPH_*`) — ไม่แสดงใน UI, cron ใน `wrangler.toml` เรียกเองถ้ามี secret ครบ (ดู "บทเรียน 27 ส.ค." ด้านล่างเรื่อง SharePoint device-code ที่เอาออกไปแล้ว — **อย่าเพิ่มกลับเข้ามาโดยไม่มีคำขอใหม่จากเจ้าของ**)
+- `src/pins.js` = PIN และทีม (planner แก้ได้ / viewer ดูอย่างเดียว)
+- `docs/office-script.ts` = สำเนา parser ในรูป Office Script (ต้องแก้ให้ตรงกับ parser.js เสมอเมื่อเปลี่ยน format)
+- Vendor libs (Chart.js, SheetJS) ถูก copy ลง `public/vendor/` ตอน `npm install` (scripts/copy-vendor.mjs)
+
+## กฎที่ต้องรักษา
+1. **ตัวเลขบนจอ = ตัวเลขใน calc.js** — การคำนวณทั้งหมดอยู่ใน `evaluate()` ห้าม hardcode สูตรใน app.js
+2. **สีสถานะมีความหมาย** red/orange/yellow/green/blue(over)/grey(no-move) อิง Lead time (ดู README §5) — ห้ามใช้สีเหล่านี้เป็นสีตกแต่ง สีแบรนด์คือ teal `#2eaeca`
+3. ค่าที่ผู้ใช้ตั้งเอง (sku_settings, sku_media, manual_status, note) **ต้องไม่หายเมื่อ import ข้อมูลใหม่** — import ทำ upsert เฉพาะตาราง `items`
+4. ทุก action ที่เปลี่ยนข้อมูลต้อง `log()` ลง `activity_log`
+5. D1 จำกัด bound parameter 100 ตัว/statement และ Workers Free จำกัด CPU — import จึงส่งเป็น chunk 150 SKU จาก client
+6. ห้ามใส่ข้อความที่ดูตำหนิทีม/IT ใน UI (เช่น "ไม่ต้องรอ IT") ใช้ภาษากลางๆ
+7. ข้อความ UI เป็นภาษาไทย ปนศัพท์อังกฤษที่ทีมใช้ (SKU, PO, LT, ROP, SOH)
+
+## Data model (D1)
+`items` (PK **company+whs+code** — company = SLC | Lumie ดูบันทึก 7 ก.ย. 2569, usage_json = array เดือนที่ปิดแล้ว เรียงเก่า→ใหม่, months อยู่ใน `settings.months`) · `sku_settings` (override ต่อ SKU + manual_status + note) · `sku_media` (รูป base64 + ขนาด) · `sku_groups` (code → group_id; กลุ่มสินค้าทดแทน, key ด้วย code ไม่มี whs) · `settings` (global, months, asOf, lastImport) · `activity_log` · `imports` · **`sku_lots`** (เพิ่ม 10 ก.ย. 2569, migration 006 — lot/วันหมดอายุจาก Odoo: PK company+code+product_code+lot+location; `code` = SLC-MASTER-INV อาจว่าง, `product_code` = default_code ของ Odoo = `items.inv_id`; แทนที่ทั้งชุดต่อบริษัททุก import · meta ล่าสุดใน `settings.lotsMeta` {company: {ts, rows, team}})
+(คีย์ `ms_auth`/`ms_share` เก่าจากฟีเจอร์ SharePoint device-code ที่เอาออกแล้วอาจยังค้างอยู่ใน DB จริงบางแห่ง ไม่ใช้แล้ว ไม่ต้องลบก็ได้ ไม่กระทบอะไร)
+การคำนวณเสริมฝั่ง client ใน `recompute()` (app.js): pooling กลุ่มทดแทน (Σ avg vs Σ stock → override level/status ถ้าดีกว่า, `r.ownLevel` เก็บค่าเดิม), ป้าย ABC×XYZ (`r.abc`,`r.xyz`), Auto PO = class ขึ้นต้น AR
+
+**3 ก.ย. 2569 — ยืนยันแล้วว่า "auto recalc เมื่อบันทึกสินค้าทดแทน" มีอยู่แล้ว ทำงานถูกต้อง อย่าสร้างซ้ำ**: เจ้าของขอฟีเจอร์ "เพิ่มสินค้าทดแทนแล้วให้คำนวณใหม่ว่าไม่วิกฤตแล้ว" — ทดสอบจริงด้วย wrangler dev + Playwright แล้ว (ไม่ใช่แค่อ่านโค้ด): กด 💾 บันทึกกลุ่มทดแทน ใน drawer จะเรียก `recompute()` ทันที ซึ่งรวม Σ ใช้/เดือน กับ Σ คงเหลือ(+PO) ของทั้งกลุ่ม แล้ว **เขียนทับ `r.level`/`r.status` ของทุก SKU ในกลุ่มด้วยผลรวม** ถ้าผลรวมดีกว่า (`r.pooled = true`, `r.ownLevel` เก็บค่าเดิมของตัวเดี่ยวไว้ดูใน tooltip) — เห็นผลทันทีใน drawer (การ์ด "รวมกลุ่ม N SKU" เปลี่ยนสี), ในตาราง/ภาพรวม (ป้าย ⇄), และ**คงอยู่หลัง reload** (บันทึกลง `sku_groups` จริง ไม่ใช่แค่ state ชั่วคราว) หน้า "คู่มือ" section "🔁 สินค้าทดแทน" ก็อธิบายพฤติกรรมนี้ไว้อยู่แล้วด้วยตัวอย่าง — **ถ้าเจ้าของหรือทีมบอกว่า "เพิ่มสินค้าทดแทนแล้วไม่เห็นผล" ให้เช็คก่อนว่าตัวที่เลือกมามีคงเหลือจริงหรือเปล่า (ถ้าตัวทดแทนก็ของหมดเหมือนกัน ผลรวมก็ยังวิกฤตตามจริง ไม่ใช่บั๊ก) แล้วเช็คตั้งค่า "สินค้าทดแทน: ให้สี/Status จากผลรวมกลุ่ม" ว่าเปิดอยู่ (ค่ากลาง ตั้งค่า → poolSubs) ก่อนจะคิดว่าต้องเขียนโค้ดใหม่**
+เพิ่มตารางใหม่: แก้ `db/schema.sql` (CREATE IF NOT EXISTS) + สร้าง `db/migrations/NNN_*.sql` สำหรับ DB ที่มีอยู่แล้ว
+
+**3 ก.ย. 2569 — เพิ่มกล่อง "💬 ความคิดเห็น / เหตุผลพิเศษ" ใน drawer ของแต่ละ SKU (ทำแล้ว อย่าทำซ้ำ)**: เจ้าของขอ text box ไว้ comment เหตุผลพิเศษ (เช่น SKU วิกฤตแต่มีเหตุผลนอกเหนือจากสินค้าทดแทน) พร้อม log ว่าใครบันทึก+เมื่อไร — **ใช้ฟิลด์ `sku_settings.note` ที่มีอยู่แล้วเดิม ไม่ได้เพิ่มตาราง/schema ใหม่** (ฟิลด์นี้เคยเป็น input บรรทัดเดียวฝังอยู่ในฟอร์ม "ปรับค่าเฉพาะ SKU" ซึ่งไม่มีใครสังเกตเห็น) สิ่งที่เปลี่ยนใน `app.js`/`openDrawer()`:
+  - ย้าย/ขยาย field `note` ออกมาเป็น `<textarea>` ในการ์ดแยกต่างหาก "💬 ความคิดเห็น / เหตุผลพิเศษ" อยู่เหนือการ์ด "ปรับค่าเฉพาะ SKU" ให้เห็นชัดทันทีที่เปิด SKU (ไม่ต้องเลื่อนหาในฟอร์มตัวเลข) — ยังอยู่ใน `<form id="drForm">` เดียวกัน กดปุ่ม 💾 บันทึก เดิมก็บันทึกพร้อมกันหมด (ไม่ได้แยกปุ่ม save เพื่อกันบั๊กเขียนทับ settings/manual_status เดิมถ้า save แยก)
+  - ใต้กล่อง textarea โชว์ "บันทึกล่าสุดโดย {team} · {วันเวลา}" ทันที (มาจาก `sku_settings.updated_by`/`updated_at` ที่ผูกกับ note/settings/manual_status ร่วมกันอยู่แล้ว) — และทุกครั้งที่กดบันทึกจะเห็น log `SKU_UPDATE` (team+ts+เนื้อความ) เพิ่มในการ์ด "ประวัติการแก้ไข SKU นี้" ด้านล่างของ drawer เหมือนเดิม (endpoint/logic ฝั่ง `src/index.js` ไม่ได้แก้เลย มีอยู่แล้ว)
+  - เพิ่มไอคอน 💬 ต่อท้ายชื่อ SKU ทั้งในตาราง "รายการ SKU" (คอลัมน์ `code`) และตาราง "ต้องจัดการก่อน (15 อันดับ)" ในหน้าภาพรวม เมื่อ `it.note` ไม่ว่าง — hover ดู preview ข้อความได้โดยไม่ต้องเปิด drawer
+  - ทดสอบแล้วด้วย wrangler dev + Playwright: บันทึก comment แล้ว reload เห็นค่าคงอยู่, log ขึ้นถูกต้อง, ไอคอนขึ้นในตาราง, **และสำคัญ: แก้เฉพาะ comment ไม่ทำให้ค่า override อื่น (ltDays, manual_status ฯลฯ) ของ SKU เดิมหายไป** (เพราะฟอร์มเดียวกัน ส่งค่าที่ prefill ไว้กลับไปด้วยเสมอ)
+  - ถ้าเจ้าของขอฟีเจอร์นี้อีก **อย่าสร้าง field/endpoint ใหม่** ให้ชี้ไปที่การ์ด "💬 ความคิดเห็น / เหตุผลพิเศษ" ใน drawer แทน
+
+**10 ก.ย. 2569 — Lot / วันหมดอายุ จาก Odoo ในหน้า dp (ทำแล้ว อย่าทำซ้ำ)**: เจ้าของอยากเห็นในหน้า SKU ว่า "มี lot อะไรบ้าง หมดอายุเมื่อไร" (ดูจาก Odoo Inventory › Stock on hand) — ข้อมูลมาจากโปรเจกต์ `Auto_Approve_Odoo` แท็บ ⏳ วันหมดอายุ ปุ่ม **"📤 Export ให้ dp"** → ไฟล์ `exports\expiry_dp_*.csv` (คอลัมน์ company, code, product_code, product, lot, location, qty, reserved, exp, mfg, in_date · วันที่เป็นเวลาไทยแล้ว) → ลากเข้าช่อง **"④ Lot / วันหมดอายุ จาก Odoo"** ในหน้าอัปเดตข้อมูล (แบบเดียวกับวันที่ PO ช่อง ③ ไม่ยิง API ตรงระหว่าง 2 โปรแกรม)
+  - ฝั่ง server: ตาราง `sku_lots` (migration `006_sku_lots.sql` + schema.sql) · `POST /api/import/lots` (แทนที่ทั้งชุด "ต่อบริษัท" ในก้อนแรก replace=true — lot ที่ใช้หมดต้องหายไป จึงไม่ upsert รายแถว) · `/api/items` ส่ง `lots` = สรุปต่อ (company, code, product_code): n, qty, min_exp, expired_qty, soon_qty(≤90 วัน) + `lotsMeta` · `GET /api/items/:company/:whs/:code/lots?inv=` = รายล็อต (จับคู่ `code` หรือ `product_code = inv_id`) · ทั้ง 2 endpoint ครอบ try/catch — **ยังไม่รัน migration 006 เว็บก็ยังใช้ได้ แค่ไม่มีข้อมูล lot** (import จะฟ้อง no such table)
+  - ฝั่ง client (`app.js`): `S.lots` map (key `company|code` และ `company|inv:product_code`), `lotsOf(it)` จับคู่ code ก่อน ไม่เจอค่อย inv_id (สินค้า Lumie ไม่มี ref_old_id ทุกตัว + สินค้าใหม่ของ SLC), คอลัมน์ **"หมดอายุ (lot)"** ในรายการ SKU (หลังคอลัมน์ PO ค้าง; sort ตามวันที่เหลือ), การ์ด **"⏳ Lot / วันหมดอายุ"** ใน drawer (`renderLots()` ดึงสดตอนเปิด แยกกลุ่ม หมดอายุแล้ว/≤90/≤180/ปกติ), ช่อง ④ ใน `viewImport` (`parseLots()` ใน parser.js) · เกณฑ์ `LOT_WARN_DAYS = 90`, `LOT_WATCH_DAYS = 180` ค่าเดียวกับ `config.yaml → expiry` ของ Auto_Approve_Odoo (ถ้าเจ้าของเปลี่ยนฝั่งโน้น ให้เปลี่ยนที่นี่ด้วย) · นับวันจาก**วันนี้จริง** ไม่ใช่ asOf ของไฟล์ Master
+  - **บั๊กที่เจอระหว่างทำ (แก้แล้ว)**: `excelDateToISO()` ใน parser.js จับ "2026-09-10" ด้วย regex วัน-เดือน-ปี กลายเป็น "2010-09-26" → **วันที่ PO (pr_eta/pr_date) ที่เคย import ผ่านช่อง ③ ก่อน 10 ก.ย. 2569 ผิดหมด** (ขึ้นเป็นปี 2010–2020 → โดน flag PO เกินกำหนดผิดๆ) แก้ให้เช็ค ISO ก่อน + regex เดิมใส่ `^` — **ให้เจ้าของ export วันที่ PO จาก Auto_Approve_Odoo แล้วลากเข้าช่อง ③ ใหม่หนึ่งรอบหลัง deploy** ค่าจะถูกเขียนทับเป็นค่าที่ถูกต้อง
+  - ทดสอบแล้ว (wrangler dev local + Playwright): import 6 แถว 2 บริษัท → คอลัมน์ขึ้น "21 ส.ค. 69 · หมดแล้ว 20 วัน · 3 lot · หมดแล้ว 300", drawer แสดง 3 lot แยกกลุ่ม, จับคู่ด้วย inv_id ได้, ไม่มี JS error
+  - PWA: เพิ่มปุ่ม **"⬇ ติดตั้งแอปบนเครื่องนี้"** ในหน้าตั้งค่า (index.html เก็บ `beforeinstallprompt` ไว้ใน `window.__bip` เพราะ event ยิงก่อน app.js พร้อม) · ตรวจเว็บจริงบน Cloudflare 10 ก.ย. 2569 แล้ว manifest/icon/SW ถูกต้องทุกอย่าง (`APP_BUILD` บนเว็บ = 2026-09-08 แปลว่าเจ้าของ deploy รอบก่อนสำเร็จ) — ที่ Edge/Chrome ไม่โชว์ปุ่มติดตั้งเพราะ**ติดตั้งไปแล้ว** (ภาพที่เจ้าของส่งมาเป็นหน้าต่างแอปอยู่แล้ว) ทางออกคือสร้างทางลัดจาก `edge://apps` / `chrome://apps` · `sw.js` VERSION → dp-v7
+
+**18 ก.ย. 2569 (รอบ 2) — หน่วยนับ (UoM) + ขนาดบรรจุ**: เจ้าของเปิดหน้า `SLC Peptide Serum (Glow Code) (Volume: 3 ml)` แล้วถามว่า "แนะนำสั่ง 1,183 ml นี่มันเป็นไร ขวด CC หรืออะไร"
+
+- **ปัญหาจริง**: ระบบนับด้วยหน่วยของ Odoo (`ml`/`g`/`Unit`/`pc`/`Shot`) แต่ทีมจัดซื้อสั่งเป็น **ขวด/กล่อง/แพ็ค/ทิป** → ตัวเลข "แนะนำสั่ง" เอาไปสั่งของไม่ได้
+- **UoM ที่มีจริงในระบบ** (นับจากไฟล์ Master): `Unit` 703 · `pc/PC` 409 · `Pack of N` ~48 · `Shot` 26 · `g` 18 · `ml` 15 · `Tablet` 15 · `Capsule` 3 — คำอธิบายไทยอยู่ใน `UOM_LBL`
+- **`readPackFromName(name, uom)`** อ่านขนาดบรรจุจากชื่อสินค้า (`PACK_RULES`) — รูปแบบที่เจอจริง: `(Volume: 3 ml)` 171 ตัว · `(Volume: N ml, Strength: N mg)` 63 · `(Size: ...)` 49 · `(Volume: N g)` 38 · `(Pack of N)` 21 · `(Volume: N Capsules/bottle)` 24 · `N shot/Tip` · **จับได้ 422/1,239 = 34%** ที่เหลือคือของที่เป็นหน่วยเดี่ยวอยู่แล้ว (เข็ม ไหม ใบมีด) ซึ่งไม่ต้องแปลง
+- **กฎที่สำคัญที่สุดของฟีเจอร์นี้ — `usable`**: แปลงเป็นจำนวนขวดได้**เฉพาะเมื่อหน่วยในวงเล็บตรงกับ UoM ที่ระบบนับ**
+  - `UoM = ml` + `(Volume: 3 ml)` -> 1 ขวด = 3 ml -> **แปลงได้** (1,183 ml ~ 395 ขวด)
+  - `UoM = pc` + `(Volume: 3000 ml)` (LipoFilter Canister) -> 3000 ml คือ**ความจุของภาชนะ ไม่ใช่ตัวคูณ** -> **ห้ามหาร** ไม่งั้นได้จำนวนผิดมหาศาล · `packText()` คืน `''` และการ์ดข้อมูลหลักขึ้นคำเตือน "หน่วยไม่ตรงกัน"
+  - `UoM = Pack of 10` -> ระบบนับเป็น**แพ็ค** -> แสดง "= N ชิ้น" (คูณ ไม่ใช่หาร)
+- **ค่าที่ทีมกรอกเองมาก่อนเสมอ**: `pack_qty` (จำนวน UoM ต่อ 1 หน่วยสั่งซื้อ) + `pack_label` (ขวด/กล่อง/แพ็ค/ทิป) อยู่ใน **`TEAM_FIELDS`** -> แก้ที่การ์ด "ข้อมูลหลักของ SKU" · ช่องมี placeholder เป็นค่าที่ระบบเดาได้จากชื่อ ให้กดยืนยันง่ายๆ · คอลัมน์สร้างเองผ่าน `FC_COLS` (`ensureForecastCols` ครอบทั้ง `fc_*` และ `pack_*` แล้ว — **เรียกใน `/api/items`, `PUT .../fields`, `POST .../fields-bulk`, `/api/import/forecast`**)
+- **แสดงผลที่ไหนบ้าง**: หัว drawer (`uomChip`) · การ์ดสรุป "แนะนำสั่ง" · คอลัมน์ "แนะนำสั่ง" ในตาราง SKU (บรรทัดสีฟ้าใต้ตัวเลข) · ตารางสินค้าในหน้าผู้ขาย · ตารางแผนตุนของเครื่องคิดดีล · การ์ดคู่มือใหม่ "หน่วยนับ (UoM) และขนาดบรรจุ"
+- **`window.__dp`** — เปิดช่องอ่านสถานะ/ฟังก์ชันจากคอนโซลและจาก Playwright (app.js เป็น ES module ตัวแปรจึงไม่หลุดออก window เอง) เช่น `__dp.packText(__dp.S.rows[0].it, 1183)` · **อ่านอย่างเดียว ไม่มีอะไรแก้ข้อมูลได้**
+- ทดสอบ Playwright 11 ข้อ (3 เคสแปลงหน่วย · ตาราง · หัว drawer · ช่องกรอก + placeholder · กรอกเองแล้วมีผล · คู่มือ) + รัน `scripts/e2e_phase2.mjs` ซ้ำได้ 27/27 ไม่มี regression · `APP_BUILD = 2026-09-18b` · `sw.js` **dp-v15**
+- **ถ้าจะเพิ่มรูปแบบชื่อใหม่** ให้เติมใน `PACK_RULES` แล้วรันเทสต์แปลงหน่วย 3 เคสข้างบนซ้ำ — **อย่าเพิ่มกฎที่ทำให้หน่วยไม่ตรงกันกลายเป็น usable**
+
+**18 ก.ย. 2569 — แท็บ "🤝 ผู้ขาย" (vendor analysis + เครื่องคิดดีลสิ้นไตรมาส)**: โจทย์จากทีมจัดซื้อ — Galderma ให้ส่วนลดถ้าสั่งก่อนสิ้นไตรมาส
+
+- **ออกแบบให้ใช้งานได้ทันทีโดยไม่ต้องรอ Odoo**: ตารางผู้ขายทั้งหมดคำนวณสดจาก `S.rows` (items.supplier + SOH + PO ค้าง + ต้นทุน + สูตรเดียวกับหน้ารายการ SKU) · สิ่งที่ต้องรอ Odoo มีแค่คอลัมน์ **"ส่งตรงเวลา"** กับการ์ดประวัติ PR/PO — ถ้ายังไม่มีก็ขึ้น `–` และบอกวิธีเอาเข้า
+- **ตาราง `vendor_scores`** (สร้างเองด้วย `ensureVendorTables()` ไม่ต้อง migration) เก็บเฉพาะ 2 อย่างที่ข้อมูลอัตโนมัติไม่มี:
+  ① คะแนน 5 ด้าน `s_delivery/s_price/s_quality/s_service/s_flex` — **ยังไม่มีสูตร เจ้าของสั่งให้ default 5 เต็มไปก่อน** (`sc[k] == null ? 5 : +sc[k]` ฝั่ง client) ② เงื่อนไขดีล `deal_type/deal_pct/deal_min/deal_note/deal_until`
+- **ตาราง `vendor_docs`** = 1 แถวต่อ 1 ใบ PR/PO (ไม่เก็บรายบรรทัด — บรรทัดมีเป็นหมื่นและหน้าเว็บไม่ได้ใช้) · `POST /api/import/vendor-docs` **แทนที่ทั้งชุดต่อบริษัท** (ใบที่ถูกยกเลิกใน Odoo ต้องหายจาก dp ด้วย)
+- **นิยาม "ส่งตรงเวลา" (ตัดสินที่ระดับใบ)**: รับของครบทุกบรรทัดแล้ว และ `max(date_done) <= max(date_planned)` → ตรงเวลา · **ยังรับไม่ครบ = `on_time` เป็น NULL ไม่เอาไปคิด %** (สำคัญ — ไม่งั้นใบที่ยังไม่ถึงกำหนดจะถูกนับเป็น "ไม่ตรงเวลา")
+- **เครื่องคิดดีล (`renderDealCalc`)** — หัวใจของงานรอบนี้
+  - แผนตุน = `ใช้/วัน × (LT + cover เดือน) + safety − (คงเหลือ + PO ค้าง)` ปัด MOQ/ทวีคูณ · **ใช้ `r` จาก `evaluate()` ตัวเดียวกับหน้ารายการ SKU** ห้ามเขียนสูตรใหม่ซ้ำ ไม่งั้นตัวเลข 2 หน้าจะไม่ตรงกัน
+  - **"ผลตอบแทนต่อปี" = (ส่วนลด ÷ เงินที่จ่ายเร็วขึ้น) ÷ (cover/2 เดือน ÷ 12)** — หาร 2 เพราะของทยอยถูกใช้ เงินจึงจมเฉลี่ยครึ่งช่วง · ตัวเลขนี้ตั้งใจให้เจ้าของ (Head of Corporate Finance) เอาไปเทียบกับ**ต้นทุนเงินของบริษัท**ตรงๆ · เคยใช้ "คุ้มไหม = ส่วนลด ÷ เงินที่จ่ายเร็วขึ้น" แล้วมันแค่สะท้อน % ส่วนลด ไม่มีความหมาย
+  - เตือน 2 อย่างเสมอ: **เกินเพดานสต็อก** (`after > maxMonths`) และ **เสี่ยงหมดอายุ** (มีล็อตใกล้/เลยหมดอายุค้างอยู่ **และ** แผนตุนครอบคลุมนานกว่าวันที่ล็อตนั้นจะหมดอายุ — ไม่ใช่แค่ "มี soon_qty" ซึ่งกล่าวเกินจริง)
+  - เส้นตายคิดเองจาก `deal_type` (สิ้นไตรมาส/สิ้นเดือน) เว้นแต่กรอก `deal_until` ทับ
+- ไฟล์: `viewVendors` / `vendorRows` / `VD_COLS` / `openVendor` / `renderDealCalc` / `exportVendorCsv` ใน `app.js` · state อยู่ใน `VD` · หน้ารายละเอียดใช้ `.drawer` เต็มจอตัวเดียวกับ SKU (คลิก SKU ในตารางแล้วเด้งไป `openDrawer` ต่อได้)
+- **ฝั่งบอท**: `odoo/vendor_sync.py` (`fetch_vendor_docs` / `push_vendor_docs`) · `config.yaml → vendor_sync` · รวมอยู่ใน `_dp_run_all` **เป็นชุดที่ 4 ต่อจากวันที่ PO** และ **ครอบ try/except แยก** — ชุดนี้ล้มต้องไม่ทำให้ 3 ชุดแรกที่สำเร็จแล้วดูเหมือนล้มไปด้วย
+- ทดสอบ: FakeRPC 15 ข้อ (แยกบริษัท · ข้ามบริษัทที่ไม่ได้ map · on_time NULL เมื่อรับไม่ครบ · ช้า/ตรงเวลา · ส่งซ้ำไม่ซ้อน) + Playwright 19 ข้อ (ตาราง · คะแนนตั้งต้น 5 · ตั้งดีลแล้วแถบนับถอยหลังโผล่ · เครื่องคิดดีล · เปลี่ยน cover แล้วตัวเลขเปลี่ยน · คลิก SKU เด้งไปหน้าสินค้า) ไม่มี JS error · `APP_BUILD = 2026-09-18` · `sw.js` **dp-v14**
+- **ยังไม่ได้ทำ (ถ้าเจ้าของถาม)**: ราคาต่อหน่วยรายใบ/แนวโน้มราคาต่อผู้ขาย · เปรียบเทียบราคาข้ามผู้ขายสำหรับสินค้าตัวเดียวกัน · สูตรคะแนนอัตโนมัติ · เงื่อนไขดีลแบบขั้นบันได (ซื้อครบ X ลด Y%)
+
+**17 ก.ย. 2569 (รอบ 5) — dp รับค่าพยากรณ์จากโมเดล ML แล้ว (ปิดสวิตช์ไว้ก่อน)**
+
+- **`POST /api/import/forecast`** (`src/index.js`) — รับ `{company, month, rows:[{code, fc_next, fc_mult, abc, seg}], replace, final}`
+  - เก็บลง**คอลัมน์ใหม่** `fc_next / fc_mult / fc_abc / fc_seg / fc_ts / fc_month` · `ensureForecastCols()` ยิง `ALTER TABLE ADD COLUMN` แล้วกลืน error "duplicate column" (D1 ไม่มี IF NOT EXISTS) → **ไม่ต้องรัน migration**
+  - **ไม่ทับ `usage_json` หรืออะไรของเดิมเลย** — เจตนาคือให้รันคู่กับ AVG เดิมเพื่อเทียบกันก่อน
+  - จับคู่ด้วย `(company, code)` ทุก whs — ค่าพยากรณ์เป็นของ "สินค้า" ไม่ใช่ของคลัง · ก้อนแรก `replace` ล้าง `fc_*` ของบริษัทนั้นก่อน (SKU ที่โมเดลไม่ส่งมาต้องไม่ค้างค่าเดือนที่แล้วหลอกตา)
+  - meta รอบล่าสุดเก็บที่ `settings.fcMeta` แล้วส่งออกทาง `/api/items`
+- **`calc.js`**: `useForecast` / `useForecastSafety` / `forecastSafetyCap` (ค่าเริ่มต้น **false / false / 60**)
+  - เปิด `useForecast` → `evaluate()` ใช้ `item.fc_next` แทน `computeAverage()` · ผลลัพธ์มี `r.avgSrc` ('forecast' | 'history') และ `r.avgHist` ให้เทียบเสมอ
+  - เปิด `useForecastSafety` → safety = `(fc_mult − 1) × daily × LT` **จำกัดไม่เกิน `forecastSafetyCap` วัน** (กันของที่ประวัติขาดๆ หายๆ แล้วตัวคูณพุ่ง 6 เท่า) · `r.safetySrc` บอกที่มา
+- **`app.js`**: คอลัมน์ **"พยากรณ์"** ในตาราง (`fcCell` โชว์ค่า + ป้าย ABC + ส่วนต่างจากค่าเฉลี่ย) · การ์ด **"🤖 ค่าพยากรณ์จากโมเดล"** ใน drawer (`fcCard`, คอลัมน์ซ้าย) · 2 สวิตช์ + แถบสถานะในหน้า **ตั้งค่า** · การ์ดคู่มือใหม่
+- **ฝั่งส่งข้อมูล**: `..\ml\push_to_dp.py` (ไม่ต้องมี pandas/lightgbm) รัน `python forecast.py` ก่อนแล้วค่อย push · **PIN รับจาก `--pin` หรือ env `DP_PIN` ห้าม hardcode**
+- **ผลที่เจ้าของเลือก**: ชั้น A ระดับบริการ 88% · B 90% · **C คงกฎเดิมเผื่อ 45 วัน** → fill 88.8%→89.9% · ชั้น C 92.5%→96.7% · **เงินจม −22%** (วัดเป็นบาท ไม่ใช่จำนวนชิ้น)
+- ทดสอบ Playwright 13 ข้อผ่าน (คอลัมน์ขึ้น · การ์ดขึ้น · สวิตช์บันทึกได้ · เปิดแล้วตัวเลขในตารางเปลี่ยนจริง · drawer บอกว่ากำลังใช้ค่าไหน) ไม่มี JS error · `APP_BUILD = 2026-09-17d` · `sw.js` **dp-v13**
+- **⚠️ ห้ามลบ/เปลี่ยนชื่อคอลัมน์ `fc_*`** โดยไม่แก้ `push_to_dp.py` ฝั่ง ml ด้วย
+
+**17 ก.ย. 2569 (รอบ 4) — โมเดล ML พยากรณ์ความต้องการ (โปรเจกต์แยก `..\ml`)**: เจ้าของสั่งทำโมเดล ML ช่วยตัดสินใจ plan/forecast + EDA + backtest + กราฟ
+
+- **อยู่คนละโฟลเดอร์**: `Demand_Planning_Dashbaord\ml` (พี่น้องกับ `demand-planning-dashboard`) มี `CLAUDE.md` / `SKILL.md` ของตัวเอง — **อ่านที่นั่นก่อนแตะเรื่องพยากรณ์**
+- **ยังไม่ได้ต่อเข้าเว็บ dp** — เป็นชุดสคริปต์วิเคราะห์ + รายงาน `DP_Forecast_Report.html` + `forecast_next_month.csv`
+- **ผลที่กระทบ dp โดยตรง**: สูตร AVG ที่ `calc.js` ใช้อยู่ (ค่าเฉลี่ย 12 เดือน) **แม่นเพียง 64.1%** ขณะที่โมเดลได้ 78.8% และแม้แต่การเดาว่า "เดือนหน้า = เดือนนี้" เฉยๆ ยังได้ 77.0% → **ถ้าเจ้าของถามว่าจะปรับปรุงอะไรใน dp ได้มากที่สุด คำตอบคือสูตรนี้**
+- **แผนที่ตกลงกันไว้ (ยังไม่ทำ)**: บอทคำนวณค่าพยากรณ์ตอนเปิด RUN.bat แล้ว POST เข้า dp เป็น**คอลัมน์ใหม่** — **ห้ามทับ `usage_json`/AVG เดิม** ให้รันคู่กัน 1–2 เดือนแล้วค่อยสลับ · และเปลี่ยน `safetyDays: 30` เป็นตัวคูณตามกลุ่ม (`calibration_prod.json`)
+- **ข้อมูลที่ขอเพิ่มจาก Odoo**: ดึง `stock.move.line` **รายวัน** ย้อนหลัง 3 ปี แทนการรวมเป็นรายเดือน 12 เดือน (แก้ที่ `master_sync.py` ฝั่งบอท) — ทดสอบแล้วว่าการเพิ่ม**คอลัมน์**ไม่ช่วย (ablation −0.03 จุด) แต่การเพิ่ม**ความถี่**คือคอขวดจริง
+
+**17 ก.ย. 2569 (รอบ 3) — หน้ารายละเอียด SKU เต็มจอ + เอาเมนูอัปโหลดออกจากเมนูหลัก**
+
+- **`.drawer` เปลี่ยนจากแผงชิดขวา 760px เป็นเต็มจอ** (`position:fixed; inset:0; width:100%`) เจ้าของบอกว่า "มันโชว์แค่มุมขวา"
+  - โครงใหม่ใน `openDrawer()`: `.drawer-head` (sticky บนสุด เต็มความกว้าง) → `.drawer-inner` (max-width 1560px จัดกลาง) → `.media-row` เต็มความกว้าง → **`.dgrid` 2 คอลัมน์**
+  - **คอลัมน์ซ้าย `.dcol` = ดู** (กราฟการใช้ · กราฟคาดการณ์ · สต็อกตามที่เก็บ · Lot/วันหมดอายุ · สินค้าทดแทน) · **คอลัมน์ขวา = แก้** (ข้อมูลหลักของ SKU · ความคิดเห็น · ปรับค่าเฉพาะ SKU · What-if · ปุ่มบันทึก · ประวัติ)
+  - ยุบเหลือคอลัมน์เดียวที่ ≤ 1180px (มีเทสต์ที่ 390px)
+  - **เต็มจอแล้วคลิก backdrop ปิดไม่ได้** (ไม่มี "ข้างนอก") → เพิ่ม **Esc** (`onEsc` ผูกตอนเปิด ถอดใน `close()` กันซ้อนกันหลายตัว) และปุ่มมุมขวาบนเปลี่ยนจาก `×` เป็น "✕ ปิด" · `#drawerBackdrop` ยังคงไว้เพื่อบล็อกการคลิกทะลุ
+  - ถ้าจะเพิ่มการ์ดใหม่ใน drawer ต้องเลือกให้ถูกคอลัมน์ — การ์ด "ดู" ใส่ก่อน `</div>\n  <div class="dcol">` การ์ด "แก้" ใส่หลัง
+- **เมนู "⇪ อัปเดตข้อมูล" ถูกลบออกจาก sidebar ใน `public/index.html`** — เจ้าของสั่ง "ยังมีหน้า upload อยู่เลย เอาออกได้มะ เพราะเรา direct จาก Odoo อยู่แล้ว"
+  - **แต่ route `#/import` และ `viewImport()` ยังอยู่ครบและยังใช้งานได้** — เข้าผ่านปุ่ม **"เปิดหน้านำเข้าจากไฟล์"** ในหน้า **ตั้งค่า** (การ์ดสีฟ้าบนสุด) · หัวหน้าเปลี่ยนเป็น "นำเข้าจากไฟล์ [ทางสำรอง]" + ลิงก์ "← กลับไปหน้าตั้งค่า"
+  - **เจตนา: ไม่ลบทิ้ง** เพราะเป็นทางกู้ทางเดียวถ้า Odoo ล่มหรืออยากย้อนข้อมูลจากไฟล์เก่า · ถ้าเจ้าของสั่งลบจริงๆ ให้ลบ `viewImport` + `VIEWS.import` + parser ที่เกี่ยวข้อง **แต่ห้ามลบ endpoint `/api/import*`** เพราะบอท Auto_Approve_Odoo ใช้ทุกวัน
+  - ข้อความทุกที่ที่เคยเขียนว่า "ไปที่เมนูอัปเดตข้อมูล" ถูกแก้ให้ชี้ไปที่ Auto_Approve_Odoo หรือหน้าตั้งค่าแทนแล้ว (empty state ของภาพรวม/แถบวันที่/คอลัมน์ lot/แท็บวันหมดอายุ/คู่มือ)
+- `APP_BUILD = 2026-09-17c` · `sw.js` **dp-v12** · ทดสอบ Playwright 14 ข้อ (เมนูหาย · ทางสำรองเข้าได้ · เต็มความกว้างจอจริง · 2 คอลัมน์อยู่คนละฝั่ง · การ์ดข้อมูลหลักอยู่ขวา · กราฟยังวาด · Esc ปิด · มือถือยุบคอลัมน์เดียว) ไม่มี JS error
+
+**17 ก.ย. 2569 (เฟส 2) — แก้ค่าที่ทีมเป็นเจ้าของในหน้าเว็บได้แล้ว → เลิกอัปโหลด Excel ได้จริง**: เฟส 1 ทำให้ตัวเลขมาจาก Odoo เอง แต่ Class/Type/MOQ/Remark ยังมาจากไฟล์ Master ทางเดียว เฟสนี้ปิดช่องว่างนั้น
+
+- **`TEAM_FIELDS` ใน `src/index.js`** = whitelist ของคอลัมน์ที่ทีมเป็นเจ้าของ: `class`, `lt_days`, `moq`, `mult`, `capacity`, `whs_max`, `active`, `remark`, `update_note` (+ `whs` แยกต่างหาก ดูข้างล่าง)
+  - ⛔ **ห้ามเพิ่มคอลัมน์ที่อยู่ใน `ODOO_COLS` ลงใน `TEAM_FIELDS` เด็ดขาด** (inv_id/name/uom/supplier/cost/soh_*/po_out_*) และห้ามเพิ่ม `pr_*` ด้วย — import รอบถัดไปจะเขียนทับทันที ผู้ใช้จะ "แก้แล้วหาย" โดยไม่มีอะไรฟ้อง · endpoint ทิ้งคีย์นอก whitelist แบบเงียบๆ (มีเทสต์คุมไว้)
+  - `cleanTeamFields()` ตรวจชนิด/ช่วงค่า · **ค่าว่าง/null = สั่งล้างเป็น NULL** (ไม่ใช่ "ไม่เปลี่ยน") — ฝั่ง UI จึงต้องส่งทุกช่องมาเสมอในโหมดแก้เดี่ยว และส่งเฉพาะช่องที่ติ๊กในโหมดแก้หลายตัว
+- **`PUT /api/items/:company/:whs/:code/fields`** (planner เท่านั้น) — แก้ SKU เดียว · รับ `whs` มาด้วยได้ = **ย้าย Type ซึ่งเป็นการเปลี่ยน PK จริงๆ**
+  - ย้ายแล้วต้อง `UPDATE whs` ใน **`sku_settings` และ `sku_media`** ตามด้วย (PK เดียวกัน) · `sku_groups` และ `sku_lots` ไม่มีคอลัมน์ whs จึงไม่ต้องย้าย
+  - ถ้าปลายทางมีแถวรหัสเดียวกันอยู่แล้ว → **409 ไม่รวมแถวให้เอง** (เคยเจอจริงว่ารหัสเดียวกันถูกแยกเป็น 2 แถวตาม Type การรวมเป็นการตัดสินใจของคน ไม่ใช่ของโค้ด)
+  - ค่าที่รับได้ของ Type อยู่ที่ `WHS_VALUES` (`src/index.js`) และ `WHS_OPTS` (`app.js`) — **แก้ต้องแก้ทั้ง 2 ที่**
+- **`POST /api/items/fields-bulk`** — แก้หลาย SKU พร้อมกัน (ไม่เกิน 3,000/ครั้ง, batch ละ 60) · **ไม่รองรับเปลี่ยน Type** เพราะเป็นการย้าย PK ที่ชนกันได้ · นับ `updated` จาก `meta.changes` จริง ไม่ใช่จำนวนที่ส่งไป
+- **ประวัติ (ที่มาที่ไป)**: แก้เดี่ยว log `SKU_FIELDS` เก็บ **ค่าเดิม → ค่าใหม่ เฉพาะช่องที่เปลี่ยนจริง** · แก้หมู่ log `SKU_FIELDS_BULK` เก็บ fields + จำนวน + รหัส 40 ตัวแรก (`truncated: true` ถ้าเกิน) — เห็นได้ทั้งที่การ์ด "ประวัติการแก้ไข SKU นี้" ใน drawer และเมนู "Log การใช้งาน"
+- **ฝั่งหน้าเว็บ (`app.js`)**
+  - การ์ด **"🏷️ ข้อมูลหลักของ SKU"** ใน drawer (`masterCard()`) — **อยู่นอก `<form id="drForm">` โดยตั้งใจ** เพราะ drForm เป็นของ "ปรับค่าเฉพาะ SKU" ซึ่งเขียนลง `sku_settings` คนละตาราง คนละ endpoint · ถ้าเอามารวมฟอร์มเดียว `readForm()` จะกวาดช่องพวกนี้ไปปนกับ settings
+  - หน้ารายการ SKU: คอลัมน์ติ๊ก (`selcol` / `S.sel` เป็น Set ของ `company|whs|code`) + แถบ `#selBar` ("เลือกทั้งหมดที่กรองไว้" / "ล้าง" / "✏️ แก้ค่าหลายตัว") + modal `openBulkEdit()` ที่ทุกช่องปิดไว้จนกว่าจะติ๊ก และมีพรีวิวว่าจะเปลี่ยนอะไรก่อนกดบันทึก
+  - **checkbox ต้อง `e.stopPropagation()`** ไม่งั้นคลิกแล้วเปิด drawer ของแถวนั้นไปด้วย (มีเทสต์คุม)
+  - `WHS_OPTS` / `ACTIVE_OPTS` ถูกย้ายไปประกาศ**ก่อน** `BULK_FIELDS` — เจอ TDZ จริงตอนทำ (`const` ถูกใช้ตอนประเมิน `BULK_FIELDS` ซึ่งอยู่บนกว่า) หน้าเว็บขาวทั้งหน้า
+  - Export CSV เพิ่มคอลัมน์ MOQ / Mult / WHS max / Capacity / Active / Remark / Update note ไว้ให้สำรองค่าที่ทีมตั้งเองก่อนเลิกใช้ Excel
+- **ตัวเลขค้างจาก Excel ที่ตัดทิ้งรอบนี้** (ไม่งั้นจะโชว์ค่าปี 2569 ไปตลอดกาลหลังเลิกอัปโหลด)
+  - `replace` ของ `/api/import/odoo-master` ล้าง **`soh_tlh_branch` และ `exp_qty`** เพิ่มจากเดิม
+  - **"ใกล้หมดอายุ" เปลี่ยนแหล่งเป็น `sku_lots`** — `loadData()` เขียนทับ `it.exp_qty` ด้วย `expired_qty + soon_qty` ของ lot จริง เก็บค่าเดิมไว้ที่ `it.exp_qty_sheet` และ mark `it.exp_src = 'lot'` (drawer โชว์ป้าย "(lot)" / "(ชีท)" พร้อม tooltip) · มีผลกับ `subtractExpiring` ใน calc.js ด้วย
+  - ที่ยัง**หยุดนิ่ง**ไว้ที่ค่าจาก Excel ครั้งสุดท้าย: `sheet_avg`, `sheet_total_months`, `sheet_status` — ใช้แค่ตัวกรอง "ต่างจากชีท" ซึ่งกลายเป็นการเทียบกับอดีต (เขียน tooltip บอกไว้แล้ว) · **ถ้าเจ้าของบ่นว่าตัวกรองนี้แปลก ให้เสนอถอดออก ไม่ใช่ไปหาทางเติมค่าใหม่**
+- **ทดสอบแล้ว**: E2E `wrangler dev --local` 27 ข้อ (แก้เดี่ยว/ล้างเป็น null/validation/คอลัมน์ Odoo ถูกทิ้ง/ย้าย Type + sku_settings ตามไป/bulk/import Odoo ทับแล้วค่าทีมยังอยู่/ประวัติ/viewer โดน 403) + เทสต์ชน PK แยก (409 และไม่มีข้อมูลหาย) + Playwright 15 ข้อ (ติ๊กแล้วไม่เปิด drawer, พรีวิว, บันทึกจริงลง D1) · `APP_BUILD = 2026-09-17b` · `sw.js` **dp-v11**
+  - เทสต์เก็บไว้ในโปรเจกต์แล้ว: **`scripts/e2e_phase2.mjs`** และ **`scripts/e2e_phase2_clash.mjs`** — เปิด `npx wrangler dev --local --port 8799` ค้างไว้แล้ว `node scripts/e2e_phase2.mjs` (เขียนลงฐานข้อมูล local เท่านั้น ห้ามชี้ remote)
+- **คำตอบมาตรฐาน "เลิกอัปโหลด Excel ได้หรือยัง" → ได้แล้ว** (ตั้งแต่ 17 ก.ย. 2569 เฟส 2) · ช่องลากไฟล์ยังเปิดไว้เป็นทางสำรอง แต่เตือนไว้ว่า **import Master เขียนทับทั้งแถว** ค่าที่เพิ่งแก้ในเว็บจะหาย
+
+**17 ก.ย. 2569 — ข้อมูล Master ดึงตรงจาก Odoo แล้ว (ทำแล้ว ใช้งานได้จริง)**: ผลรัน `discover_master_from_odoo.py` กับ Odoo จริงตอบครบทุกคำถาม จึงเขียนฟีเจอร์จริงต่อทันที
+  - 🔑 **"การใช้ต่อเดือน" = ของที่ออกไปหาลูกค้า** — `stock.move.line` ที่ `location_dest_id.usage = 'customer'`, `state = done` · พิสูจน์กับไฟล์ Master จริง 24 SKU × 13 เดือน: **มัธยฐานอัตราส่วน 1.0000 · ตรงเป๊ะรายเดือน 289/312 ช่อง (92.6%)** · อีก 2 นิยามที่ลองแล้วผิด: "ออกจาก internal ทั้งหมด" เพี้ยนขึ้น (รวมตัดจ่าย/ปรับสต็อก) · "โอนคลัง→สาขา" เพี้ยน **10 เท่า** — **ห้ามเปลี่ยนนิยามนี้เองโดยไม่ทดสอบซ้ำแบบเดียวกัน**
+  - **มี 5 บริษัทใน Odoo** (ไม่ใช่ 2): 1 Aesthetic Answer → dp `SLC` · 2 Claire Aesthetic → `Claire` · 3 Aesthetic Solution → `AAS` · 4 SLC Inter Lab → `InterLab` · 9 Lumie House → `Lumie` (แผนที่อยู่ใน `odoo/master_sync.py → DP_COMPANY`) เจ้าของสั่งเอาทั้งหมด
+  - ⚠️ **รหัส SLC-MASTER-INV ซ้ำข้ามบริษัทจริง** — `IN000000034` ที่ Aesthetic Answer = Dexamethasone แต่ที่ Claire = Individual Single Lashes (เจอ 5 จาก 24 รหัสที่สุ่ม) → **ทุกการจับคู่ต้องมี company เสมอ** ยืนยันว่า PK (company, whs, code) ถูกแล้ว
+  - **การจัดกลุ่ม location → ช่อง SOH** (เจ้าของยืนยันกฎเองจากรายชื่อจริง 122 แห่งของ Aesthetic Answer): ชื่อขึ้นต้น `EKW` → `soh_ekw` · `TLH-PHM` → `soh_phm` · ขึ้นต้น `TLH` อื่นๆ → `soh_tlh` · ที่เหลือ → `soh_branch` (สาขาใหม่ตกมาเป็น branch เองไม่ต้องแก้โค้ด) · อยู่ใน `bucket_of()` ของ `master_sync.py`
+  - **Odoo ไม่มี**: Class (A/B/C/M/AR) ไม่มีเลย · MOQ ที่มีคือ `supplierinfo.min_qty` ซึ่งเป็น 0/1 ไม่ใช่ของทีม · Type/Remark/ACTIVE ก็ของทีม · **LT มีบางส่วน** (`supplierinfo.delay` ตรงกับ Master 11/12 ตัวที่มีข้อมูล แต่ครึ่งหนึ่งของ SKU ไม่มีผู้ขายผูก) → ใช้เป็น**ค่าตั้งต้นของสินค้าใหม่เท่านั้น**
+  - **`POST /api/import/odoo-master` ใน `src/index.js`** — **ห้ามใช้ `upsertItems()` เด็ดขาด** (จะล้างค่าที่ทีมตั้งเป็น null) · แตะเฉพาะ `ODOO_COLS` = inv_id, name, uom, supplier, cost, soh_ekw/branch/tlh/phm, po_out_ekw/tlh + `usage_json` · **`pr_po/pr_qty/pr_date/pr_eta` ไม่อยู่ในนี้โดยเจตนา** เป็นของ `/api/import/po-dates` ที่รันทีหลังในรอบเดียวกัน (ถ้าเอามารวม 2 endpoint จะแย่งกันเขียนคอลัมน์เดียวกัน) · ก้อนแรก `replace` = **ล้างตัวเลขฝั่ง Odoo ให้เป็น 0 ก่อน** (สินค้าที่ Odoo ไม่ส่งมา = ไม่มีของจริง) · ตอน `final` นับ **`untouched`** = แถวของบริษัทนั้นที่ไม่ถูกเขียนเลยรอบนี้ แล้ว log ไว้ — **ถ้าเลขนี้พุ่งผิดปกติ = จับคู่รหัสหลุด ให้ไปดูก่อนเชื่อตัวเลข**
+  - **สินค้าใหม่จาก Odoo ถูก INSERT ให้เอง** — `whs` เดาจากที่ของวางอยู่ (มีทั้ง EKW+TLH = `Both`, มีแต่ TLH = `TLH`, ที่เหลือ = `EKW`), `active` = ACTIVE, `lt_days` จาก supplierinfo · ใช้เฉพาะตอน insert **ไม่แตะแถวเดิม**
+  - ฝั่งบอท: `odoo/master_sync.py` (`fetch_master` / `push_master`, chunk 120) · `config.yaml → master_sync` (`enabled`, `months: 12`, `companies: []` = ทุกบริษัท) · รวมอยู่ใน auto-push ตอนเปิด RUN.bat: **Master → lot → วันที่ PO** (`_dp_run_all` ใน `ui/server.py`) + ปุ่ม "🔄 ส่งทั้งหมดขึ้น dp อีกครั้ง" (`POST /api/dp/push_all`)
+  - ทดสอบ E2E แล้ว (FakeRPC 2 บริษัท → wrangler dev): ค่าที่ทีมตั้ง (class/lt/moq/remark) ไม่ถูกแตะ · SOH แยกช่องถูก (EKW 500+120=620, สาขา 80, ห้องยา 10) · PO ค้าง = สั่ง−รับแล้ว · การใช้ 12 เดือนตรง · SKU ที่ Odoo ไม่มีแล้ว → ตัวเลข 0 แต่ค่าทีมยังอยู่ · สินค้าใหม่ insert พร้อม whs/LT ที่เดาให้ · `APP_BUILD = 2026-09-17` · `sw.js` dp-v10
+  - ~~ยังเหลือ (เฟสถัดไป): ยังแก้ Class / Type / MOQ / Remark ในหน้าเว็บไม่ได้~~ → **ทำแล้วในเฟส 2 วันเดียวกัน ดูบันทึกถัดไป**
+
+**17 ก.ย. 2569 (ก่อนลงมือ) — ทิศทางและข้อจำกัดที่คุยกันไว้**: เจ้าของสั่งเปลี่ยน route ของการอัปเดตข้อมูล จาก "ลากไฟล์ Master Excel" เป็น "ดึงจาก Odoo โดยตรง" และเอา**ทุกบริษัท** (เดี๋ยวเขา filter เอง)
+  - **ข้อจำกัดที่ต้องเข้าใจก่อน: dp (Cloudflare Worker) เข้า Odoo ตรงๆ ไม่ได้** — Odoo ของ SLC ต้อง login ผ่านเบราว์เซอร์ (บอท `Auto_Approve_Odoo` ใช้ Playwright + persistent profile บนเครื่องเจ้าของ) ทางเดียวคือ **บอทดึงแล้ว POST เข้า dp** เหมือนที่ทำกับ lot/วันที่ PO อยู่แล้ว — **อย่าพยายามเขียนโค้ดให้ Worker ต่อ Odoo เอง**
+  - **ไม่ทำ parquet / ไฟล์กลาง** (เจ้าของเปิดทางเลือกไว้ แต่ประเมินแล้วไม่คุ้ม): ข้อมูลไม่เคยลงดิสก์ — บอทดึงจาก Odoo แล้วส่งเข้า D1 ตรง มีไฟล์กลาง = มีของให้ sync ผิดเพิ่มโดยไม่ได้อะไร
+  - **ไฟล์ Master ไม่ได้มาจาก Odoo ทั้งใบ** — ไล่คอลัมน์แล้วปน 2 ชนิด: (ก) ตัวเลขจาก Odoo = SOH รายที่เก็บ (`stock.quant` — เจ้าของยืนยันว่าดูที่ Inventory → Report → **Stock on hand**), PO ค้าง, ต้นทุน, ชื่อ/รหัส/หน่วย · (ข) **ค่าที่ทีมตั้งเอง** = `class` (A/B/C/M/AR), `whs` (Type EKW/TLH/Both/ยาควบคุม), `lt_days`, `moq_sheet`, `remark`, `active` — พวกนี้อาจไม่มีใน Odoo เลย
+  - **เจ้าของเลือก (17 ก.ย.)**: ค่ากลุ่ม (ข) ให้ **seed เข้า dp ครั้งเดียวจากไฟล์ Master ครั้งสุดท้าย แล้วแก้ในหน้าเว็บ dp ต่อไป** (ใช้ `sku_settings` ที่มีอยู่แล้ว) → หลังจากนั้น**เลิกอัปโหลด Excel ถาวร** · sync จาก Odoo ให้ทำ**ตอนเปิด RUN.bat** (เหมือน lot/PO) · ส่วน "การใช้ต่อเดือน" ให้ Claude **สำรวจ Odoo ก่อนแล้วเสนอ**
+  - **การใช้ต่อเดือน = จุดเสี่ยงที่สุด** เพราะ AVG/ROP/สีสถานะทั้งแอปอิงตัวเลขนี้ · เขียน `discover_master_from_odoo.py` ไว้ในโปรเจกต์ Auto_Approve_Odoo (READ-ONLY) ฝังตัวอย่าง 24 SKU + ยอดใช้ 13 เดือนจากไฟล์ Master จริง (สร้างด้วย `parseMaster` ของ dp เอง ไม่ได้พิมพ์มือ) แล้วลองคำนวณ 3 นิยามจาก `stock.move.line` เทียบให้ดู: **A** ออกจาก internal ไป non-internal · **B** โอนภายใน (คลัง→สาขา) · **C** ไปหาลูกค้า
+  - **ยังไม่ได้รันกับ Odoo จริง** — ต้องให้เจ้าของรันแล้วส่ง `logs/odoo_master_discovery.json` กลับมาก่อน **ห้ามเริ่มเขียนฟีเจอร์จริงจนกว่าจะเห็นผลไฟล์นั้น** (ไม่งั้นได้ AVG ผิดทั้งระบบโดยไม่มีใครรู้)
+  - เดือนอ้างอิงของไฟล์ Master ล่าสุด (ณ 26 ส.ค. 2569): `2025-07 … 2026-07` รวม 13 เดือน (ตัดเดือนปัจจุบันที่ยังไม่จบออก)
+
+**10 ก.ย. 2569 (รอบ 5) — การ์ด Lot ใน drawer ยุบเป็น 1 บรรทัด/lot + กางดูรายสาขา (ทำแล้ว)**: ข้อมูลจริงของเจ้าของมี 46 lot / 336 Unit ต่อ SKU เดียว เพราะ lot เดียวกระจายอยู่หลายสาขา (เช่น lot 1002893514 อยู่ CPK/CR2/ICS/PDP) ทำให้ตารางเดิม (1 แถว = lot × location) ยาวและอ่านยาก
+  - `renderLots()` เขียนใหม่: ยุบด้วย `byLot` Map (key = ชื่อ lot) → 1 แถวต่อ lot พร้อม Σ qty, Σ reserved, จำนวน location, ช่วงวันรับเข้า (เร็วสุด–ช้าสุด) · ยังแบ่งกลุ่มตามสถานะ (หมดอายุแล้ว/≤90/≤180/ปกติ) เหมือนเดิม · **lot ที่มีสาขาเดียวไม่มีลูกศร** โชว์ชื่อสาขาตรงๆ ในคอลัมน์ Location (ไม่ต้องกางให้เสียเวลา)
+  - แถวลูก `tr.lot-sub` ซ่อนด้วย class `hidden` ที่มีอยู่แล้วใน CSS (`display:none!important` — ห้ามใช้ attribute `hidden` เฉยๆ กับ `<tr>` เพราะ CSS อื่นอาจทับ) · ปุ่ม **"▾ กางทุก lot"** (`#drLotsAll`) สลับทั้งตาราง · คลาสใหม่ใน `app.css`: `tr.lot-row.can-open` / `.open` / `.caret` / `tr.lot-sub`
+  - **ถ้า lot เดียวกันมีวันหมดอายุไม่ตรงกันข้ามสาขา** (เกิดได้ถ้า Odoo กรอกคนละค่า) จะขึ้นป้าย "วันหมดอายุไม่ตรงกัน" และใช้วันที่**ใกล้ที่สุด**เป็นตัวแทนของ lot (conservative) — จัดกลุ่มสถานะตามค่านั้น
+  - ทดสอบแล้ว (wrangler dev + Playwright): 9 บรรทัด → 4 lot, ยุบเหลือ 7 แถวที่เห็น, กางทีละ lot / กางทุก lot / ย่อกลับ ถูกต้อง, caret เปลี่ยน ▸↔▾, ไม่มี JS error · `APP_BUILD = 2026-09-10c` · `sw.js` dp-v9
+  - **แท็บ "⏳ วันหมดอายุ" (หน้ารวม) ยังเป็น 1 แถว/lot×location เหมือนเดิม** — ยังไม่ได้ยุบ เพราะหน้านั้นข้ามสินค้าหลายตัว การยุบต้อง group ด้วย (สินค้า + lot) ถ้าเจ้าของขอค่อยทำ
+
+**10 ก.ย. 2569 (รอบ 4) — ตัดขั้นตอนตั้งค่าออกหมด: dp สร้างตาราง lot เอง + บอทเข้าด้วย PIN (ทำแล้ว)**: เจ้าของยังไม่ได้ตั้ง `IMPORT_KEY` และยังไม่ได้รัน migration 006 (คำสั่งที่ส่งไปมีคอมเมนต์แบบ cmd `:: …` ซึ่งพังบน PowerShell) แล้วบอกว่าอยากให้ "One stop — ดูได้ทันที จะอัปโหลดก็แค่ 2 ไฟล์ Master" จึงตัดขั้นตอนที่ติดออกทั้งคู่:
+  - **`ensureLotsTable(env)` ใน `src/index.js`** — `/api/import/lots` รัน `CREATE TABLE IF NOT EXISTS sku_lots` + 3 index ทุกครั้งก่อนเขียน (SQL ชุดเดียวกับ `db/migrations/006_sku_lots.sql` เป๊ะ) → **ไม่ต้องรัน migration 006 ด้วยมือบน remote อีกแล้ว** · ไฟล์ migration ยังเก็บไว้เผื่อสร้าง DB ใหม่จากศูนย์ · ถ้าจะเพิ่มคอลัมน์ใน `sku_lots` ภายหลัง ต้องแก้ **3 ที่**: `db/schema.sql`, `db/migrations/006_*.sql`, และ `ensureLotsTable()`
+  - **บอท Odoo เข้ามาด้วย PIN ได้แล้ว** — `dp_sync.DpClient` ฝั่ง Auto_Approve_Odoo `POST /api/login {pin}` (PIN ทีม planner จาก `config.yaml → dp.pin` ค่าเริ่มต้น `111111`) แล้วใช้ cookie ยิง `/api/import/*` ต่อ — **ฝั่ง dp ไม่ได้แก้อะไรเพื่อรองรับเรื่องนี้เลย** (middleware เดิมรับ cookie อยู่แล้ว) · ผลข้างเคียงที่ควรรู้: แถวใน `imports`/`activity_log` จะขึ้นชื่อทีม **"Demand Planning"** ไม่ใช่ "Sync Bot" เพราะเข้ามาแบบผู้ใช้จริง — ถ้าอยากแยกให้ออกต้องตั้ง `IMPORT_KEY` (ยังรองรับ และบอทจะใช้ก่อน PIN ถ้ามี)
+  - **ผลต่อความปลอดภัย**: PIN ทีม planner ไปอยู่ใน `config.yaml` บนเครื่องเจ้าของ (ไฟล์เดียวกับที่ทีมเห็นอยู่แล้ว) — ถ้าวันหนึ่งเจ้าของเปลี่ยน PIN ใน `src/pins.js` **ต้องแก้ `config.yaml → dp.pin` ฝั่งบอทด้วย** ไม่งั้น auto-push จะขึ้นแดง "dp ปฏิเสธ PIN"
+  - บอทส่งให้เอง**ตอนเปิด RUN.bat** (เจ้าของเลือก) — ฝั่ง dp ไม่ต้องทำอะไร แค่รู้ว่าข้อมูล lot/วันที่ PO จะสดขึ้นเองวันละครั้งอย่างน้อย
+  - ทดสอบ E2E แบบ **ศูนย์ขั้นตอน** แล้ว: `DROP TABLE sku_lots` + ลบ `.dev.vars` (ไม่มี IMPORT_KEY) → เปิดบอท → lot 3 แถว 2 บริษัท + `pr_eta` ถึง dp ครบ, `settings.lotsMeta` ขึ้น, `imports` ขึ้นทีม "Demand Planning"
+
+**10 ก.ย. 2569 (รอบ 3) — แท็บ "⏳ วันหมดอายุ" + ลากหลายไฟล์ + บอท Odoo ส่งเข้ามาตรง (ทำแล้ว อย่าทำซ้ำ)**: เจ้าของถาม "ทำไม Lot ไม่ดึง Auto จาก Odoo" (การ์ดใน drawer ว่างเพราะยังไม่เคยนำเข้า lot บน remote) แล้วเลือก "ปุ่มเดียวส่งทั้ง Lot และวันที่ PO" + ขอแท็บดูของใกล้หมดอายุ + ขออัปโหลดหลายไฟล์ทีเดียว
+  - **บอทส่งเข้ามาตรง**: ฝั่ง dp **ไม่ได้เพิ่ม endpoint ใหม่** — ใช้ `POST /api/import/po-dates` และ `/api/import/lots` เดิม ผ่าน middleware `x-import-key` ที่มีอยู่แล้ว (session `Sync Bot`, role planner) · ฝั่ง Auto_Approve_Odoo เพิ่ม `odoo/dp_sync.py` (`push_lots`/`push_po_dates`, chunk 300/150, replace ก้อนแรก final ก้อนสุดท้าย) + ปุ่ม "🚀 ส่งขึ้น dp" ในแท็บ 📅 วันที่ PO และ ⏳ วันหมดอายุ · `config.yaml → dp.url` = `https://demand-planning.vee-vs.workers.dev` · key อยู่ใน `.env` (`DP_IMPORT_KEY`) เท่านั้น **ห้ามใส่ใน config.yaml/โค้ด** · ฝั่ง Cloudflare ต้อง `npx wrangler secret put IMPORT_KEY` (ค่าเดียวกัน) · ทดสอบ E2E จริงแล้ว (บอท FakeRPC → wrangler dev local ที่ตั้ง `IMPORT_KEY` ใน `.dev.vars` ชั่วคราว → ข้อมูลถึง `sku_lots`/`pr_eta`/`imports` ครบ) — **ตอนส่งงานเจ้าของยังไม่ได้ตั้ง IMPORT_KEY ทั้ง 2 ฝั่ง** ถ้าเจ้าของบอก "กด 🚀 แล้วไม่ได้" ให้ถามข้อความ error ก่อน: 401 = key ไม่ตรง · "no such table" = ยังไม่รัน 006 บน remote · "ตั้งค่าไม่ครบ" = ไม่มี `DP_IMPORT_KEY` ใน `.env`
+  - **แท็บ "⏳ วันหมดอายุ"** (เมนูซ้าย ถัดจาก Insights ทุก role เห็น): `GET /api/lots?company=&days=` (SQL กรอง `exp <= วันนี้+N` รวมที่หมดแล้ว · `days=all` ทั้งหมด · try/catch ไม่มีตาราง → `error:'no_table'`) · `viewExpiry()` จับคู่แต่ละ lot กับ `S.rows` ด้วย `rowOfLot()` (code → inv_id) เพื่อโชว์ชื่อจาก Master + AVG/เดือน · การ์ด 4 ใบ (หมดอายุแล้ว / ≤90 / 91–180 / ⚠ เสี่ยงใช้ไม่ทัน) กดแล้วกรอง · **⚠ เสี่ยงใช้ไม่ทัน = FEFO**: เรียง lot ของ SKU เดียวกันตามวันหมดอายุ สะสม qty แล้วเทียบกับ `r.avg/30 × days` — เป็นประมาณการรวมทุก location (อธิบายในคู่มือแล้ว) ถ้าเจ้าของอยากแยกต่อ location ต้องมี AVG ต่อ location ซึ่ง Master ไม่มี · state ใน `XP` object คงไว้ตอนสลับหน้า · ปุ่ม ⬇ CSV
+  - **ลากหลายไฟล์**: `viewImport()` เขียนใหม่ — ช่องบนสุด `#dropAll` + ช่อง ① Master + ช่อง ② Odoo ทุกช่อง `multiple` เข้าคิวเดียว · `analyzeFile()` ตรวจชนิดจากเนื้อในไฟล์ (ไม่ดูชื่อไฟล์/ช่องที่วาง) · `runQueue()` เรียง **Master (Lumie ก่อน SLC ตามตัวอักษร) → PO → Lot** เพราะ import Master เป็น full-row upsert ล้าง `pr_eta` · ล้มไฟล์ไหนหยุดตรงนั้น · **ลบ preview/ปุ่มแยกของแต่ละช่องเดิม (`#impGo`, `#impPoGo`, `#impLotsGo`) แล้ว** — script ทดสอบเก่า (`lots_ui_test.py`, `lumie_e2e.py`) ที่อ้าง id เหล่านี้ต้องแก้ให้ใช้ `#fileAll` + `#impAllGo` · CSV ชนิด lot อ่านด้วย `raw:true` (คงข้อความวันที่ให้ `parseLots` แปลงเอง) ส่วน Master/PO อ่านแบบเดิม
+  - ทดสอบแล้ว (wrangler dev local + Playwright): ลาก 4 ไฟล์สลับลำดับ → คิวจัดลำดับถูก → นำเข้าครบ (Lumie 170 / SLC 2,534 / PO 1 / lot 8) → `pr_eta` ของ PO ยังอยู่หลัง import Master → แท็บวันหมดอายุโชว์กลุ่ม/การ์ด/FEFO ถูกต้อง (`L-RISK` 100 ชิ้น AVG 3 เหลือ 30 วัน → "ใช้ไม่ทัน ~97") → viewer เห็นแท็บ → ไม่มี JS error · `APP_BUILD = 2026-09-10b` · `sw.js` dp-v8
+
+**8 ก.ย. 2569 — กับดัก "ส่งโค้ดใหม่ไปแล้วแต่เว็บยังทำงานแบบเก่า" (แก้แล้ว)**: เจ้าของลากไฟล์ Lumie เข้าไปแล้วได้ error **`ไม่พบ sheet ที่มีหัวตาราง SLC-MASTER-INV`** ซึ่งเป็นข้อความของโค้ด**เวอร์ชันเก่า** — ตรวจแล้วไฟล์ `public/js/app.js` บนเครื่องเป็นเวอร์ชันใหม่ถูกต้อง (ขนาดตรงกับที่ส่งไปเป๊ะ) แต่ **เบราว์เซอร์เสิร์ฟ JS เก่าจากแคช** (เว็บนี้เป็น PWA มี service worker)
+  - ลองแก้ `sw.js` ก่อน (network-first + `fetch(req,{cache:'no-cache'})` + bump VERSION) **แต่ยังไม่พอ** — เจ้าของกด Ctrl+Shift+R แล้วยังเห็นโค้ดเก่า เพราะเปิดเว็บใน**หน้าต่างแบบแอป (PWA window)** ที่ service worker ตัวเก่าคุมอยู่ และ SW ตัวใหม่จะมีผลก็ต่อเมื่อ SW เก่ายอมอัปเดตให้ก่อน (งูกินหาง)
+  - **ทางออกจริง: เลิกลงทะเบียน service worker ไปเลย** (8 ก.ย. 2569) — เว็บรัน localhost เครื่องเดียวแล้ว ไม่ได้ใช้ offline/ติดตั้งบนมือถือ (มือถือเข้า localhost ไม่ได้อยู่แล้ว) ประโยชน์เป็นศูนย์ แต่สร้างปัญหาแบบนี้ซ้ำได้เรื่อยๆ · ไฟล์ `public/sw.js` ยังเก็บไว้เฉยๆ เผื่อวันหลังกลับไป deploy สาธารณะ
+  - ใส่ **kill-switch แบบ inline ใน `public/index.html`** (ต้องอยู่ใน index.html เท่านั้น ไม่ใช่ไฟล์ .js แยก เพราะไฟล์ .js คือตัวที่ถูกแคชอยู่): unregister SW ทุกตัว + `caches.delete()` ทั้งหมด + reload 1 ครั้ง แล้วจำใน localStorage (`dp-sw-cleared-2026-09-08`) ว่าทำไปแล้ว — **ทดสอบจำลองสถานการณ์จริงแล้ว** (ติดตั้ง SW เก่า → วางโค้ดใหม่ → เปิดหน้าเว็บธรรมดาโดยไม่กดอะไรเลย → SW หายไป แคชว่าง ได้โค้ดใหม่ทันที)
+  - ผลพลอยได้: กฎเดิม "แก้แค่ `public/` → F5 พอ" กลับมาเป็นจริงอีกครั้ง (wrangler dev เสิร์ฟไฟล์สดจากดิสก์อยู่แล้ว — ทดสอบยืนยันแล้วว่าไม่ต้องรีสตาร์ท server)
+  - เพิ่ม `APP_BUILD` ใน `app.js` โชว์ในหน้า "ตั้งค่า" + tooltip ที่แถบซ้ายล่าง — เช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหน และปุ่ม **"🔄 ล้างแคชแล้วโหลดใหม่"** (unregister service worker + ลบ cache ทั้งหมด + reload) ให้เจ้าของกดเองได้เวลาสงสัย
+  - **ถ้าเจ้าของบอกว่าฟีเจอร์ใหม่ไม่ทำงาน ให้เช็ค 3 ชั้นตามลำดับ**: (1) ไฟล์บนเครื่องใหม่จริงไหม (เทียบขนาดกับที่ส่ง) (2) เบราว์เซอร์ใช้โค้ดรุ่นไหน (ดู APP_BUILD ในหน้าตั้งค่า) (3) ค่อยไปดูตรรกะในโค้ด — อย่าเริ่มจากข้อ 3
+
+**7 ก.ย. 2569 — กับดัก "ตัวเลขหน้าภาพรวมหายไปเฉยๆ" (แก้แล้ว)**: เจ้าของส่งภาพมาว่าหน้าภาพรวมเหลือ **4 SKU** ทั้งที่ในฐานข้อมูลมี 3,147 แถวครบ — ตรวจแล้วข้อมูลไม่ได้หาย สาเหตุคือ **ตัวกรอง `S.f.abc` (ABC×XYZ) ที่ติดค้างมาจากการคลิกช่องในหน้า Insights** แล้วกลับมาหน้าภาพรวม ซึ่งหน้านั้น**ไม่เคยมีป้ายบอกว่ากรองอยู่** (ป้าย `f.abc` เดิมมีเฉพาะหน้า "รายการ SKU") ทำซ้ำได้จริง: คลิกช่อง AX ในหน้า Insights → หน้าภาพรวมเหลือ 49 SKU เงียบๆ
+  - แก้โดยเพิ่มป้าย + ปุ่ม × ในแถบตัวกรองของหน้าภาพรวมสำหรับตัวกรองที่ "มองไม่เห็น" ทั้ง 4 ตัว: `abc`, `usageGap`, `poLate`, `mismatch` (ตัวหลังๆ ติดมาจากการคลิกการ์ด KPI)
+  - **ถ้าเจ้าของทักว่าตัวเลขหาย/ผิดอีก ให้เช็คตัวกรองที่ค้างอยู่ก่อนเสมอ** ก่อนจะไปสงสัยว่าข้อมูลหาย — และเช็คฐานข้อมูลจริงด้วย `SELECT company, COUNT(*) FROM items GROUP BY company` ก่อนสรุป
+
+**7 ก.ย. 2569 — รองรับ 2 บริษัท (SLC + Lumie) · เปลี่ยน PRIMARY KEY**: เจ้าของส่งไฟล์ `5_Lumie_Master_File.xlsx` มาเพิ่ม (ชีท **"Lumie Master"**) บอกว่าต่อไปจะอัปโหลด 2 ไฟล์ และขอให้แยกให้รู้ว่าแถวไหนของบริษัทไหน
+  - **เหตุผลที่ต้องแก้ PK ไม่ใช่แค่เพิ่มคอลัมน์**: รหัสในไฟล์ Lumie เป็นคอลัมน์ `Product Code` รูปแบบ `FGC-01-C26001-01` (= รูปแบบเดียวกับ `New Inventory ID` ของ SLC) ไม่ใช่ `SLC-MASTER-INV` — ตรวจกับข้อมูลจริงแล้วพบ **38 รหัสซ้ำกับ `items.code` ของ SLC (36 รหัส whs=EKW ตรงกันเป๊ะ)** เช่น `FGC-01-C26001-01` SLC = "Celiine Super Clear" / Lumie = "Super Clear (White Shot)" → ถ้า PK ยังเป็น (whs, code) การ import Lumie จะทับแถว SLC หายเงียบๆ · **ห้ามถอด company ออกจาก PK เด็ดขาด**
+  - `db/migrations/005_company.sql` — สร้าง `items`/`sku_settings`/`sku_media`/`sku_groups` ใหม่ PK = (company, whs, code) [sku_groups = (company, code)] ข้อมูลเดิมทั้งหมด → `company='SLC'` · ย้าย `settings.months` เดิมเข้า `settings.monthsBy = {"SLC": [...]}` ด้วย (ดูข้อถัดไป)
+  - **เดือนของแต่ละบริษัทไม่เท่ากัน** (SLC 12 เดือน · Lumie เพิ่งเริ่มเก็บ เหลือ 2 เดือนหลังตัดเดือนปัจจุบันที่ยังไม่จบ) → เก็บ `settings.monthsBy` แยกรายบริษัท · `monthsOf(company)` ใน app.js เป็นตัวเลือก label ให้กราฟ/heatmap · `settings.months` ตัวเดิมยังเก็บของ import ล่าสุดไว้เพื่อความเข้ากันได้ · **ค่าเฉลี่ยของ Lumie คำนวณจาก 2 เดือน** ถ้าเจ้าของทักว่า AVG แปลกให้ชี้จุดนี้ก่อน
+  - `parseLumieMaster()` ใน `parser.js` (แยกจาก `parseMaster()` ไม่แตะของเดิม) · หัวตารางต่างกันจริง: `Product Code` / `Product Name` / `SOH (EKW)` + `SOH (Branch)` เท่านั้น (ไม่มี TLH/PHM) / `PO Outstanding (Total)` ก้อนเดียว / `ACTIVE/\nINACTIVE` มีขึ้นบรรทัดใหม่คั่น (norm() แปลงเป็น `active/ inactive` — alias ครอบไว้แล้ว) · `parseCostSheet()` ทำเป็น header-driven เพราะชีท Cost per Unit ของ Lumie สลับคอลัมน์ (`Category, Item Code, Cost`) ต่างจาก SLC (`Product Code, Cost, Class`)
+  - **ตรรกะของ SLC ไม่เปลี่ยนแม้แต่ค่าเดียว** — ยืนยันด้วย digest ของ `parseMaster(data-sample.xlsx)` ก่อน/หลัง refactor ตรงกันเป๊ะ (`b2e5c24501e500f6` เมื่อตัดฟิลด์ company ใหม่ออก) ถ้าจะแก้ parser อีกให้รันเทียบแบบเดียวกันก่อนเสมอ
+  - **`/api/import` ลบเฉพาะบริษัทของไฟล์ที่ import** (`DELETE FROM items WHERE company = ?`) — เดิมลบทั้งตาราง ถ้าปล่อยไว้ import Lumie = ล้าง SLC ทิ้ง · หน้าเว็บ **ตรวจบริษัทจากชีทในไฟล์เอง** (มีชีท "Lumie Master" = Lumie, มีหัว SLC-MASTER-INV = SLC) แล้วโชว์ป้ายบริษัทในพรีวิวให้ยืนยันก่อนกดนำเข้า — ไม่ต้องให้ผู้ใช้เลือกเอง
+  - **`/api/import/po-dates` จำกัด `company='SLC'`** — Lumie ใช้รหัสคนละชุด (ยังไม่ sync จาก Odoo ตามที่เจ้าของบอก "ไว้ค่อยคุย") และถ้าไม่จำกัด วันที่ PO ของ SLC จะไปทับแถว Lumie ที่รหัสซ้ำกัน 38 ตัว
+  - UI: แถบเลือกบริษัท (`coSeg()`) ข้างตัวกรองคลังทุกหน้า **ค่าเริ่มต้น = SLC** (เจ้าของเลือกเอง: เปิดมาต้องเห็นตัวเลข SLC เหมือนเดิม) · ป้ายบริษัทม่วงในตาราง SKU + หัว drawer · CSV export มีคอลัมน์ Company เป็นคอลัมน์แรก · แถบเลือกจะไม่ขึ้นเลยถ้ามีบริษัทเดียวในระบบ
+  - ทดสอบจริงแล้ว: migrate ฐานข้อมูลจริง 3,147 แถว → import ไฟล์ Lumie ผ่านหน้าเว็บ → SLC ยังครบ 3,147 (ACTIVE 1,424) · Lumie 170 (ACTIVE 150) · รหัสที่ชนกันอยู่คนละแถวจริง · กราฟของ SKU ฝั่ง SLC ยัง label 12 เดือนถูกต้อง
+
+**3 ก.ย. 2569 (รอบดึก) — KPI ใหม่ "📦 ของในคลังน้อยกว่าการใช้" (AVG / MAX > SOH WHS)**: ทีมขอไว้เป็น KPI ที่ต้องดูประจำ — "ถ้าค่า Average หรือ Max > ยอดสินค้าที่มีอยู่ในคลัง ขอการ์ดไว้ tracking"
+  - ฟังก์ชัน `usageGap(r)` ใน `app.js` (อยู่ถัดจาก `poDueInfo()`) — คืน `{soh, avgGap, maxGap, any}` · **เทียบกับ `r.sohMain` (คลังหลัก EKW+TLH) เท่านั้น ไม่ใช่ `r.available`** — เจ้าของเลือกเองเมื่อ 3 ก.ย. 2569 (ของที่กระจายไปสาขา/PHM แล้วดึงกลับมาใช้ที่คลังไม่ได้จริง) **อย่าเปลี่ยนไปใช้ `available` เองโดยไม่ถาม** ตัวเลขจะไม่ตรงกับที่ทีมเห็นในไฟล์ Excel (คอลัมน์ SOH WHS)
+  - `avgGap` = `avg > 0 && sohMain < avg` (ไม่พอแม้แต่การใช้เฉลี่ย 1 เดือน — ตัวเลขใหญ่บนการ์ด) · `maxGap` = `stats.max > 0 && sohMain < stats.max` (ไม่พอถ้าเจอเดือนพีค — บรรทัดรอง) · **maxGap ครอบ avgGap เสมอ** เพราะ MAX ≥ AVG ดังนั้นตัวเลขที่สองจะมากกว่าหรือเท่าตัวแรกเสมอ (ไม่ใช่บั๊ก)
+  - กดการ์ด → ไปหน้า "รายการ SKU" พร้อม filter ใหม่ `S.f.usageGap` (checkbox "📦 คลังน้อยกว่าการใช้" คู่กับ "⏰ PO เกินกำหนดส่ง") · คอลัมน์ AVG มีไอคอน 📦 (แดง = avgGap, จาง = maxGap อย่างเดียว) พร้อม tooltip บอกตัวเลขคลังหลักเทียบ AVG/MAX — ทำให้เห็นเหตุผลโดยไม่ต้องเปิด drawer (คอลัมน์ "คงเหลือ" ยังเป็น `available` เหมือนเดิม จึงอาจดูขัดกันถ้าของอยู่สาขาเยอะ — ไอคอน+tooltip มีไว้อธิบายตรงนั้น)
+  - อธิบายไว้ในคู่มือแล้ว (การ์ด "📦 ของในคลังน้อยกว่าการใช้") · ทดสอบด้วย wrangler dev + Playwright บนข้อมูลจริง 1,424 SKU ACTIVE ได้ 914 (AVG) / 985 (MAX) และ**ตรวจซ้ำด้วยการรัน `calc.js` ตรงจากฐานข้อมูลนอกหน้าเว็บ ได้ตัวเลขตรงกันเป๊ะ**
+
+**3 ก.ย. 2569 (รอบบ่าย) — เพิ่ม auto-detect "⏰ PO เกินกำหนดส่ง" (ทำแล้ว — เป็นเฟส 1 จากข้อมูล Excel เดิม ยังไม่ใช่ของจาก Odoo สด)**: เจ้าของขอให้ระบบแจ้งเตือนอัตโนมัติว่ามี SKU ไหนที่สั่งไปแล้ว (วันที่สั่ง + Lead time) เลยกำหนดส่งจาก "วันนี้" แล้วบ้าง จะได้ตามผู้ขาย — คุยกันแล้วได้ข้อสรุป 3 ข้อ: (1) ให้ระบบดึงวันที่ "สด" จาก Odoo ในระยะยาว ไม่ใช่พึ่งคอลัมน์ Excel ที่คนกรอกเอง (2) โค้ดที่คุยกับ Odoo ให้เขียนต่อยอดในโปรเจกต์ `Auto_Approve_Odoo` (`C:\Users\vee.vs\Desktop\Project\Auto_Approve_Odoo`) เพราะมี session/RPC เข้า Odoo อยู่แล้ว ไม่ต้องแก้ปัญหา AppLocker/Edge ซ้ำ (3) ข้อมูลจะเข้า dp ผ่านการ export ไฟล์แล้วลากเข้าหน้า "อัปเดตข้อมูล" เหมือน Excel — **ไม่ใช่ยิง API ตรงระหว่าง 2 โปรแกรม** (ยังไม่ทำ endpoint ใหม่ฝั่ง dp สำหรับเรื่องนี้)
+  - สิ่งที่ทำไปแล้วฝั่ง dp (ใช้ pr_date/lt_days/po_out_ekw/po_out_tlh ที่มีอยู่แล้วจากการ import Excel — โครงสร้างข้อมูลไม่เปลี่ยน รอแค่ค่าที่แม่นขึ้นจาก Odoo ในอนาคต):
+    - ฟังก์ชันใหม่ `poDueInfo(it, r)` ใน `app.js` (ใกล้ๆ `etaOf()`) — คืน `{eta, days, late}` เฉพาะ SKU ที่ **มี PO ค้างส่งจริง (`r.po > 0`)** เท่านั้น กัน SKU ที่ของมาครบแล้ว/ไม่มี PO ค้างไม่ให้ค้างเป็น "เกินกำหนด" ตลอดไปทั้งที่จริงๆ จบไปแล้ว (จุดนี้ต่างจาก column "คาดว่าของเข้า" เดิมที่เคยเช็คแค่วันที่โดยไม่ดู PO ค้าง — แก้ไปด้วยพร้อมกันแล้ว)
+    - Tile ใหม่ในหน้าภาพรวม "⏰ PO เกินกำหนดส่ง" (นับ `late`) พร้อม sub-metric "ใกล้ครบกำหนด (≤3 วัน)" (นับ `days` 0–3 ที่ยังไม่ late) กด tile ไปหน้า "รายการ SKU" พร้อม filter ใหม่ `S.f.poLate`
+    - Checkbox filter ใหม่ "⏰ PO เกินกำหนดส่ง" ในหน้า "รายการ SKU" (คู่กับ filter "อยู่ที่สาขาเท่านั้น" เดิม) ผูกกับ `S.f.poLate` เดียวกัน
+    - `.kpis` CSS เปลี่ยนจาก `repeat(4,1fr)` เป็น `repeat(auto-fit,minmax(220px,1fr))` เพื่อรองรับ tile ที่ 5 โดยไม่บี้เลย์เอาต์ (ถ้าเพิ่ม tile อีกในอนาคตไม่ต้องแก้ CSS นี้ซ้ำ)
+    - อัปเดตคำอธิบายในหน้า "คู่มือ" การ์ด "📅 วันที่สั่ง / คาดว่าของเข้า" ให้ครอบคลุมของใหม่
+    - ทดสอบแล้วด้วย wrangler dev + Playwright: เทียบเลขจาก KPI tile กับนับเองจาก raw API ตรงกันเป๊ะ (14 late / 2 near ตอนทดสอบ), กด tile แล้ว filter ติดถูกต้อง, ไม่มี console error ทุกหน้า
+**3 ก.ย. 2569 (รอบเย็น) — ต่อยอดเป็นเฟส 2: ดึงวันที่ PO จริงจาก Odoo แล้ว (ทำแล้ว — งานที่ค้างไว้ตอนบ่ายเสร็จหมดแล้ว)**: ผลตรวจสอบจาก `check_po_dates.py` ที่เจ้าของรันในโปรเจกต์ Auto_Approve_Odoo ยืนยันว่า Odoo มี field `purchase.order.line.date_planned` (Expected Arrival — วันที่คาดว่าของเข้าจริง), `date_done` (Effective Date — ว่าง=ยังไม่รับของ), และ `product.product.ref_old_id` (ตรงกับ `items.code`/SLC-MASTER-INV เป๊ะ) — จึงเขียนต่อทั้ง 2 ฝั่งดังนี้:
+  - **DB**: เพิ่มคอลัมน์ใหม่ `items.pr_eta` (migration `db/migrations/004_pr_eta.sql` — ต้องรันบน DB ที่มีอยู่แล้วด้วย `npx wrangler d1 execute demand-planning --local --file=./db/migrations/004_pr_eta.sql -y`) เก็บวันที่ ETA จริงจาก Odoo แยกจาก `pr_date` (วันที่สั่ง) เดิม — เจตนา: ของเดิม (`pr_date + lt_days`) เป็นการ "ประมาณ" จาก lead time ทั่วไปของ SKU เท่านั้น ตอนนี้มีวันที่จริงจาก Odoo แล้วให้ใช้ตรงๆ แม่นกว่า
+  - **`etaOf()` ใน `app.js`** แก้ให้เช็ค `it.pr_eta` ก่อนเสมอ ถ้ามีค่าใช้ตรงๆ เลย ถ้าไม่มี (SKU นี้ยังไม่เคย sync จาก Odoo หรือเพิ่ง import Excel ทับมาใหม่ ซึ่งจะล้าง `pr_eta` กลับเป็นว่างเพราะ full-row upsert เขียนทับทุกคอลัมน์) ก็ fallback กลับไปประมาณจาก `pr_date + lt_days` เหมือนเดิมอัตโนมัติ — ไม่ต้องแก้ `poDueInfo()`/`calc.js` เพิ่มเลยเพราะทั้งคู่เรียก `etaOf()` อยู่แล้ว
+  - **Endpoint ใหม่ `POST /api/import/po-dates`** ใน `src/index.js` — **ไม่ใช้ `upsertItems()`/full-row upsert เดิมเด็ดขาด** (จะเขียนทับ SOH/Class/ต้นทุน/ค่าที่ทีมตั้งเป็น null หมด) ทำ `UPDATE items SET pr_po=?, pr_qty=?, pr_date=?, pr_eta=?, updated_at=? WHERE code=?` แบบเจาะจงเท่านั้น แล้วบันทึกลง `imports`/`activity_log` เหมือน import ปกติ (source = `odoo-po-dates`) — **จับคู่ด้วย `code` อย่างเดียว ไม่สน `whs`** เพราะสินค้าที่มีทั้งคลัง EKW/TLH (Type=Both เป็นแถวเดียวอยู่แล้วในทางปฏิบัติ แต่เผื่อกรณี legacy layout ที่แยกแถว) จะได้วันที่ส่งของเดียวกัน — เป็นการตัดสินใจของ Claude เอง (เจ้าของบอกให้ตัดสินใจแทนได้ถ้ายุ่งยากเกินไป) เหตุผล: วันส่งของเป็นคุณสมบัติของ "คำสั่งซื้อ/ผู้ขาย" ไม่ใช่ของคลังปลายทาง
+  - **`parser.js`**: เพิ่ม `parsePoDates(rows)` แยกจาก `parseMaster()` โดยเจตนา — อ่านไฟล์เบาๆ แค่ 5 คอลัมน์ (`code, po, qty, order_date, eta`) ไม่ใช่ Master Excel เต็มรูปแบบ 40 คอลัมน์
+  - **UI**: เมนู "อัปเดตข้อมูล" เพิ่มการ์ดที่ 3 "③ อัปเดตวันที่ PO จาก Odoo" แยกกล่องลากไฟล์ต่างหาก (`#dropPo`/`#filePo`) รับทั้ง .xlsx และ .csv ไม่ปนกับกล่อง Master Excel เดิม
+  - คอลัมน์ "คาดว่าของเข้า" ในตาราง/drawer ตอนนี้โชว์ badge `(Odoo)` ต่อท้ายถ้าค่ามาจาก sync จริง (ช่วยแยกจากค่าประมาณ)
+  - ฝั่ง Auto_Approve_Odoo มีสคริปต์ `export_po_dates.py` (ที่โปรเจกต์นั้น) ดึง PO line ที่ `state=purchase` และ `date_done` ว่าง (ยังไม่รับของ) รวมต่อรหัสสินค้าโดยเลือก ETA ที่เร็วที่สุด (เร่งด่วนสุด) เขียนไฟล์ `exports\po_dates_*.csv` ให้ลากเข้าช่อง ③ นี้ได้เลย — **ยังไม่เคยรันจริงกับ Odoo สด** (เขียน+ทดสอบ compile แล้ว แต่ไม่มี Odoo ให้ทดสอบจากฝั่งนี้ ต้องให้เจ้าของรันแล้วดูผลจริงก่อน) ถ้าเจ้าของถามว่ารันแล้วเป็นยังไง ให้ถามผลจากเจ้าของ/ดูไฟล์ CSV ที่ได้ก่อนสรุปว่าใช้ได้จริง
+  - ทดสอบแล้วด้วย wrangler dev + Playwright (ข้อมูล seed ในเครื่อง sandbox ไม่ใช่ของจริง): เรียก endpoint ตรงยืนยันว่าแก้เฉพาะ `pr_po/pr_qty/pr_date/pr_eta/updated_at` ไม่แตะคอลัมน์อื่นเลย (diff ทั้งแถวก่อน/หลัง), โค้ดที่ไม่มีรหัสในระบบถูกข้ามอย่างนุ่มนวล (ไม่ error ทั้ง batch), ลองผ่าน UI จริง (ลากไฟล์ → preview → กดอัปเดต) เห็นผลถูกต้องในตาราง SKU (badge Odoo, ⚠ ตามวันที่ใหม่ที่ sync เข้ามา override ค่าประมาณเดิมได้จริง), filter "⏰ PO เกินกำหนดส่ง" ทำงานถูกต้องกับ SKU ที่เพิ่ง sync มา, ไม่มี console error ทั้ง 7 หน้า
+
+## ข้อเท็จจริงเกี่ยวกับข้อมูลจริง (สำคัญ)
+- WHS มี 2 ค่า: `EKW` (คลังกลาง; stock = SOH EKW + Branch) และ `TLH` (โรงพยาบาล; stock = SOH TLH + TLH-Branch + PHM)
+- **sheet ที่ทีมใช้จริงคือ "Master Special"** (1 แถว/SKU, คอลัมน์ Type = EKW/TLH/Both/INACTIVE/ยาควบคุม, SOH WHS = Warehouse+TLH, SOH Branch, SOH PHM, PO Outstanding เดียว, MOQ, เดือน 14 คอลัมน์รวมเดือนปัจจุบันที่ prorate) — parser รองรับทั้ง layout นี้ (`special`) และ "Master (new UOM) #2" แบบเก่า (`classic`, แยกแถว EKW/TLH) และเลือก Master Special ก่อนเสมอ
+- บทเรียน (26 ส.ค. 2026): ตอนแรก seed จาก "Master (new UOM) #2" ทำให้ SKU ฝั่ง TLH โชว์สต็อก 0 (สูตรในชีทเก่าดึงคอลัมน์ TLH ของ SOH ที่เป็น 0 เสมอ ของจริงอยู่คอลัมน์ Warehouse) → เจ้าของทักว่าตัวเลขไม่ตรง Excel; แก้โดยเปลี่ยนไปใช้ Master Special และรวมสต็อกทุก location ใน calc.js
+- เดือนปัจจุบัน (ยังไม่จบ) ถูกตัดออกจาก usage series ตอน import (parser ดู asOf) เพื่อให้ AVG ใช้เฉพาะเดือนที่ปิดแล้ว
+- import แบบ replace (ปุ่มอัปโหลด/Office Script ส่ง replace:true ใน chunk แรก) จะลบ items ทั้งหมดก่อน แล้ว fix whs ของ sku_settings/sku_media ให้ตามแถวใหม่ (เช่น TLH → Both)
+- AVG ในชีทเดิมใช้ 3 เดือน (เม.ย.–มิ.ย.); ระบบใช้ 12 เดือนตามที่เจ้าของเลือก — ไม่แสดง "AVG ชีท" ใน UI แล้ว (เจ้าของบอกว่าสับสน)
+- ปีของคอลัมน์เดือน (หัวตารางมีแค่เลข 1–12) คำนวณจากวันที่ในเซลล์ B1 ของ sheet Master (parser.js) — ถ้าไฟล์ไม่มีวันที่ B1 ให้ผู้ใช้ระบุ asOf
+- **27 ส.ค. 2026 — เอา SharePoint device-code connect ออกจากระบบแล้ว**: เจ้าของทดสอบแล้วติด "Need admin approval" (tenant slc-group.com ปิด self-service consent) จึงสั่งให้ลบปุ่ม/หน้าเชื่อม SharePoint ออก (`src/msgraph.js` ถูกลบ, route `/api/ms/*` ถูกลบจาก `src/index.js`) ทางเลือกอัตโนมัติที่เหลือคือ `src/graph.js` (ต้อง IT ทำ app registration) — **ถ้าเจ้าของขอ "เชื่อม SharePoint" อีก ให้ถามก่อนว่าหมายถึง graph.js แบบ IT ตั้งให้ หรืออยากลอง device-code ใหม่ (ซึ่งจะติดปัญหาเดิม) อย่าสร้าง device-code flow ขึ้นมาใหม่เองโดยไม่ถาม**
+- **27 ส.ค. 2026 — เอาปุ่ม "เติมรูปสินค้าอัตโนมัติ" (bulk) ออกจากหน้าอัปเดตข้อมูลแล้ว**: ฟีเจอร์นี้ต้องมี secret `GOOGLE_CSE_KEY`/`GOOGLE_CSE_CX` ซึ่งไม่เคยตั้งค่า ปุ่มเลย disabled ตลอด เจ้าของเห็นว่าเกะกะจึงให้ลบ (โค้ด `bindBulk()` ถูกลบจาก `app.js`) — ปุ่ม ✨ หารูป **ต่อ SKU เดียว** ใน drawer ยังอยู่ (ใช้ key เดียวกัน ถ้าไม่ตั้งค่าจะโชว์ error สุภาพๆ พร้อมทางเลือกอื่น ไม่ได้ลบ) ถ้าจะทำ bulk fill กลับมาใหม่ ต้องมี Google CSE key ก่อน
+- **27 ส.ค. 2026 — Filter Class/สี/Status/Supplier เปลี่ยนเป็น multi-select แล้ว**: ทั้งหน้าภาพรวมและรายการ SKU — component ใหม่ `msDropdown()`/`bindMsf()` ใน `app.js` (checkbox popover แทน `<select>` เดิม) `S.f.cls/level/status/supplier` เปลี่ยนจาก string เป็น **array** แล้ว (`filteredRows()` ใช้ `.includes()`) — จุดไหนที่ set ค่าพวกนี้ (tile/kpi click, bubble legend click, abc-cell click, fClear) ต้อง set เป็น array เสมอ `['red']`/`[]` ห้าม set เป็น string เปล่าๆ อีก (Auto PO และ ACTIVE ยังเป็น `<select>` ค่าเดียวเหมือนเดิม เพราะเป็นตัวเลือกที่ exclusive กันโดยธรรมชาติ)
+- **การจับคู่ต้นทุน (applyCosts ใน parser.js)**: คอลัมน์ "Product Code" ใน sheet `Cost per Unit`/`Cost_Vender` ตรงกับ **New Inventory ID (inv_id)** ของ Master เป็นหลัก ไม่ใช่ SLC-MASTER-INV (code) — ตรวจกับไฟล์จริง (27 ส.ค. 2026): จับคู่ด้วย inv_id ได้ 1,136/2,534 แถว (Cost_Vender 80/80) แต่ถ้าจับคู่ด้วย code ได้แค่ 279/2,534 (Cost_Vender 2/80) และทุกแถวที่ code จับคู่ได้ก็จับคู่ด้วย inv_id ได้อยู่แล้ว (code ไม่เพิ่ม match ใหม่เลย) → ระบบจึงลอง inv_id ก่อนเสมอ แล้วค่อย fallback เป็น code ถ้าไม่เจอ **ห้ามสลับให้ code เป็นตัวหลัก** จะทำให้ SKU ส่วนใหญ่ไม่มีราคาต้นทุน
+
+## คำสั่งที่ใช้บ่อย
+```
+npm install                     # ครั้งแรก (copy vendor ให้ด้วย) — Start-Dashboard.bat ทำให้อัตโนมัติอยู่แล้ว
+npx wrangler dev --port 8787    # localhost:8787 (PIN 111111 / 222222) — หรือดับเบิลคลิก Start-Dashboard.bat
+npx wrangler d1 execute demand-planning --local --file=./db/schema.sql -y
+npx wrangler d1 execute demand-planning --local --file=./db/migrations/002_sku_media.sql -y
+npx wrangler d1 execute demand-planning --local --file=./db/migrations/003_sku_groups.sql -y
+node scripts/build-seed.mjs "<Master.xlsx>"     # → db/seed.sql (สร้างข้อมูลตั้งต้นใหม่จาก Excel เท่านั้น ไม่จำเป็นสำหรับ DB ที่มีข้อมูลอยู่แล้ว)
+```
+```
+npx wrangler d1 export demand-planning --remote --output=backup.sql              # สำรองข้อมูลจริงก่อนแตะ remote เสมอ
+npx wrangler d1 execute demand-planning --remote --file=./db/migrations/<f>.sql -y
+npx wrangler deploy                                                             # ตัวที่เจ้าของเปิดดูจริง
+```
+**`--local` กับ `--remote` เป็นคนละฐานข้อมูลกันโดยสิ้นเชิง** และ D1 ไม่มีตาราง migration history — wrangler ไม่รู้ว่าไฟล์ไหนรันไปแล้วบนฝั่งไหน จึงเกิดกรณีที่ remote ตามหลัง local ได้เงียบๆ
+> **8 ก.ย. 2569:** `005_company.sql` ล้มบน remote ด้วย `no such column: pr_eta` เพราะ `004_pr_eta.sql` เคยรันแค่ `--local` (ตาราง `sku_media`/`sku_groups` จาก 002/003 มีอยู่ครบ ขาดแค่ 004)
+> วิธีตรวจก่อนสั่ง migration ที่ rebuild ตาราง: ให้เจ้าของ export `backup.sql` → stage เข้ามาอ่าน → `grep -n "CREATE TABLE" backup.sql` เทียบคอลัมน์กับ migration
+> ถ้า migration ล้มกลางทาง D1 rollback ทั้งก้อนอัตโนมัติ ข้อมูลไม่เสีย รันซ้ำได้หลังแก้
+
+## เมื่อเจ้าของขอฟีเจอร์ใหม่
+- ฟีเจอร์ที่ต้องเก็บข้อมูล → เพิ่มตาราง + endpoint ใน `src/index.js` + UI ใน `app.js` + อธิบายในหน้า "คู่มือ" (`viewGuide`) ถ้ามีคำศัพท์ใหม่
+- เปลี่ยนสูตร → แก้ `calc.js` แล้วอัปเดตหน้า คู่มือ §สูตร และ README §5
+- ทดสอบด้วย `wrangler dev` (`--local`) + Playwright screenshot ก่อนส่ง (ดู scripts ใน session log) แล้วเขียนไฟล์ที่แก้กลับลงโฟลเดอร์โปรเจกต์เจ้าของ (commit ผ่าน device) — **แล้วต้องบอกให้เจ้าของ `npx wrangler deploy` ทุกครั้ง** ไฟล์ในโฟลเดอร์ไม่ใช่ตัวที่เจ้าของเปิดดู ถ้ามี migration ใหม่ให้สั่ง backup → `--remote` migration → `deploy` ติดกันตามลำดับในหัวข้อ "คำสั่งที่ใช้บ่อย"
+
+
+---
+
+## 🛒 หน้า "เสนอซื้อ (AI)" + คิวเปิด PR (18 ก.ย. 2569)
+
+เจ้าของสั่ง: *"AI ประเมินแล้วว่าสินค้า xxx ของขายแน่นอน ให้มี Feature ปุ่มกดเปิด PR อัตโนมัติใน Odoo เลยได้ไหม"*
+
+### สายงาน (จำให้ขึ้นใจ — ห้ามลัด)
+```
+เว็บ dp หน้า "เสนอซื้อ (AI)"   →  คนติ๊ก/แก้จำนวน  →  [คนกดครั้งที่ 1]  →  ตาราง pr_queue ใน D1
+                                                                              ↓
+Odoo  ←  [คนกดครั้งที่ 2]  ←  บอท Auto_Approve_Odoo แท็บ "🛒 PR รอเปิด"  ←  GET /api/import/pr-queue
+  └→ PR สถานะ **ร่าง (draft)** เท่านั้น → POST /api/import/pr-queue/result กลับมาลงแถวเดิม
+```
+- **dp ไม่คุยกับ Odoo เอง** (อยู่บน Cloudflare เข้าไม่ถึง) — ทุกอย่างที่แตะ Odoo อยู่ฝั่งบอทหมด
+- **ไม่มีการเปิด PR โดยไม่มีคนกด 2 จังหวะ** และ **บอทไม่ approve ต่อให้** (หลักการข้อ 1 ของโปรเจกต์บอท)
+
+### ฝั่ง dp — ของใหม่ที่เพิ่ม
+| ที่ไหน | อะไร |
+|---|---|
+| `src/index.js` | `ensurePrQueue()` สร้างตาราง `pr_queue` เอง (แบบเดียวกับ `ensureVendorTables`) · `GET /api/pr-queue` + `GET /api/import/pr-queue` (ทางเดียวกัน แต่ทางหลังใช้ `x-import-key` ได้ เพราะ middleware ยอมเฉพาะ `/api/import*`) · `POST /api/pr-queue` (คนส่งเข้าคิว) · `POST /api/pr-queue/cancel` · `POST /api/import/pr-queue/result` (บอทรายงานกลับ) |
+| `public/js/app.js` | `viewPropose()` + `proposeRows()` + `confOf()` + `aiEval()` + `prReason()` + `renderPrQueue()` + `openModal()` |
+| `public/index.html` | เมนู `#/propose` |
+| `public/css/app.css` | `.prtabs/.prtab`, `.chip.conf-*`, `.qty-in`, `.sku-cell`, `.card-head`, `.mini-list` |
+| `scripts/e2e_propose.py` | เทสต์ E2E (Playwright) 17 ข้อ — รันคู่กับ `wrangler dev --local --port 8787` |
+
+สถานะในตาราง: `queued` (รอบอท) → `sent` → `done` (มีเลขที่ PR) | `failed` | `cancelled`
+
+### กฎของหน้านี้ที่ต้องรักษา
+1. **หน้านี้ใช้ค่าพยากรณ์เสมอ** — `aiEval()` บังคับ `useForecast: true, useForecastSafety: true` แม้สวิตช์ในหน้า "ตั้งค่า" จะปิดอยู่
+   (ตั้งใจ: ให้ลองใช้เฉพาะตอนสั่งซื้อก่อน โดยตัวเลขหน้าอื่นยังเป็นกฎเดิม) · มี callout บอกผู้ใช้ไว้บนหน้าจอแล้ว **อย่าเอาออก**
+2. **จำนวนที่เสนอต้องมาจาก `evaluate()` เท่านั้น** (`r.suggestQty` ซึ่งปัด MOQ/ทวีคูณ/เพดานคลังให้แล้ว) — ห้ามคำนวณสูตรซ้อนใน `app.js` (กฎข้อ 1 ของโปรเจกต์)
+3. **เกณฑ์ความมั่นใจ `confOf()` อ้างจาก backtest ของโมเดลล้วน** ห้ามตั้งตามความรู้สึก:
+   - `none` = ไม่มี `fc_next`/`fc_month` → ไม่เสนอเลย
+   - `low` = กลุ่มไม่ใช่ Smooth/Intermittent (Erratic ได้ 38% · Lumpy ได้ −5% ใน backtest) **หรือ** ใช้จริง < 6/12 เดือน **หรือ** `fc_mult` > 3.5
+   - `high` = Smooth + ใช้ ≥ 10/12 เดือน + `fc_mult` ≤ 2.2 · ที่เหลือเป็น `mid`
+   - ค่าเริ่มต้นของหน้าคือ **สูง + ปานกลาง** · ตัวเลือก "ทั้งหมด" มีไว้ให้ดู ไม่ใช่ให้กดส่ง
+   ถ้าตัวเลข backtest ในโปรเจกต์ `ml` เปลี่ยน **ต้องกลับมาทบทวนเกณฑ์นี้**
+4. **ทุกแถวในคิวต้องมี `reason`** เป็นข้อความอ่านได้ว่าทำไมถึงเสนอ (ของเหลือกี่วัน · AI คาดเท่าไร · เทียบเฉลี่ยกี่ % · เหตุผลเรื่องความมั่นใจ)
+   — กฎเจ้าของ "ทุกอย่างต้องมีที่มาที่ไป" · ฝั่งบอทเอาไปโชว์ในตารางก่อนกดเปิด PR
+5. **ห้ามใช้ `confirm()`/`alert()`** ใช้ `openModal()` — เบราว์เซอร์ที่ Playwright คุมจะปิด dialog ทิ้งอัตโนมัติ
+
+### คอลัมน์ `pack_qty` / `pack_label` ถูกใช้ที่นี่ด้วย
+ช่อง "จำนวนที่จะสั่ง" แสดงบรรทัดที่สองเป็น `≈ 79 หัว/ทิป` ผ่าน `packText()` — ถ้าอ่านขนาดบรรจุจากชื่อสินค้าแล้วหน่วยไม่ตรงกับที่ระบบนับ จะไม่โชว์ (guard `usable` ใน `packOf()`)
+
+
+### รอบเสริม 18 ก.ย. 2569 — "AI บอกรายตัว" ตามที่เจ้าของขอ
+เจ้าของอธิบายภาพในหัวว่า *"เข้า App > หาสินค้าสุ่มมาตัวนึง และมันจะมี Field จาก AI บอกเลยว่า สั่งอันนี้สิ เท่านี้"* จึงเพิ่ม 2 จุด
+
+| จุด | ฟังก์ชัน | หมายเหตุ |
+|---|---|---|
+| **กล่อง "🤖 AI แนะนำให้สั่งตอนนี้"** บนสุดของหน้ารายละเอียด SKU (ใต้แถบสรุป **นอก** `.dgrid`) | `aiAdviceBox(it)` | 4 สถานะ: ไม่ต้องสั่ง (เขียว) · ควรสั่ง (เทา/แดงถ้าวิกฤต) · ของจะไม่พอแต่เชื่อไม่ได้ (ส้ม) · ไม่มีค่าพยากรณ์ (ไม่แสดงอะไร) · มีปุ่ม `#drAiBasket` ใส่ตะกร้าได้จากตรงนี้เลย |
+| **ไทล์ วิกฤต/ระวัง/เฝ้าดู** หัวหน้า "เสนอซื้อ (AI)" | ใน `viewPropose()` + `PR.lvl` | นับจาก **ทุกแถวที่เข้าเกณฑ์** (คำนวณโดยปิด `PR.lvl` ชั่วคราว) ไม่ใช่เฉพาะที่กรองอยู่ ไม่งั้นกดแล้วตัวเลขหายหมด |
+
+**กับดักที่ต้องระวัง — ตัวเลข 2 ตัวบนจอเดียวกัน**
+ช่อง "แนะนำสั่ง" ในแถบสรุปด้านบนมาจาก **กฎเดิม** (สวิตช์ DP-Forecast ยังปิด) ส่วนกล่อง AI ใช้ค่าพยากรณ์
+เลข 2 ตัวนี้ไม่เท่ากัน → `aiAdviceBox` จึงต้องมีบรรทัด "เทียบกับกฎเดิม ... AI สั่งมากกว่า/น้อยกว่า X%" เสมอ
+**ห้ามลบบรรทัดนั้น** ไม่งั้นผู้ใช้จะงงว่าอันไหนจริง (และห้ามแก้ด้วยการซ่อนตัวใดตัวหนึ่ง — ทั้งคู่มีที่มาที่ไปของมัน)
+
+**เรียงลำดับเริ่มต้นของหน้าเสนอซื้อ = `urgent`** (ระดับสีก่อน แล้วมูลค่า) ไม่ใช่มูลค่าอย่างเดียว
+**คู่มือในแอป**: การ์ด `#gai` ในหน้า "คู่มือ" — 6 ขั้นตั้งแต่ดูรายตัวจนเห็นเลขที่ PR กลับมา
+**เทสต์**: `scripts/e2e_propose.py` ขยายเป็น 27 ข้อ ครอบคลุมไทล์ กล่อง AI และปุ่มใส่ตะกร้าจากหน้ารายละเอียด
+
+
+---
+
+## 🔎 เวลาเว็บโชว์ 0 SKU ให้ทำตามนี้ก่อน (18 ก.ย. 2569)
+
+เคสจริง: หน้าเว็บโชว์ **0 SKU** และขึ้นข้อความ "ยังไม่มีข้อมูลในระบบ" ทั้งที่ข้อมูลเคยอยู่ครบ
+ตรวจจากภายนอกพบว่า **ทุก endpoint ที่แตะฐานข้อมูลตอบ 500** (`/api/settings`, `/api/items`, `/api/logs`, `/api/vendors`, `/api/pr-queue`)
+ส่วน endpoint ที่ไม่แตะฐานข้อมูล (`/api/health`, `/api/login`, `/api/me`) ยังตอบ 200 ปกติ
+→ แปลว่าไม่ใช่ปัญหาโค้ดหน้าเว็บและไม่ใช่ปัญหา login แต่เป็น **ชั้น D1**
+
+**เครื่องมือที่เพิ่มไว้แล้ว** (ใช้ก่อนเดาทุกครั้ง)
+```
+curl "https://demand-planning.vee-vs.workers.dev/api/health?db=1"
+```
+ตอบกลับ: `bound` (มี binding ชื่อ DB ไหม) · จำนวนแถวของ `items`/`settings`/`sku_settings` ·
+รายชื่อตารางทั้งหมด · และถ้า query ไหนพัง จะมี `<ชื่อ>_error` เป็น **ข้อความจริงจาก D1**
+ไม่ต้อง login (อยู่ใน open list) เพราะเป็นตัวแรกที่ต้องเช็คตอนเข้าระบบไม่ได้
+
+**`app.onError` ถูกเพิ่มแล้ว** — API ทุกตัวจะตอบ `{error, message, path}` แทน `Internal Server Error` เปล่าๆ
+**ห้ามเอาออก** · นี่คือเหตุผลเดียวที่ทำให้ไล่หาสาเหตุได้เร็วขึ้นในเคสแบบนี้
+
+**ไล่สาเหตุตามลำดับ**
+| อาการจาก `?db=1` | แปลว่า | ทำอะไรต่อ |
+|---|---|---|
+| `bound: false` | wrangler.toml ตอน deploy ไม่มี `[[d1_databases]]` | ตรวจว่า deploy จากโฟลเดอร์ `dp` จริง แล้ว deploy ใหม่ |
+| `tables_error` มีข้อความจาก D1 | ฐานข้อมูลเข้าไม่ถึง (ถูกลบ / `database_id` ไม่ตรงบัญชี / **ชนลิมิตรายวันของแผนฟรี**) | `npx wrangler d1 info demand-planning` แล้วเทียบ id กับ wrangler.toml · ถ้าเป็นลิมิต ต้องรอรีเซ็ต 00:00 UTC |
+| ตารางครบแต่ `items: 0` | ตารางยังอยู่ แต่ข้อมูลถูกล้าง | กู้จาก `backup.sql` ในโฟลเดอร์ dp แล้วให้บอทส่ง Master จาก Odoo ใหม่ |
+
+**ค่าที่กู้จาก Odoo ไม่ได้** (ถ้าต้องกู้จริง ต้องใช้ `backup.sql` เท่านั้น): `sku_settings`, `sku_media`, `sku_groups`,
+`manual_status`, `note` และคอลัมน์ที่ทีมเป็นเจ้าของใน `items` (class, whs, lt_days, moq, mult, capacity, whs_max, remark, update_note)
+
+
+### ✅ สาเหตุจริงของเคส "0 SKU" — ชนโควตาอ่านของ D1 แผนฟรี (18 ก.ย. 2569)
+
+`GET /api/health?db=1` ตอบกลับมาว่า
+```
+items: 2712                     ← ข้อมูลอยู่ครบ ไม่ได้หายสักแถว
+settings_error / tables_error:
+  D1_ERROR: Your account has exceeded D1's free tier daily row read limit.
+```
+`npx wrangler d1 info demand-planning` ยืนยัน: `database_size 4.89 MB` · **`rows_read_24h 6,994,254`** (ลิมิต 5,000,000)
+· `rows_written_24h 89,060` (ลิมิต 100,000 — เฉียดด้วย)
+
+**ต้นเหตุ: ไม่มีดัชนี `items(company, code)`**
+PK ของ items คือ `(company, whs, code)` แต่ทุก endpoint ที่บอทยิงเข้ามาค้นด้วย `(company, code)` โดยไม่มี `whs`
+SQLite ใช้ดัชนีได้แค่ prefix `company` แล้ว**สแกนทุกแถวของบริษัทนั้นต่อ 1 statement**
+
+| งาน | จำนวน statement | แถวที่อ่านจริง |
+|---|---|---|
+| `master_sync` (ทุกครั้งที่เปิด RUN.bat) | ~2,500 UPDATE | ~2,500 × 2,712 ≈ **6.8 ล้าน** |
+| `push_to_dp.py` (forecast) | 1,239 UPDATE | ~1,239 × 2,712 ≈ **3.4 ล้าน** |
+| `po-dates` | หลายร้อย | หลักแสน–ล้าน |
+
+**แก้แล้ว**: `ensureHotIndexes()` สร้าง `idx_items_company_code` + `idx_items_company_inv` ให้เอง
+(เรียกจาก `/api/items`, `/api/import/odoo-master`, `/api/import/po-dates`, `/api/import/forecast`)
+· ไฟล์ migration `db/migrations/007_hot_indexes.sql` · เพิ่มใน `db/schema.sql` ด้วย
+หลังมีดัชนี แต่ละ statement อ่าน ~1 แถว — **ลดจากหลักล้านเหลือหลักพัน**
+
+**กฎใหม่ที่ต้องรักษา**: ทุกครั้งที่เพิ่ม endpoint ที่ค้น `items` ด้วยคีย์ชุดที่ไม่ใช่ prefix ของ PK
+**ต้องเพิ่มดัชนีให้ด้วยเสมอ** · บน D1 การลืมดัชนีไม่ได้ทำแค่ช้า แต่ทำให้ทั้งเว็บล่มเพราะชนโควตา
+
+**ฝั่งหน้าเว็บก็แก้แล้ว**: เดิม `boot()` เรียก `loadData()` แบบไม่ดัก error → หน้าจอดูเหมือน "ไม่มีข้อมูล"
+ตอนนี้มี `S.dataError` + `dataErrorBanner()` ขึ้นแถบแดงบอกชัดว่า **"ไม่ใช่ข้อมูลหาย"** พร้อมข้อความจริงจาก D1
+และเวลาที่โควตาจะรีเซ็ต (00:00 UTC = 07:00 น. ไทย) · การ์ด "ยังไม่มีข้อมูลในระบบ" จะไม่ขึ้นตอนที่ error
+
+**สิ่งที่ยังกินโควตาอ่านมากที่สุดหลังแก้แล้ว** = `GET /api/items` (2,712 แถว + 3 LEFT JOIN + GROUP BY ทั้งตาราง `sku_lots` ต่อการเปิดหน้า 1 ครั้ง)
+ถ้าวันไหนเข้าใกล้ลิมิตอีก ให้ทำสรุป lot เก็บเป็นตารางเล็กตอน import แทนการ GROUP BY สดทุก request
+**ตรวจได้ตลอดด้วย** `npx wrangler d1 info demand-planning` (ดู `rows_read_24h`)
+
+
+### 📉 ลดการใช้โควตา D1 — สิ่งที่ทำแล้ว และสิ่งที่ "ไม่ช่วย" (18 ก.ย. 2569)
+
+**ข้อมูลจริงจาก `backup.sql` (6 ก.ย. 2569) + Cloudflare dashboard**
+
+| ตาราง | แถว | ขนาด | โตต่อเนื่องไหม |
+|---|---|---|---|
+| `items` | 2,711 | **1.74 MB** | ไม่ (คงที่ตามจำนวน SKU) · ใหญ่เพราะ `usage_json` 12 เดือนต่อแถว |
+| `sku_lots` | (เพิ่มหลัง 10 ก.ย.) | ~3 MB | **แทนที่ทั้งชุดทุกครั้งที่ push** ← ตัวกินการเขียน |
+| `activity_log` / `imports` / `sku_settings` / `sku_groups` / `settings` | 22 / 9 / 1 / 2 / 4 | รวม < 12 KB | โตช้ามาก ไม่ต้องล้าง |
+
+**พื้นที่เก็บไม่ใช่ปัญหาเลย**: 5.04 MB จากลิมิตแผนฟรี **5 GB** = ใช้ไป 0.1%
+ปัญหาคือ **จำนวนแถวที่อ่าน/เขียนต่อวัน** ล้วนๆ
+
+**3 อย่างที่กินโควตาจริง และแก้ไปแล้ว**
+
+| # | ต้นเหตุ | ก่อน | หลัง |
+|---|---|---|---|
+| 1 | ไม่มีดัชนี `items(company, code)` → ทุก UPDATE ของบอทสแกนทั้งบริษัท | อ่าน ~10 ล้านแถว/วัน | ~หลักพัน |
+| 2 | `/api/items` ทำ `GROUP BY` ทั้งตาราง `sku_lots` สดทุกครั้งที่เปิดหน้าเว็บ | อ่าน ~หลักหมื่นแถว × จำนวนครั้งที่เปิด | **1 แถว** (`settings.lotsSummary`) |
+| 3 | บอทส่ง Master + lot ขึ้น dp **ทุกครั้งที่เปิด RUN.bat** | เขียน ~86,000 แถว/วัน × จำนวนรอบที่เปิด | วันละครั้ง |
+
+ข้อ 2 = `computeLotSummary()` + `saveLotSummary()` เก็บสรุปลง `settings.lotsSummary` (+ `lotsSummaryTs`)
+คิดใหม่ทุกครั้งที่ import lot และคิดใหม่เองถ้าสรุปเก่ากว่า 24 ชม. (เพราะ "ใกล้หมดอายุ ≤90 วัน" ผูกกับวันที่)
+ข้อ 3 = `dp.auto_push_once_a_day` ใน `config.yaml` ของบอท (ค่าเริ่มต้น `true`) · ปุ่ม 🔄 ยังส่งซ้ำได้เสมอ
+
+**สิ่งที่ "ไม่ช่วย" — อย่าเสียเวลา**
+- **ลดปีของข้อมูลเหลือ 2026**: `po_dates` กรองปีปัจจุบันอยู่แล้ว · `vendor_sync` 24 เดือนและยังไม่เคยขึ้น remote ด้วยซ้ำ
+  (remote มี 8 ตาราง = ตารางพื้นฐานเท่านั้น ยังไม่มี `vendor_docs` / `vendor_scores` / `pr_queue`)
+  ปีไม่ใช่ตัวแปรของปัญหานี้ — ตัวแปรคือ **จำนวน statement × จำนวนแถวที่แต่ละ statement ต้องสแกน**
+- **ล้าง `activity_log` / `imports`**: รวมกันไม่ถึง 12 KB และไม่เคยถูกอ่านแบบ full scan (มี `idx_log_ts`) — ไม่คุ้มที่จะแตะ
+- **ลดจำนวนเดือนใน `usage_json`**: ทำให้ไฟล์เล็กลงจริง แต่ไม่ลดจำนวน "แถว" ที่อ่าน และทำให้ AVG 12 เดือนเสีย — **ห้ามทำ**
+
+**ตรวจสุขภาพโควตาได้ 2 ทาง**
+```
+curl "https://demand-planning.vee-vs.workers.dev/api/health?db=1"   # จำนวนแถวแต่ละตาราง (ไม่ต้อง login)
+npx wrangler d1 info demand-planning                                # rows_read_24h / rows_written_24h
+```
+`/api/health?db=1` นับ `items`, `sku_lots`, `activity_log`, `imports`, `vendor_docs`, `pr_queue`, `settings`, `sku_settings`
+— ถ้าวันไหนโควตาตึงอีก ให้ดูว่าตารางไหนโตผิดปกติก่อนเสมอ **อย่าเดา**
+
+
+---
+
+## 🖥️ แก้จอไม่เต็มความกว้าง (19 ก.ย. 2569)
+
+เจ้าของส่งภาพหน้า "เสนอซื้อ (AI)" ที่เปิดเต็มจอบนจอกว้าง แล้วมีพื้นที่ว่างสีขาวด้านขวาเยอะ เนื้อหาไม่ยืดเต็มจอ
+
+**สาเหตุ**: `main{max-width:1600px}` ใน `public/css/app.css` (เดิมอยู่บรรทัด 63) จำกัดความกว้างของพื้นที่เนื้อหาไว้ตายตัว
+ทั้งที่ grid ของ `.app` (`grid-template-columns:230px 1fr`) เผื่อพื้นที่ให้ `main` เต็มความกว้างที่เหลืออยู่แล้ว — จอกว้างกว่า ~1830px (230+1600) จึงเห็นช่องว่างขวามือ
+
+**แก้**: เปลี่ยนเป็น `main{padding:22px 28px 60px;width:100%;min-width:0;box-sizing:border-box}` (ตัด `max-width:1600px` ออก ใส่ `width:100%` + `box-sizing:border-box` แทนเพื่อให้ padding ไม่ดันความกว้างเกิน)
+- **ไม่แตะ `.drawer-inner{max-width:1560px;margin:0 auto}`** (บรรทัด ~153) — อันนั้นเป็นความกว้างจำกัดของแผงรายละเอียด SKU โดยตั้งใจ (อ่านฟอร์มง่ายกว่าถ้าไม่ยืดเต็มจอ) คนละจุดประสงค์กับหน้าเนื้อหาหลัก
+- ตรวจแล้วว่า mobile (`@media max-width:800px`) มี override `main{padding:12px 12px 90px;max-width:100%}` อยู่แล้วเป็นของตัวเอง ไม่กระทบกัน
+- **ถ้าเจ้าของบ่นเรื่องจอไม่เต็มอีกที่หน้าอื่น** ให้เช็คว่าเป็น `main` ธรรมดาหรือเป็นจุดที่มี `max-width` ของตัวเอง (เช่น `.drawer-inner`, `.login-card`) ก่อนจะแก้ — บางที่ตั้งใจให้แคบเพื่อความอ่านง่าย ไม่ใช่บั๊ก
+- `APP_BUILD = 2026-09-19` · `sw.js` **dp-v20** (บั๊มเพราะแก้ไฟล์ใน `public/` ตามกฎเดิม)
+- **ยังไม่ได้ deploy ขึ้น Cloudflare** — ไฟล์ส่งเข้าโฟลเดอร์โปรเจกต์แล้ว ต้องรอเจ้าของสั่ง `npx wrangler deploy` (ดูหัวข้อ "คำสั่งที่ใช้บ่อย" — ไม่มี migration ใหม่ ไม่ต้อง backup/รัน migration ก่อน)
+
+
+---
+
+## 🎁 แท็บ "โปรพิเศษ / แคมเปญ" — committed demand (19 ก.ย. 2569)
+
+เจ้าของถามว่า *"Lumie AI ไม่มี Recommend เลยหรอ"* พร้อมเล่าว่า Lumie กำลังไล่ขายโปรผ่านไลฟ์อย่างหนัก
+(LUMIÉ LIVE FESTIVAL 18 ก.ย. 69: ฿2.61M · 11 SKU · คูปองขายได้ 1,416 ใบใน 4 ชม.) ถ้ายอดเข้าเป้าของจะขาดแน่
+
+### ทำไม Lumie ได้ 0 รายการ — ตรวจแล้ว 3 ชั้น (อย่าเดาใหม่)
+1. **โมเดล ML ไม่เคยมี Lumie อยู่ในนั้นเลย** — `ml/SKILL.md` เขียนเองว่า *"Lumie ไม่เคยอยู่ในโมเดล — ไฟล์ Master
+   เป็นของ SLC บริษัทเดียว"* · `ml/growth_override.json` หมายเหตุว่า *"ยังไม่ได้เปิดใช้เพราะ Lumie ยังไม่อยู่ในโมเดล"*
+   · `ml/forecast_next_month.csv` มี 1,239 แถว **ไม่มีคอลัมน์ company** = SLC ล้วน (ตรงกับแบนเนอร์ "1,239 SKU" บนหน้าเว็บ)
+2. ไม่มี `fc_next` → `confOf()` คืน `none` → `proposeRows()` ข้ามทิ้ง · **Claire / InterLab ก็เป็นแบบเดียวกัน**
+3. ต่อให้แก้ข้อ 1 **ของโปรก็ยังไม่โผล่** เพราะ `confOf()` บังคับ `low` เมื่อมียอดใช้จริง < 6 ใน 12 เดือน —
+   **ของใหม่/ของโปรตกเกณฑ์นี้เสมอ** แล้วตัวกรองเริ่มต้น (สูง+ปานกลาง) ซ่อน `low` อีกชั้น
+
+**วิธีเอา Lumie เข้าโมเดล** (รันที่เครื่องเจ้าของ ในโฟลเดอร์ `Demand_Planning_Dashbaord\ml` · PowerShell)
+```
+python pull_from_dp.py --pin <PIN ทีม planner> --company Lumie
+$env:DP_SOURCE="master_lumie.pkl"
+$env:DP_COMPANY="Lumie"
+python run_all.py
+python push_to_dp.py --pin <PIN ทีม planner> --company Lumie
+```
+**⚠️ กับดัก 2 ข้อที่เจ้าของเจอจริง 19 ก.ย. 2569** (Claude ให้คำสั่งผิดรอบแรก — อย่าให้ผิดซ้ำ)
+1. `pull_from_dp.py` **บังคับ `--pin` และต้องใส่ `--company`** ไม่งั้นมันไม่สร้าง `master_lumie.pkl`
+   แล้ว `run_all.py` จะล้มที่ขั้น 1 (`eda.py`) ด้วยข้อความ "DP_SOURCE ชี้ไปที่ … แต่ไม่มีไฟล์นั้น"
+2. **`push_to_dp.py --company` ค่าเริ่มต้นคือ `SLC`** — ถ้ารันโมเดล Lumie เสร็จแล้วเผลอ push โดยไม่ใส่
+   `--company Lumie` มันจะ**เอาตัวเลขของ Lumie ไปทับ SKU ของ SLC** และก้อนแรกส่ง `replace:true`
+   ซึ่ง**ล้าง `fc_*` ของ SLC ทิ้งทั้งหมดก่อน** → ค่าพยากรณ์ SLC เสียหายทันที ต้องรันโมเดล SLC ใหม่ถึงจะกลับมา
+   · หลังทำ Lumie เสร็จ ถ้าจะกลับไปทำ SLC ให้**เปิดหน้าต่าง PowerShell ใหม่** (ล้าง `$env:DP_SOURCE`/`DP_COMPANY`)
+   แล้วรัน `run_all.py` ใหม่ก่อน ไม่งั้น `forecast_next_month.csv` ยังเป็นของ Lumie อยู่
+
+**ผลรันจริงรอบแรกของ Lumie (19 ก.ย. 2569 ~11:26)** — สำเร็จ ได้ `master_lumie.pkl` + `forecast_next_month.csv` 170 SKU
+(มีคอลัมน์ `company` = Lumie แล้ว) · มีค่าพยากรณ์ > 0 อยู่ **95 SKU** · กลุ่มรูปแบบการใช้: Intermittent 89 · Lumpy 6 ·
+ไม่มีการใช้เลย 75 · **ไม่มี Smooth สักตัว** → ตาม `confOf()` จะได้ดีที่สุดแค่ `mid` ไม่มีทางเป็น `high`
+- **โมเดลจับการพุ่งของโปรได้จริง**: 59 SKU พยากรณ์ ≥ +100% เทียบเฉลี่ย 12 เดือน — Cartridge MPT (คาร์ทริดจ์ Ultraformer)
+  12,488 Shot (+647%) · VOLNEWMER V Tip 5,996 Shot (+781%) · **Hutox Botox 2,998 Unit (+566%)**
+- **ตรวจสอบไขว้กันเองได้**: โปร "Botox เกาหลี 10 Units" ขาย 249 ใบ × 10 = **2,490 Unit** เทียบกับที่โมเดลพยากรณ์
+  Hutox Botox **2,998 Unit** — คนละวิธีคิดโดยสิ้นเชิงแต่ได้ตัวเลขใกล้กัน ~20% = ยืนยันกันเอง **ใช้เป็นตัวเช็คความสมเหตุสมผลได้**
+- **2 จุดที่ยังไม่สมบูรณ์ ถ้าจะรันรอบหน้าให้แก้ก่อน**
+  1. `growth_why` ของทั้ง 170 แถวเขียนว่า *"ยังไม่มี branch_activity.csv (รัน python growth.py ก่อน) — ไม่ปรับค่าพยากรณ์"*
+     → `growth_factor = 1.0` ทั้งชุด ทั้งที่ Lumie กำลังขยายสาขา · ต้องรัน `python growth.py` ก่อน `run_all.py`
+  2. `safety_multiplier` **ว่าง 164/170 แถว** → `fc_mult` ที่ส่งเข้า dp เป็น null → สวิตช์ "ค่าเผื่อจากโมเดล"
+     (`useForecastSafety`) จะไม่มีผลกับ SKU ของ Lumie
+
+### แต่ปัญหาจริงลึกกว่านั้น — โมเดลที่แม่นแค่ไหนก็ช่วยไม่ได้
+คูปองที่ขายไปแล้ว = **ของที่ถูกจองไว้แล้วแต่ยังไม่ถูกเบิก** · โมเดลเรียนจาก `stock.move.line → customer`
+ซึ่งบันทึกตอน redeem เท่านั้น → มันจะ "เห็น" ก็ต่อเมื่อลูกค้าเดินเข้ามาแล้ว ซึ่งตอนนั้นของขาดไปแล้ว
+**ทางแก้ไม่ใช่โมเดลที่ดีกว่า แต่เป็นชั้นข้อมูลใหม่** ที่เก็บสิ่งที่โมเดลมองไม่เห็น แล้วเอาไปบวกกับค่าพยากรณ์ปกติ
+
+### สิ่งที่ทำ
+| ที่ไหน | อะไร |
+|---|---|
+| `src/index.js` | `ensurePromoTables()` (สร้างเอง ไม่ต้อง migration แบบเดียวกับ `ensurePrQueue`) → `promo_campaigns` / `promo_items` / `promo_skus` · endpoints `GET /api/promo`, `POST /api/promo/campaign`, `/item`, `/sku`, `/delete` (เขียนได้เฉพาะ planner ทุกตัว + `log()` ครบ) |
+| `public/js/app.js` | `PM` state · `viewPromo` / `renderPromoList` / `renderPromoCamp` · `promoNeeds()` (ตัวคำนวณ) · `promoCampDialog` / `promoItemDialog` / `promoSkuDialog` · `promoToQueue()` · ค่าเริ่มต้นไลฟ์ `PM_SEED_LUMIE` |
+| `public/index.html` | เมนู `#/promo` (แทนตำแหน่งของ Insights ที่ถูกตัด) |
+| `public/css/app.css` | `.spacer` `.bad` `tr.row-bad` `.linkish` `.pm-sku` `.pm-camp:hover` |
+| `scripts/e2e_promo.py` | เทสต์ E2E **29 ข้อ** |
+
+**สูตรเดียวของหน้านี้ (อยู่ใน `promoNeeds()` ที่เดียว ห้ามเขียนซ้ำที่อื่น)**
+```
+ต้องใช้ = Σ ทุกรายการ [ (คูปองที่ขาย − ที่ใช้ไปแล้ว) × redeem_pct% × วัสดุต่อ 1 คูปอง ]
+ขาด    = max(0, ต้องใช้ − คงเหลือ − PO ค้าง)      ← คงเหลือ/PO มาจาก S.rows ตัวเดียวกับหน้ารายการ SKU
+```
+
+### กฎของหน้านี้ที่ต้องรักษา
+1. **`redeem_pct` / `redeem_days` เป็นข้อสมมติ ไม่ใช่ของจริง** — ค่าเริ่มต้น **70% ภายใน 90 วัน** (เจ้าของเลือกเอง
+   19 ก.ย. 2569 ว่า "ตั้งค่าตั้งต้นไปก่อน แก้ได้") · **callout สีส้มที่ประกาศเรื่องนี้ห้ามเอาออก** เพราะทุกตัวเลขในหน้าคูณด้วยค่านี้
+   · พอเก็บ actual ได้จริงให้กลับมาแก้ที่หน้าเว็บ ไม่ใช่ไปแก้ default ในโค้ด
+2. **รายการที่ยังไม่ผูกวัสดุ ห้ามนับเงียบ ๆ** — ต้องขึ้น callout ว่าเหลืออีกกี่รายการพร้อมชื่อ
+   (ไม่งั้นตัวเลข "ของที่ต้องเตรียม" จะน้อยกว่าความจริงโดยไม่มีใครรู้)
+3. **ทุกแถวในตารางของที่ต้องเตรียมต้องมีคอลัมน์ "ที่มา"** บอกว่ามาจากคูปองรายการไหน กี่ใบ × วัสดุต่อใบ × กี่ %
+   (กฎ "ทุกอย่างต้องมีที่มาที่ไป") · เหตุผลที่ส่งเข้าคิว PR ต้องมีข้อความชุดเดียวกัน
+4. **ผูกวัสดุต้องเลือกจากสินค้าจริงของบริษัทนั้น** (`promoSkuDialog` ค้นจาก `S.items`) ห้ามให้พิมพ์รหัสเอง
+5. **ไม่แตะ `calc.js` / `confOf()` / โมเดลเลย** — หน้านี้เป็นชั้นข้อมูลแยก บวกเพิ่มจากของเดิม ไม่ได้ทับอะไร
+
+### สิ่งที่ยังไม่ได้ทำ (ถ้าเจ้าของถาม)
+- **ยังไม่ auto-fill จำนวนวัสดุต่อคูปอง** — BOM ของ SLC อยู่ที่ `BOM_COGS\public\margin_data.json`
+  (`services[].bom_detail[].codes/qty` · 4,290 บริการ · รหัสวัสดุตรงกับ `inv_id` ของ dp เป๊ะ) แต่ **เมนูของ Lumie
+  ไม่มีในนั้นเลย** — ค้นแล้ว Ultraformer / Unnie Eyes / Lip Fit / LUMIÉJAROL ไม่เจอสักตัว (BOM ชุดนั้นเป็นเมนู Revones ของ SLC)
+  ส่วน Botox / Filler / V-Fat / Wegovy / Blink / Glow เจอครบ → ถ้าจะทำ auto-suggest ให้ทำแบบ `bom_menu_map.csv`
+  ของ BOM_COGS คือ **เสนอคู่ที่เดาได้ แล้วให้คนกดยืนยัน** อย่าผูกให้เองเงียบ ๆ
+- **ยังไม่ดึง "ใช้ไปแล้ว" อัตโนมัติจาก JO** — ตอนนี้กรอกมือ · ถ้าจะทำ ต้อง map โปร → service_id ของ Revones ก่อน
+  (ข้อมูล JO อยู่ที่ `Daily_sale\branchsales_master.csv` และ `..\Rental\data\Jo_Master_data.parquet`)
+- **ยังไม่บวก committed demand เข้าหน้า "เสนอซื้อ (AI)" โดยตรง** — ตอนนี้แยกหน้ากัน แล้วส่งเข้าคิว PR ชุดเดียวกัน
+  (`POST /api/pr-queue`) ซึ่งตั้งใจ: ตัวเลขพยากรณ์กับตัวเลขคูปองมีที่มาคนละแบบ ไม่ควรรวมกันเงียบ ๆ
+
+## 🗑 ของที่ถูกตัดออก (19 ก.ย. 2569 — เจ้าของสั่งเอง อย่าเอากลับโดยไม่ถาม)
+| ตัดอะไร | เพราะอะไร |
+|---|---|
+| **แท็บ Insights** (`viewInsights` ~90 บรรทัด + เมนู + `VIEWS.insights`) | เจ้าของบอกว่าไม่ได้เปิดใช้จริง · ตัวกรอง `S.f.abc` ที่เคยตั้งจากหน้านี้ **ยังอยู่** (ป้าย + ปุ่ม × ในหน้าภาพรวมยังทำงาน) เผื่อมีค่าตั้งค้างไว้ |
+| **ตัวกรอง "ต่างจากชีท"** (`S.f.mismatch`, `#fMis`, การ์ด KPI, ป้าย ≠ ชีท ในตาราง/drawer) | เทียบกับค่า Excel ที่แช่แข็งตั้งแต่เลิกอัปโหลด 17 ก.ย. = เทียบกับอดีต ไม่ใช่ของสด · คอลัมน์ `sheet_avg`/`sheet_status` ใน DB **ไม่ได้ลบ** แค่ไม่มีที่ไหนใช้แล้ว |
+| **ปุ่ม ✨ หารูป** (+ handler) | ต้องมี `GOOGLE_CSE_KEY` ซึ่งไม่เคยตั้ง → กดแล้ว error ทุกครั้ง · **ผลพลอยได้: แก้บั๊ก id ซ้ำ** — `#drAuto` ถูกใช้ทั้งกับ span "ระบบแนะนำ Status" และปุ่มนี้ · ปุ่ม 🔍 Google / 📷 ไฟล์ / ลาก-วาง / Ctrl+V **ยังอยู่ครบ** · `/api/image-search` ฝั่ง server ไม่ได้ลบ |
+
+## 🧪 เทสต์ของ dp (ทั้งหมดผ่าน ณ 19 ก.ย. 2569)
+```
+npx wrangler dev --local --port 8801
+python scripts/e2e_promo.py 8801
+python scripts/e2e_propose.py http://127.0.0.1:8801
+node scripts/e2e_phase2.mjs http://127.0.0.1:8801
+```
+(29 + 27 + 27 ข้อ ผ่านหมด)
+**⚠️ `e2e_phase2.mjs` รันซ้ำไม่ได้** — มันย้าย `IN0002` จาก TLH → Both → EKW แล้วไม่ย้ายกลับ รอบถัดไปจะตก 3 ข้อ
+(`ย้าย Type สำเร็จ` / `แถวย้ายไป Both แถวเดียว` / `ย้ายกลับไป EKW ได้`) **ไม่ใช่ regression** — ก่อนรันซ้ำให้สั่ง
+`npx wrangler d1 execute demand-planning --local --command "UPDATE items SET whs='TLH' WHERE code='IN0002'"`
+(เสียเวลาไล่หาสาเหตุนี้มาแล้ว 19 ก.ย. 2569)
+
+
+---
+
+## 📊 KPI · 😊 เสียงจากหน้างาน · 💡 บันทึกสิ่งที่พบ (19 ก.ย. 2569)
+
+เจ้าของขอ 3 เรื่องพร้อมกัน: KPI ความพึงพอใจ (อยากทำ survey) · KPI ต้นทุนขนส่ง/ยอดขาย · และที่เก็บ "เรื่องที่ AI เจอ"
+พร้อมถามว่า *"มี KPI ไรดีๆ ที่ควรดูในฐานะหัวบ้าน DPM + Head of Corporate Finance แนะนำได้เลย"*
+
+### สิ่งที่แนะนำไปและเจ้าของเลือก
+- **survey เดี่ยวๆ เป็น KPI ที่อ่อน** — ขึ้นกับอารมณ์ล่าสุด · ได้เลขมาแล้วไม่รู้ต้องแก้อะไร · ทำปีละครั้งรู้ปัญหาตอนสาย
+  → เสนอ **3 ชั้น** แล้วเจ้าของเลือกทำทั้งชุด: ① ปุ่มรายงาน "ของขาดจนทำงานไม่ได้" (ตัวจริง เถียงไม่ได้)
+  ② pulse 2 คำถามรายเดือน ③ แบบเต็ม 5 หมวด ปีละ 2 ครั้ง
+- **เจ้าของเลือก "ตั้งค่าตั้งต้นไปก่อน แก้ได้"** สำหรับตัวเลขที่ยังไม่มี actual
+- **ต้นทุนขนส่งอยู่ใน Odoo GL** (เจ้าของยืนยัน) → **ยังทำไม่ได้ในรอบนี้** เพราะโฟลเดอร์ `GL_Analytics_Odoo`
+  ไม่ได้เชื่อมกับ session · ไล่หาแล้วไม่มีข้อมูลค่าขนส่งใน BOM_COGS และ Daily_sale เลย
+  **รอบหน้า**: ให้เจ้าของเชื่อมโฟลเดอร์ GL_Analytics_Odoo เข้ามา แล้วดูว่าดึงยอดบัญชีค่าขนส่งรายเดือนมาได้ไหม
+  (ยอดขาย JO ฝั่งหารมีครบแล้วที่ `Daily_sale\branchsales_master.csv` คอลัมน์ `totalamount`)
+
+### ⭐ KPI ตัวที่แนะนำที่สุด: Forecast Value Added (FVA)
+คำถามเดียวที่มันตอบ: **"กระบวนการพยากรณ์ของเรา เพิ่มค่าจากการเดาง่ายๆ ได้จริงไหม"**
+ข้อมูลมีอยู่แล้วครบใน `ml/metrics.json` ไม่ต้องเก็บอะไรเพิ่ม — โมเดล 78.7% · เดาว่าเดือนหน้า=เดือนนี้ 77.0% ·
+เฉลี่ย 3 เดือน 76.1% · **เฉลี่ย 12 เดือน (สูตรเดิมของ dp) 64.1%**
+→ อ่านได้ว่า **ชนะสูตรเดิม 14.6 จุด แต่ชนะการเดามั่วแค่ 1.7 จุด** · ตัวเลขนี้ตอบคำถาม "ลงทุนทำ AI คุ้มไหม" ได้ในบรรทัดเดียว
+· ข้อควรระวังที่ Lokad เตือน: ถ้าวันหนึ่งมีขั้นตอนให้คนปรับตัวเลขด้วยมือ FVA จะกลายเป็นการเมืองระหว่างแผนก (ใครๆ ก็อยากพิสูจน์ว่าตัวเองเพิ่มค่า)
+**ห้ามเอาการ์ดนี้ออกโดยไม่ถาม** — เป็นตัวเดียวที่บอกว่าควรลงแรงต่อที่โมเดลหรือที่ข้อมูล
+
+### สิ่งที่ทำ
+| ที่ไหน | อะไร |
+|---|---|
+| `src/index.js` | `ensureKpiTables()` → `kpi_snapshots` (UNIQUE company+d) · `ai_findings` · `survey_responses` · `stockout_reports` · endpoints `GET /api/kpi`, `POST /api/kpi/snapshot`, `POST /api/import/forecast-metrics`, `GET/POST /api/findings` + `/delete`, `POST /api/feedback/survey`, `/stockout`, `/stockout/resolve` |
+| `public/js/app.js` | `KP` state · `kpiNow()` (ตัวคำนวณ) · `fvaRows()` · `viewKpi`/`renderKpi`/`drawKpiChart` · `FD` + `FINDINGS_SEED` + `viewFindings` · `FB` + `FULL_Q` + `viewFeedback`/`renderSurveyForm` · เพิ่ม `kpiNow`/`promoNeeds` เข้า `window.__dp` |
+| `public/index.html` | เมนู `#/kpi`, `#/feedback`, `#/findings` |
+| `scripts/e2e_kpi.py` | **37 ข้อ ผ่านหมด · รันซ้ำได้** (ล้างสถานะเองตอนเริ่ม) |
+
+### กฎของชุดนี้ที่ต้องรักษา
+1. **`/api/feedback/survey` และ `/api/feedback/stockout` ห้ามใส่ `requirePlanner` เด็ดขาด** — คนที่จะตอบคือทีมสาขา/
+   ห้องยา/คลัง ซึ่งเข้าด้วย PIN viewer · ถ้าใส่ไป ฟีเจอร์ตายทั้งชุดโดยไม่มีใครรู้ (มีเทสต์คุมไว้แล้ว)
+   ส่วน `/stockout/resolve` และ `/api/findings` ต้องเป็น planner เท่านั้น (เทสต์เช็ค 403 ไว้ด้วย)
+2. **KPI ทุกตัวคำนวณจาก `S.rows` ชุดเดียวกับหน้ารายการ SKU** — `kpiNow()` ห้ามเขียนสูตรใหม่
+   เทสต์เทียบ `__dp.kpiNow()` กับการนับจาก `S.rows` ตรงๆ ว่าต้องได้เลขเท่ากันเป๊ะ
+3. **KPI เป็นภาพนิ่ง ต้องเก็บ snapshot ถึงจะมี trend** — `renderKpi` เก็บให้เองวันละครั้งเมื่อ planner เปิดหน้า
+   ถ้าเอาออก กราฟแนวโน้มจะไม่มีวันเกิดและไม่มีใครสังเกต
+4. **ช่อง "บริษัท" ในหน้าเสียงจากหน้างาน ต้อง default เป็นบริษัทที่กำลังดูอยู่** (`S.f.co`) ไม่ใช่ตัวแรกในลิสต์
+   — เทสต์จับได้ว่าเดิมคนหน้างานจะรายงานผิดบริษัทโดยไม่รู้ตัว (คำตอบไปโผล่ที่ Lumie ทั้งที่ตั้งใจจะรายงาน SLC)
+5. **`FINDINGS_SEED` คือบันทึกชุดแรก** ใส่ให้ตอนกดปุ่มครั้งเดียว — แก้/ลบได้ในหน้าเว็บ ไม่ต้องแก้โค้ด
+
+### KPI ที่แนะนำแต่ยังไม่ได้ทำ (ถ้าเจ้าของถามถึง)
+- **ต้นทุนขนส่ง ÷ ยอดขาย** — รอเชื่อมโฟลเดอร์ GL (ดูข้างบน)
+- **สัดส่วนใบขอซื้อแบบเร่งด่วน** (เปิด PR กระชั้นกว่า LT ปกติ) — วัด "ความวุ่นวาย" ของระบบ · ข้อมูลมีใน Odoo แล้ว
+  ต้องดึง `purchase.request` พร้อมวันที่ผ่านบอท
+- **Cash conversion cycle / เงินที่ปลดล็อกได้จากการลดสต็อก** — ภาษาที่ CFO คุย · คำนวณต่อยอดจาก "เงินจมในสต็อก" ได้
+- **มูลค่าที่ประหยัดได้จากดีลสิ้นไตรมาส** — มีเครื่องคิดดีลในแท็บผู้ขายแล้ว เหลือแค่เก็บว่าใช้ดีลไหนไปบ้าง
+
+### 🔑 เรื่องแชร์ dashboard ให้ทีมอื่น (เจ้าของถามไว้ ยังไม่ได้ทำ)
+ตอนนี้มี PIN แค่ 2 ตัวใน `src/pins.js` — `111111` (planner) / `222222` (viewer)
+**ถ้าแจก 222222 ให้ทุกทีม log จะขึ้นชื่อ "Other Team" หมด ตามไม่ได้ว่าใครดูอะไร**
+→ ก่อนแชร์ ควรแยก PIN รายทีม (จัดซื้อ / บัญชี / ทีมพี่หลุยส์ / ผู้บริหาร) แก้ไฟล์เดียว 5 นาที
+· เจ้าของยังไม่ได้สั่งทำในรอบนี้ — **ถ้าเจ้าของบอกว่าจะแชร์แล้ว ให้ทวงเรื่องนี้ก่อน**
+
+## ⚠️ เทสต์ของ dp รบกวนกันเอง — ลำดับการรันสำคัญ (19 ก.ย. 2569)
+เสียเวลาไล่หาสาเหตุมาแล้ว 2 รอบในวันเดียว **ทั้งคู่ไม่ใช่ regression**
+1. **`e2e_phase2.mjs` ล้างข้อมูลที่ `e2e_propose.py` ต้องใช้** — phase2 ยิง `/api/import/odoo-master` ด้วย `replace:true`
+   ซึ่งล้างตัวเลขฝั่ง Odoo ของ **ทั้งบริษัท SLC** เป็น 0 (ตามดีไซน์ ไม่ใช่บั๊ก) → SKU ทดสอบของ propose
+   (`IN000001290`, `FM2-79-W03005-04`, `IN000001231`) เหลือ `usage_json = []` และ `soh = 0` → หน้าเสนอซื้อโชว์ 0 รายการ
+2. **`e2e_phase2.mjs` เองก็รันซ้ำไม่ได้** — ย้าย `IN0002` จาก TLH → Both → EKW แล้วไม่ย้ายกลับ
+
+**ลำดับที่ปลอดภัย** (รัน `npx wrangler dev --local --port 8802` ค้างไว้ก่อน)
+```
+python scripts/e2e_kpi.py 8802                        # 37 ข้อ — รันซ้ำได้ ล้างสถานะเอง
+python scripts/e2e_promo.py 8802                      # 29 ข้อ — ต้องล้าง promo_* ก่อนถ้าเคยรันแล้ว
+python scripts/e2e_propose.py http://127.0.0.1:8802   # 27 ข้อ — **รันก่อน phase2 เสมอ**
+node scripts/e2e_phase2.mjs http://127.0.0.1:8802     # 27 ข้อ — รันท้ายสุด เพราะมันล้างข้อมูลคนอื่น
+```
+คำสั่งล้างสถานะก่อนรันซ้ำ:
+```
+npx wrangler d1 execute demand-planning --local --command "UPDATE items SET whs='TLH' WHERE code='IN0002'"
+npx wrangler d1 execute demand-planning --local --command "DELETE FROM promo_skus; DELETE FROM promo_items; DELETE FROM promo_campaigns"
+```
+
+
+---
+
+## 🧠 ความแม่นของ AI (bell curve + backtest) · 🏷️ ระบายของใกล้หมดอายุ · 🔑 PIN รายทีม (19 ก.ย. 2569)
+
+### ชื่อบอทของทีม: **AURA — Aesthetic Unified Resource Advisor** (เจ้าของเคาะแล้ว 19 ก.ย. 2569)
+เจ้าของขอชื่อที่สื่อถึง Partner + SLC ที่เป็นเจ้าตลาดความงาม + เรียบหรู คู่ควร
+→ เสนอ **AURA** (ออร่า) — คำที่วงการความงามไทยใช้จริงและสื่อถึง "แสงที่เปล่งออกมาจากข้างใน"
+**เจ้าของตอบกลับว่า "ฉันซื้อชื่อ AURA : Aesthetic Unified Resource Advisor"** → ชื่อนี้ล็อกแล้ว ห้ามเปลี่ยนเองโดยพลการ
+
+| ที่ | ค่า |
+|---|---|
+| `BOT_NAME` | `AURA` — ใช้ตอนเรียกสั้นๆ |
+| `BOT_FULL` | `AURA — Aesthetic Unified Resource Advisor` — ใช้ในลายเซ็นอีเมล |
+| ลายเซ็นอีเมล | `AURA — Aesthetic Unified Resource Advisor` + บรรทัดรอง *"ระบบวิเคราะห์อัตโนมัติของทีม Corporate Finance and Demand Planning Management"* |
+| แถบข้างซ้าย | `.bot-mark` ใน `index.html` (`✦ ขับเคลื่อนโดย AURA`) สไตล์อยู่ใน `app.css` — ตัวอักษร AURA ไล่สี brand → brand-3 |
+
+**เปลี่ยนชื่อได้ที่ `BOT_NAME` / `BOT_FULL` ใน `public/js/app.js` ที่เดียว** — ถ้าแก้ อย่าลืม `title=` ของ `.bot-mark` ใน `index.html` ด้วย (ตัวเดียวที่เขียนชื่อซ้ำ เพราะเป็น static HTML)
+
+### 🧠 แท็บ "ความแม่นของ AI & การกระจายตัว" (`#/stats`)
+หัวหน้าเจ้าของชอบพูดเรื่อง bell curve + เจ้าของอยากได้ที่โชว์ผล backtest แบบคนทั่วไปอ่านรู้เรื่อง
+**เจ้าของบอกเองว่า "หัวหน้าฉันเก่ง แต่ฉันโง่ อยากได้ที่เข้าใจง่ายๆ"** → ทุกกราฟจึงมีกล่องเทา **"อ่านยังไง"** กำกับ
+**ห้ามเอากล่องนั้นออก และห้ามเพิ่มกราฟใหม่โดยไม่มีกล่องอธิบาย** (มีเทสต์นับว่าต้องมี ≥ 3 กล่อง)
+
+| บล็อก | อะไร | ประเด็นที่ต้องการสื่อ |
+|---|---|---|
+| ① ผล backtest 7 เดือน | เส้น 3 เส้น: โมเดล / เดาว่าเดือนหน้า=เดือนนี้ / เฉลี่ย 12 เดือน (`drawBacktest`) | ไม่ใช่แค่ "เฉลี่ยแล้วชนะ" ต้องชนะ **ทุกเดือน** · เดือนไหนหล่นต่ำกว่าเส้นประ = เดือนนั้นโมเดลไม่ช่วย ต้องไปหาสาเหตุ |
+| ② ระฆังคว่ำของจริง | ฮิสโตแกรมการใช้จริง 12 เดือนของ SKU ที่เลือก + เส้นโค้งปกติ + เส้นแนวตั้ง 2 เส้น (`drawBell`) | **"ถ้าสั่งแค่ค่าเฉลี่ย = ยอมรับว่าครึ่งหนึ่งของเดือนจะของไม่พอ"** — นี่คือเหตุผลทั้งหมดของ safety stock |
+| ③ หางยาว (Pareto) + เดือนที่พอใช้ | `drawPareto` + `drawCover` | ของในคลัง **ไม่ใช่ระฆัง** มันเป็นหางยาว → ค่าเฉลี่ยรวมหลอกเราได้ · SKU 20% แรกกินมูลค่าส่วนใหญ่ |
+
+**⚠️ เส้นแนวตั้งในกราฟระฆัง — เคยพลาดมาแล้ว**: ตอนแรกวาดเส้น "จุดสั่งซื้อ (ROP)" แต่ค่าเริ่มต้น `safetyDays = 30`
+ทำให้ ROP ต่อเดือนเท่ากับค่าเฉลี่ยพอดี **เส้นทับกันจนมองไม่เห็น** และ ROP ก็ไม่ใช่ตัวเลขที่อยู่บนแกนนี้ด้วย
+(แกนนี้คือ "ใช้ต่อเดือน" ไม่ใช่ "ของที่ต้องมี") → เปลี่ยนเป็น **ค่าเฉลี่ย** กับ **ระดับที่พอ 95% ของเดือน (mean + 1.65×SD)**
+ซึ่งเล่าเรื่องได้จริงและตรงกับข้อความอธิบาย
+
+### 🏷️ แท็บ "ระบายของใกล้หมดอายุ" (`#/clearance`)
+เจ้าของสั่ง: *"เจอปากกาลดน้ำหนัก lot จะหมดใน 3 เดือน แล้ว usage ไม่มีเลย ก็แนะนำเลยว่าจับคู่กับ xxx หรือขายเดี่ยวลดราคา"*
+
+**สูตร (อยู่ใน `clearanceRows()` ที่เดียว)**
+```
+จะใช้ทัน  = (ใช้เฉลี่ยต่อเดือน ÷ 30) × วันที่เหลือก่อนหมดอายุ
+เหลือค้าง = (หมดอายุแล้ว + ใกล้หมดอายุ) − จะใช้ทัน        ← เอาเฉพาะที่ > 0
+มูลค่าเสี่ยง = เหลือค้าง × ต้นทุนต่อหน่วย
+```
+- `clearanceAdvice()` แบ่ง 3 กลุ่ม: **ของนิ่งสนิท** (ไม่มีการเบิกเลย 12 เดือน) · **ใช้ไม่ทันแน่นอน** · **เหลือบางส่วน**
+  ทุกกลุ่มต้องบอก **ทั้งเหตุผล (`what`) และข้อเสนอ (`do`)** — ห้ามบอกแต่ว่า "ควรลดราคา" โดยไม่บอกว่าทำไม
+- `pairFor()` เสนอ "ขายคู่กับอะไร" — เลือกของที่ขายดีในกลุ่ม/ผู้ขายเดียวกันที่ยังมีของ
+- **ของที่หมดอายุไปแล้ว ≠ ของที่ระบายได้** — การ์ดแยกกันชัดเจน (ของหมดแล้วต้องตัดจำหน่าย ไม่ใช่เอาไปขาย)
+
+**อีเมลถึงผู้บริหาร**
+- ผู้รับตายตัวใน `CLEAR_TO`: `louis.ns@` (CFO) · `kwan.kt@` · `koi.tt@` · `katai.su@` — เจ้าของระบุมาเอง
+- **dp ส่งอีเมลเองไม่ได้** (Cloudflare Worker ไม่มี mail server) → ร่างให้แล้วเปิด `mailto:` / ปุ่มคัดลอก
+  · **ห้ามโฆษณาว่าระบบส่งให้เอง** ในหน้าจอต้องเขียนชัดว่าคนเป็นคนกดส่ง (มีเทสต์คุม)
+- `POST /api/clearance/notify` **ไม่ได้ส่งอีเมล** — มีไว้ `log()` ว่าส่งเรื่องอะไรให้ใครเมื่อไร (ที่มาที่ไป + กันส่งซ้ำ)
+- โทนอีเมล: สุภาพเป็นทางการแบบไทย ขึ้นต้น "เรียน คุณ..." ลงท้าย "ขอแสดงความนับถือ" + ให้เครดิต
+  **"ทีม Corporate Finance and Demand Planning Management"** และบอกที่มาของตัวเลขท้ายอีเมลเสมอ
+
+### 🔑 PIN แยกรายทีมแล้ว (`src/pins.js`)
+| ทีม | role | เหตุผล |
+|---|---|---|
+| Veerachai (Admin) · Demand Planning Management | planner | แก้ค่า/import/ดู log ได้ |
+| CFO - Khun Louis · Operation · Accounting · Purchasing · Other Team | viewer | ดูอย่างเดียว **แต่ส่งเสียงจากหน้างานได้** |
+
+- PIN สุ่มมาใหม่ทั้งหมด (ไม่ใช่ 111111/222222 แล้ว) — **ดูตัวเลขจริงในไฟล์ `src/pins.js`**
+- **⚠️ เทสต์เก่า hardcode PIN ไว้ แล้วพังทันทีที่เปลี่ยน** → แก้ให้ทุกไฟล์อ่านจาก `src/pins.js` ตรงๆ แล้ว
+  (`e2e_propose.py`, `e2e_phase2.mjs`, `e2e_phase2_clash.mjs`) **เขียนเทสต์ใหม่ห้าม hardcode PIN เด็ดขาด**
+- ใครลาออก/ย้ายทีม → เปลี่ยนเฉพาะ PIN ของทีมนั้นแล้ว `npx wrangler deploy`
+
+### 💰 KPI ต้นทุนขนส่ง ÷ ยอดขาย — เข้าถึงข้อมูลได้แล้ว แต่ยังไม่ได้ทำ (รอเจ้าของตัดสิน)
+เจ้าของให้ path มา: `GL_Analytics_Odoo\data\gl_master.parquet` (**ขอสิทธิ์เข้าโฟลเดอร์แล้ว เจ้าของอนุมัติ**)
+· ไฟล์ 109 MB · **3,422,686 แถว × 55 คอลัมน์** · มี `account_code`, `account_name`, `company`, `period`,
+`debit`, `credit`, `balance`, `analytic` (= สาขา) ครบ
+
+**บัญชีค่าขนส่งที่เจอ (คัดแล้ว ตัด "ค่าเดินทาง" และ "ค่าส่งเสริมการขาย" ออก เพราะไม่ใช่ค่าขนส่งของ)**
+`52000011` ค่าขนส่ง-Cost (฿7.8M) · `51330003` ค่าขนส่งสินค้า-cost (฿890K) · `51330002` ค่าขนส่งสินค้าเข้า Freight (฿388K)
+· `56220203` ค่าไปรษณีย์และค่าส่งพัสดุ · `56220204` ค่าขนส่ง-Admin · `52200015` ค่าขนส่งสินค้า-Selling
+· `54100001` ค่าขนส่งสินค้าเข้า · `54100004` ค่าขนส่ง
+
+**⚠️ ติดตรงที่ต้องให้เจ้าของ (Head of Corporate Finance) ตัดสินก่อน — ห้ามเดาเอง**
+ปี 2026 บัญชีชุดนี้มี **credit มากกว่า debit** ทุกบริษัท (Aesthetic Answer: debit 2.70M / credit 3.77M → net **−1.07M**)
+ซึ่งผิดปกติสำหรับบัญชีค่าใช้จ่าย · น่าจะมีรายการปิดบัญชี/กลับรายการ/ปันส่วนปนอยู่
+→ **ต้องถามเจ้าของว่า KPI นี้ควรนับยังไง**: `debit` อย่างเดียว · `debit − credit` · หรือตัด journal ปิดบัญชีออกก่อน
+**อย่าสร้าง KPI จากตัวเลขที่ยังไม่รู้ว่านับถูกไหม** (กฎ "ทุกอย่างต้องมีที่มาที่ไป")
+
+**สถานะ 19 ก.ย. 2569: พักไว้ก่อน** — เจ้าของบอกเอง *"ขอค้างการอ่านค่าขนส่งก่อน เดี๋ยวต้องไปถามทีมบัญชี"*
+**ห้ามเริ่มทำ KPI นี้จนกว่าเจ้าของจะกลับมาบอกวิธีนับ** · คำถามที่ส่งให้เจ้าของไปถามทีมบัญชี:
+1. ค่าขนส่งปีนี้ credit > debit — เป็นรายการปิดงวด/กลับรายการ/ปันส่วน หรือบันทึกกลับด้าน?
+2. KPI ควรนับ `debit` อย่างเดียว หรือ `debit − credit` (ยอดสุทธิ)?
+3. มี journal ไหนที่ต้องตัดทิ้งไหม (ปิดงวด, ปันส่วนระหว่างบริษัท, reclass)?
+4. 8 บัญชีที่คัดมานับครบไหม ขาดบัญชีไหน หรือมีบัญชีไหนที่ไม่ควรนับ?
+5. ค่าขนส่งขาเข้า (`51330002`, `54100001`) ควรแยกจากขาออกไหม — เพราะขาเข้ามักถูกรวมเป็นต้นทุนสินค้าไปแล้ว
+
+**แผนเมื่อได้คำตอบ**: เขียน `scripts/gl_freight.py` อ่าน parquet → สรุปยอดรายเดือน/บริษัท/สาขา (เล็กมาก)
+→ push เข้า dp ผ่าน endpoint ใหม่ → การ์ด + trend ในแท็บ KPI · **ห้าม push GL ทั้ง 3.4 ล้านแถวเข้า D1** (ชนโควตาแน่นอน)
+
+## 🧪 เทสต์ (ผ่านหมด 19 ก.ย. 2569) — ลำดับสำคัญ
+```
+npx wrangler dev --local --port 8803
+python scripts/e2e_stats_clearance.py 8803          # 36 ข้อ (ใหม่)
+python scripts/e2e_kpi.py 8803                      # 37 ข้อ
+python scripts/e2e_promo.py 8803                    # 29 ข้อ
+python scripts/e2e_propose.py http://127.0.0.1:8803 # 27 ข้อ — รันก่อน phase2 เสมอ
+node scripts/e2e_phase2.mjs http://127.0.0.1:8803   # 27 ข้อ — ท้ายสุด (ล้างข้อมูลคนอื่น)
+```
+**⚠️ กับดักใหม่ที่เจอ 19 ก.ย.**: แก้ `sku_lots` ตรงๆ ในฐานข้อมูลแล้วหน้าเว็บไม่เห็นการเปลี่ยนแปลง —
+เพราะ `/api/items` อ่านจาก **`settings.lotsSummary` ที่ cache ไว้** (คิดใหม่เมื่อ import lot หรือเมื่อสรุปเก่ากว่า 24 ชม.)
+→ ถ้าเทสต์/แก้ lot เองต้องสั่ง `DELETE FROM settings WHERE key IN ('lotsSummary','lotsSummaryTs')` ก่อน
+
+
+---
+
+## 🔧 รอบแก้ 8 เรื่องพร้อมกัน (19 ก.ย. 2569 — รอบบ่าย)
+
+เจ้าของส่งภาพหน้าจอมาชุดใหญ่พร้อมรายการ 11 ข้อ · รอบนี้แก้ครบทุกข้อ ยกเว้นข้อที่เจ้าของสั่งพักไว้เอง (ค่าขนส่ง)
+
+### 🚨 บั๊กที่ร้ายแรงที่สุด 2 ตัว — ทั้งคู่ "พังเงียบ" ไม่มี error ให้เห็น
+
+#### 1. แท็บ "ผู้ขาย" ตายสนิท — โค้ดหายไปทั้งก้อน
+อาการ: กดเมนู "🤝 ผู้ขาย" แล้ว**เมนูไฮไลต์ถูก แต่เนื้อหาหน้าเดิมค้างอยู่**
+สาเหตุ: `const VD` (state) · `loadVendors()` · `SCORE_KEYS` · `DEAL_LBL` · `dealDeadline()` · `daysUntil()`
+**หายไปจาก `app.js` ทั้งหมด** ทั้งที่ `viewVendors` / `renderVendors` / `vendorRows` / `openVendor` ยังอยู่ครบ
+→ `viewVendors()` โยน `ReferenceError: VD is not defined` ตั้งแต่บรรทัดแรก **ก่อนจะทันเขียน `innerHTML`**
+จึงไม่มีอะไรเปลี่ยนบนจอเลย · `route()` ไม่มี try/catch คลุม ผู้ใช้จึงไม่เห็นข้อความอะไรสักตัว
+(น่าจะหลุดตอนตัด `viewInsights` ออกเมื่อเช้า — บล็อกอยู่ติดกัน)
+
+**วิธีที่ใช้ตรวจ และควรใช้ทุกครั้งหลังลบโค้ดก้อนใหญ่**
+```
+npm i -D eslint@8
+npx eslint --no-eslintrc --env browser,es2022 --parser-options ecmaVersion:2022,sourceType:module \
+  --rule '{"no-undef":"error"}' public/js/*.js
+npm remove eslint     # ไม่ต้องเก็บไว้ในโปรเจกต์
+```
+`node --check` **จับไม่ได้** เพราะไวยากรณ์ถูกต้องทุกประการ — มันเป็น error ตอนรันเท่านั้น
+ตรวจรอบนี้แล้วยืนยันว่า **ไม่มีตัวแปร/ฟังก์ชันที่หายไปเหลืออีกแล้วทั้งไฟล์**
+
+#### 2. หน้า "เสนอซื้อ (AI)" ว่างเปล่าทั้งหน้า เพราะช่อง "เดือน" ว่าง
+อาการ: ทุกบริษัทโชว์ 0 รายการ ทั้งที่แบนเนอร์บอกว่ามีค่าพยากรณ์ 1,239 SKU
+สาเหตุเป็นทอดๆ:
+1. `ml/push_to_dp.py` มี `--month` ค่าปริยายเป็น `''`
+2. dp เก็บ `fc_month = ''` ลงฐานข้อมูล
+3. `confOf()` เช็ค `|| !it.fc_month` → คืน `none` **ทุกแถว**
+4. `proposeRows()` ข้ามทุกแถวที่เป็น `none` → ตาราง 0 รายการ
+5. ข้อความตอนว่างเขียนว่า *"แปลว่าของที่ AI มั่นใจยังมีพอใช้ทุกตัว"* — **บอกผิดความจริง**
+
+**แก้ 3 ชั้น (ตั้งใจให้ซ้อนกัน)**
+| ชั้น | แก้อะไร |
+|---|---|
+| `confOf()` ใน `app.js` | เลิกเช็ค `fc_month` — ตัวเลขพยากรณ์ที่ไม่ได้บอกเดือน ไม่ใช่เหตุผลที่จะทิ้งทั้งแถว |
+| `/api/import/forecast` ใน `src/index.js` | ไม่ได้ส่งเดือนมา → เติม **เดือนถัดไป** ให้เอง (`nextMonth()`) ตามความหมายของ `forecast_next_month.csv` |
+| `ml/push_to_dp.py` | `--month` ปริยาย = เดือนถัดไป · **และปิดกับดัก `--company` ด้วย** (ดูข้างล่าง) |
+
+**`prEmptyWhy()` — ข้อความตอนตารางว่างต้องบอกความจริง**
+แยกให้ออก 3 กรณี: บริษัทนี้ไม่มีค่าพยากรณ์เลย (พร้อมบอกว่าบริษัทไหนมี) · มีแต่ไม่ผ่านเกณฑ์ความมั่นใจ · ของพอใช้จริง
+**ห้ามกลับไปเขียนข้อความเดียวคลุมทุกกรณี** — เจ้าของเปิดค้างที่บริษัท Claire แล้วสรุปว่า AI ใช้ไม่ได้ ทั้งที่ค่าพยากรณ์อยู่ที่ SLC
+
+**กับดัก `--company` ปิดแล้ว**: `push_to_dp.py` อ่านคอลัมน์ `company` จาก CSV เป็นหลัก
+ถ้า `--company` ที่สั่งมาขัดกับข้อมูลในไฟล์ → **หยุดทันที ไม่เดาให้** (เดิมปริยายเป็น `SLC` เงียบๆ
+ซึ่งถ้าลืมใส่ตอนรันของ Lumie จะล้าง `fc_*` ของ SLC ทิ้งทั้งหมดด้วย `replace:true`)
+
+### 🧠 ผล backtest ขึ้นเอง ไม่ต้องรอใครนำเข้า
+เดิมแท็บ "ความแม่นของ AI" ขึ้นว่า *"ยังไม่มีผล backtest — ไปหน้า KPI แล้วลากไฟล์ metrics.json มาวาง"*
+ทั้งที่ไฟล์อยู่ในเครื่องเจ้าของมาตลอด · **ฟีเจอร์ที่ต้องทำท่าพิเศษก่อนถึงจะเห็น = ฟีเจอร์ที่ไม่มีใครได้ใช้**
+- ฝังผลรอบล่าสุดไว้ที่ **`public/data/metrics.json`** (จาก `ml/metrics.json` 19 ก.ย. 2569 · 2 KB)
+- `fillBundledMetrics()` ใช้ตัวฝัง **เฉพาะตอนที่ D1 ยังไม่มีของสด** — ของที่นำเข้าผ่านหน้า KPI ชนะเสมอ
+- `btSource()` ติดป้ายบอกที่มาทุกครั้ง (**ห้ามเอาป้ายออก** — ทำเนียนว่าเป็นข้อมูลสดคือโกหกผู้ใช้)
+- เพิ่มปุ่มนำเข้า `metrics.json` รอบใหม่ **จากหน้านี้ได้เลย** ไม่ต้องย้อนไปหน้า KPI
+- **ถ้ารันโมเดลรอบใหม่ ควรอัปเดตไฟล์ฝังด้วย** ไม่งั้นเครื่องที่ยังไม่เคยนำเข้าจะเห็นผลเก่าค้าง
+
+### 📊 กราฟแท่ง "ของที่มีพอใช้กี่เดือน" กดได้แล้ว
+เจ้าของ: *"ตัว Bar ให้สามารถกดได้ว่า แต่ละแท่งคือ SKU อะไรบ้าง โชว์มาเลย"*
+`drawCover()` → `onClick` เปิด `showCovBin()` ใน drawer ตัวเดียวกับทั้งระบบ · เรียงตามมูลค่าของที่ค้างอยู่ · คลิกแถวเข้าไปดูรายตัวต่อได้
+· มี **ป้าย `.covchip` ใต้กราฟ** ด้วย เพราะกดแท่งบนมือถือยาก
+**กราฟที่บอกว่ามีปัญหากี่ตัวแต่ไม่บอกว่าตัวไหน = ดูแล้วทำอะไรต่อไม่ได้** — กราฟใหม่ทุกอันควรกดต่อได้
+
+### 🎯 บล็อก ④ ใหม่: ROP ที่ AI คิดให้ + ผลทดสอบย้อนหลัง
+> **ROP = Reorder Point (จุดสั่งซื้อ) ไม่ใช่ Return on Purchase** — เจ้าของเรียกผิดมา 2 รอบแล้ว
+> คู่มือในแอปเขียนกำกับไว้ที่การ์ด "คำศัพท์" และตอนนี้เขียนไว้ในหัวบล็อกนี้ด้วย
+
+**ไม่มีสูตรใหม่ในไฟล์นี้แม้แต่บรรทัดเดียว** — ทั้ง 3 วิธีเรียก `evaluate()` ตัวเดิม ส่ง config คนละชุด (`ROP_METHODS`)
+
+| วิธี | safety มาจาก |
+|---|---|
+| กฎเดิมของ dp | `safetyMethod:'days'` — เผื่อ 30 วันตายตัว (ที่ใช้อยู่จริงตอนนี้) |
+| สถิติ (95%) | `safetyMethod:'stat'` — z × σ × √LT |
+| AI | `useForecast` + `useForecastSafety` — ค่าพยากรณ์ + ตัวคูณ conformal |
+
+**วิธี backtest** (`ropBacktest()`): ความต้องการระหว่างรอของ (DDLT) = ผลรวมยอดใช้ของเดือนที่ติดกัน `k` เดือน
+โดย `k = round(LT / 30)` → ไล่หน้าต่างบนประวัติ 12 เดือน → **ROP สอบผ่านในหน้าต่างไหน = DDLT ≤ ROP**
+→ ระดับบริการที่ทำได้จริง = หน้าต่างที่ผ่าน ÷ ทั้งหมด · คู่กับ **เงินที่ต้องจม = ROP × ต้นทุน**
+
+**อ่านผลยังไงให้ถูก**: วิธีที่ดีกว่า = **ได้ % เท่ากันหรือมากกว่า โดยใช้เงินน้อยกว่า**
+ไม่ใช่วิธีที่ % สูงสุด (จะให้ 100% ก็แค่สั่งตุนจนล้นคลัง) — เขียนไว้ในกล่อง "อ่านยังไง" แล้ว **ห้ามตัดทิ้ง**
+**ข้อจำกัดที่ต้องประกาศเสมอ**: ข้อมูลเราเป็น**รายเดือน** ไม่ใช่รายวัน การแบ่งหน้าต่างจึงหยาบกว่าความจริง
+→ ใช้ **เทียบวิธีกับวิธี** ได้ แต่ห้ามเอา % นี้ไปอ้างเป็นระดับบริการจริงของคลัง
+
+### 📅 ตัวกรองปี 2 หน้า
+| หน้า | state | พฤติกรรม |
+|---|---|---|
+| `#/clearance` | `CL.year` | **เลือกปีแล้วช่องช่วงวันถูกปิด** — สองเงื่อนไขนี้ตีกันเอง (เลือกปี 2570 แต่ช่วงวันยัง 180 วัน = ไม่เห็นอะไรเลยแล้วงง) |
+| `#/expiry` | `XP.year` | ตัวเลือกสร้างจากปีที่มีจริงในข้อมูล + จำนวน lot ต่อปี · แสดงเป็น **พ.ศ.** |
+
+### 🧊 ตาราง SKU: ตรึงคอลัมน์ซ้าย + แถบเลื่อนอยู่ในจอ
+เจ้าของ: *"แถวทางขวามันยาวไป ทำเป็นตัวเลื่อนให้หน่อย"*
+`.tbl-wrap` มี `overflow:auto` อยู่แล้ว **แต่แถบเลื่อนแนวนอนไปอยู่ใต้แถวที่ 100** คือต้องเลื่อนลงสุดหน้าก่อนถึงจะเจอ = เท่ากับไม่มี
+- `#tblWrap{max-height:calc(100vh - 340px)}` → แถบเลื่อนติดอยู่ในจอเสมอ
+- `freezeSkuCols()` ตรึงคอลัมน์ซ้ายถึงช่อง "SKU / ชื่อ" (6 คอลัมน์) — **วัด `offsetLeft` จากตารางจริงหลังวาดเสร็จ ไม่ fix ค่าไว้**
+  เพราะช่องติ๊กมีเฉพาะ planner และคอลัมน์ `m-hide` ถูกซ่อนบนจอเล็ก ค่าคงที่จึงใช้ไม่ได้
+- ปิดการตรึงเมื่อจอ < 900px (ตรึงแล้วเหลือที่ดูไม่พอ) · `border-collapse:separate` จำเป็นสำหรับ sticky ใน table
+
+### 🔗 ให้คนหน้างานกรอกเองโดยไม่ต้องมีบัญชี
+เจ้าของ: *"ทำเป็น link ใน gg form ก็ได้ แต่คนต้องมี gmail เนอะ หาวิธีให้ user กรอกหน่อย"*
+
+**ทางที่ **ไม่** เลือก และเหตุผล**
+- *Google Form*: จริงๆ ไม่ต้องมี Gmail ก็ตอบได้ (ถ้าไม่ตั้ง "จำกัดเฉพาะคนในองค์กร") แต่คำตอบไปอยู่ Google Sheets
+  ไม่เข้ามาในหน้า "เสียงจากหน้างาน" ของ dp และตามกลับไปหา SKU ไม่ได้ = เสียที่มาที่ไป
+- *หน้าเว็บสาธารณะไม่ต้องล็อกอิน*: ต้องเจาะ middleware ตรวจสิทธิ์ของทั้งระบบเพื่อฟีเจอร์เดียว
+  = เปิดรูให้ endpoint ในอนาคตพลาดตามได้ · **ไม่คุ้ม**
+
+**ทางที่เลือก: PIN ของ "หน้างาน" โดยเฉพาะ** (`src/pins.js` · role `viewer`)
+ในทางปฏิบัติให้ผลเหมือนลิงก์สาธารณะ (ไม่ต้องสมัคร ไม่ต้องมีบัญชี ใครก็กรอกได้) แต่อยู่ในกรอบเดิมทั้งหมด
+และเพิกถอนได้ด้วยการเปลี่ยนเลขบรรทัดเดียวแล้ว deploy
+- กล่อง **"🔗 แชร์ให้คนหน้างานกรอกเอง"** ในหน้า `#/feedback` — **เห็นเฉพาะ planner**
+- **PIN ไม่ได้ฝังใน `app.js`** (ไฟล์นั้นถูกส่งให้ทุกคนที่เปิดเว็บ) → ดึงผ่าน `GET /api/share-pin` ซึ่งเป็น planner-only + มี log
+- ปุ่ม **🖨️ พิมพ์ใบแปะบอร์ด** — QR ตัวใหญ่ + PIN ตัวใหญ่ + เครดิตทีม เอาไปแปะที่คลัง/เคาน์เตอร์สาขาได้เลย
+- **QR เป็นไฟล์นิ่ง `public/img/feedback-qr.svg`** สร้างไว้ล่วงหน้าและ **ทดสอบสแกนกลับได้จริงแล้ว** (decode ได้ URL ตรงเป๊ะ)
+  → **ถ้าเปลี่ยน URL ของเว็บ ต้องสร้าง QR ใหม่** ไม่งั้นมันจะพาไปที่เดิมอย่างเงียบๆ
+  สร้างใหม่ด้วย: `python -c "import qrcode; ..."` (ดูวิธีในหัวข้อนี้ของ session log) แล้ววาดเป็น path เดียว
+
+### 🧪 เทสต์รอบนี้
+```
+npx wrangler dev --local --port 8805
+python scripts/seed_propose_fixtures.py             # ← ใหม่: สร้างข้อมูลตั้งต้นของเทสต์ propose
+python scripts/e2e_fixes_0919.py 8805               # 55 ข้อ (ใหม่ · รันซ้ำได้ · ไม่รบกวนเทสต์อื่น)
+python scripts/e2e_stats_clearance.py 8805          # 37 ข้อ
+python scripts/e2e_kpi.py 8805                      # 37 ข้อ
+python scripts/e2e_promo.py 8805                    # 29 ข้อ
+python scripts/e2e_propose.py http://127.0.0.1:8805 # 27 ข้อ
+node scripts/e2e_phase2.mjs http://127.0.0.1:8805   # 27 ข้อ — ท้ายสุดเสมอ
+```
+**รวม 212 ข้อ ผ่านหมด**
+
+**`scripts/seed_propose_fixtures.py` — ของใหม่ที่ควรมีตั้งนานแล้ว**
+`e2e_propose.py` พึ่งข้อมูลตั้งต้นชุดหนึ่งที่เคยใส่ไว้ด้วยมือ **แล้วไม่มีใครเก็บวิธีสร้างไว้เลย**
+พอ `e2e_phase2.mjs` ยิง import แบบ `replace:true` ข้อมูลชุดนั้นก็หายถาวร แล้วเทสต์ล้มโดยไม่ใช่ความผิดของโค้ด
+(เสียเวลาไล่หาสาเหตุมาหลายรอบ) · ตอนนี้สร้างกลับมาได้ในคำสั่งเดียว พร้อมตารางอธิบายว่าแต่ละตัวมีไว้พิสูจน์อะไร
+**กฎใหม่: เทสต์ที่ต้องมีข้อมูลตั้งต้น ต้องมีสคริปต์สร้างข้อมูลนั้นอยู่ในโปรเจกต์เสมอ**
+
+**กฎใหม่อีกข้อ: เทสต์ต้องไม่ทำลายข้อมูลของเทสต์อื่น** — `e2e_fixes_0919.py` เลือกเฉพาะ SKU ที่ยังไม่มีค่าพยากรณ์
+ใช้ `replace:false` และล้างคืนตอนจบ · ทำแบบนี้กับเทสต์ใหม่ทุกตัว (`e2e_phase2.mjs` เป็นตัวอย่างที่**ไม่ควร**เอาอย่าง)
+
+### ไฟล์ที่แก้รอบนี้
+`public/js/app.js` · `public/css/app.css` · `public/sw.js` (dp-v25) · `src/index.js` · `src/pins.js`
+· **ใหม่**: `public/data/metrics.json` · `public/img/feedback-qr.svg` · `scripts/e2e_fixes_0919.py` · `scripts/seed_propose_fixtures.py`
+· นอกโปรเจกต์: `ml/push_to_dp.py`
+· `APP_BUILD = 2026-09-19f` · **ไม่มี migration ใหม่ ไม่ต้อง backup** — `npx wrangler deploy` อย่างเดียวพอ
+
+
+---
+
+## 🔁 รอบเย็น 19 ก.ย. 2569 — กดเรียงได้ทุกตาราง · ใส่ไลฟ์ LUMIÉ ให้เอง · แก้ backtest ที่ไม่ขึ้นจริง
+
+### 🚨 บทเรียนใหญ่ที่สุดของรอบนี้: "เทสต์ผ่าน" ไม่ได้แปลว่า "ฟีเจอร์ทำงาน"
+
+รอบบ่ายเขียนตัวสำรองผล backtest (`public/data/metrics.json`) แล้วเทสต์ผ่าน **แต่เจ้าของยังเห็น
+"ยังไม่มีผล backtest" บนเว็บจริง** — สาเหตุคือเทสต์ผ่าน**ด้วยเหตุผลผิด**:
+ฐานข้อมูล local มี `settings.fcMetrics` ค้างอยู่จากเทสต์ตัวอื่น (`e2e_stats_clearance` นำเข้าไว้)
+โค้ดจึงเดินเส้นทาง "ของสด" ตลอด **ตัวสำรองไม่เคยถูกเรียกแม้แต่ครั้งเดียว**
+
+**กฎใหม่ที่ต้องทำทุกครั้ง**: เทสต์ fallback / ทางสำรอง ต้อง **บังคับให้ทางหลักใช้ไม่ได้** ก่อนเสมอ
+อย่าพึ่งว่าฐานข้อมูลว่าง · ใน `e2e_sort_seed_0919.py` ใช้ `page.route()` ดักคำตอบของ `/api/kpi`
+แล้วตัด `fcMetrics` ทิ้ง — บังคับเข้าเส้นทางสำรองได้ 100% ไม่ว่าจะรันตามหลังเทสต์ไหน
+
+### บั๊กจริง 2 ตัวที่เจอเพราะเทสต์ที่แก้ให้ถูกแล้ว
+
+**① ตัวสำรองผูกชะตากับ `/api/kpi`**
+```js
+async function loadKpi() {
+  KP.data = await api('/api/kpi?days=180');   // ← ถ้าบรรทัดนี้ throw…
+  await fillBundledMetrics();                 // ← บรรทัดนี้ไม่มีวันได้ทำงาน
+}
+```
+`/api/kpi` ล้มเมื่อไร (เน็ตสะดุด · D1 ชนโควตา · 500) ตัวสำรองที่เป็น**ไฟล์นิ่งซึ่งไม่เกี่ยวกับฐานข้อมูลเลย**
+ก็ถูกลากล้มไปด้วย → **กฎ: ของสำรองต้องโหลดได้เองโดยไม่สน endpoint ไหนทั้งสิ้น**
+ตอนนี้ `renderStats()` เรียก `fillBundledMetrics()` **ก่อน** แล้วค่อย `try { loadKpi() }`
+และถ้า `/api/kpi` ล้มจะขึ้นแถบเหลืองบอกผู้ใช้ตรงๆ (พร้อมบอกว่ากราฟอื่นยังเชื่อถือได้ เพราะคำนวณฝั่งเบราว์เซอร์)
+
+**② `fillBundledMetrics()` ทำให้ `loadKpi()` ไม่ยิง API อีกเลย**
+`loadKpi()` เช็ค `if (KP.data && !force) return;` แต่ `fillBundledMetrics()` **สร้าง `KP.data` ขึ้นมาเองได้**
+(ยัดผลสำรองลงไป) → พอเข้าหน้า stats ก่อน แล้วค่อยไปหน้า KPI **หน้า KPI จะว่างตลอดกาลโดยไม่มี error**
+แก้ด้วยการแยกธง `KP.loaded` ออกจาก `KP.data` · **อย่าใช้ "มีข้อมูลไหม" แทน "โหลดหรือยัง" เด็ดขาด**
+
+**อีกจุดที่ต้องระวังตลอด**: `wrangler.toml` ตั้ง `not_found_handling = "single-page-application"`
+ไฟล์ที่ไม่มีจริงจะได้ **`index.html` กลับมาพร้อมสถานะ 200** → `r.ok` เป็น true แล้ว `r.json()` ระเบิดเงียบๆ
+ทุกที่ที่ `fetch()` ไฟล์นิ่ง **ต้องเช็ค `content-type` ด้วย ไม่ใช่แค่ `r.ok`**
+
+### 🔃 กดเรียงได้ — ของที่ "มีอยู่แล้วแต่ไม่มีใครรู้"
+เจ้าของขอ "ตาราง SKU กด Sorting ได้หน่อย" · ทดสอบแล้ว **มันเรียงได้มาตั้งนานแล้ว**
+ปัญหาคือ**ไม่มีอะไรบอกว่ากดได้** — ลูกศรขึ้นเฉพาะคอลัมน์ที่กำลังเรียงอยู่คอลัมน์เดียว
+> **ฟีเจอร์ที่มองไม่เห็น = ฟีเจอร์ที่ไม่มี** · ถ้าผู้ใช้ขอสิ่งที่ระบบทำได้อยู่แล้ว
+> **อย่าเถียงว่ามีแล้ว — ให้ถือว่าเป็นบั๊กของการสื่อสาร แล้วไปแก้ที่การมองเห็น**
+
+ตัวช่วยกลาง **`sortTh()` + `bindSortTh()`** (ใกล้ๆ `// ---------- shared pieces ----------`) ใช้ร่วมกัน 3 หน้า:
+| หน้า | state | ค่าเริ่มต้น |
+|---|---|---|
+| รายการ SKU | `S.sort` | สถานะ (สีแดงก่อน) |
+| เสนอซื้อ (AI) | `PR.sort` / `PR.dir` + `PR_COLS` | ความเร่งด่วน · มีปุ่ม **↺ เรียงแบบแนะนำ** กลับค่าเดิม (แทน dropdown เดิมที่ถูกถอดออก) |
+| ระบายของใกล้หมดอายุ | `CL.sort` / `CL.dir` + `CL_COLS` | มูลค่าเสี่ยงมากไปน้อย |
+
+ทุกหัวคอลัมน์ที่เรียงได้ต้องมีลูกศร `⇅` จางๆ เสมอ (CSS `th.sortable .sort-ind`) — **ห้ามเอาออก**
+· ช่องติ๊ก (`.selcol`) ต้อง**ไม่** เป็น `.sortable` (เดิมผูก `$$('th')` ทั้งหมด กดแล้วเรียงด้วยคีย์ `undefined`)
+
+### 🎁 ใส่ไลฟ์ LUMIÉ ให้เอง
+เจ้าของ: *"tab โปรพิเศษ ฉันต้องกดเองใช่ไหม ใส่ไอ Lumie Live ให้หน่อยสิ"*
+- **`POST /api/promo/seed`** (planner) สร้างแคมเปญ + 11 รายการในคำขอเดียว · หน้าเว็บเรียกให้เอง
+  เมื่อ **ยังไม่มีแคมเปญใดๆ เลย** และผู้ใช้เป็น planner
+- **กันซ้ำ 2 ชั้น**: ธง `settings.promoSeeded` + เช็คว่ามีแคมเปญอยู่แล้วหรือยัง
+  → เปิดหน้าซ้ำ / เปิดพร้อมกันหลายเครื่อง / **ลบทิ้งแล้วเปิดใหม่** ก็ไม่มีวันได้ของซ้ำหรือของที่ลบไปแล้วกลับมา
+- ปุ่ม `#pmSeed` ยังอยู่เป็นทางสำรองกรณีสร้างอัตโนมัติไม่สำเร็จ
+- ⚠️ ตาราง `promo_items` **ไม่มีคอลัมน์ `created_at`/`updated_at`** (ต่างจาก `promo_campaigns`) — เคยเขียน INSERT ผิดมาแล้ว
+
+### 📉 กราฟหางยาว (Pareto) — "อ่านค่าไงอ่ะ งง"
+กราฟสะสมคนทั่วไปอ่านไม่ออกโดยธรรมชาติ · แก้ 2 อย่าง
+1. **เส้นนำสายตาบนกราฟ** ที่ 20% (แดง) และ 50% (เหลือง) วาดด้วย Chart.js plugin สั้นๆ ชื่อ `paretoGuides`
+   (inline ในฟังก์ชัน ไม่ต้องลงไลบรารีเพิ่ม) พร้อมป้าย "SKU 20% → มูลค่า NN%" ติดบนจุด
+2. **กล่อง `.howto.mini` ติดใต้กราฟโดยตรง** อธิบายวิธีอ่านทีละขั้น + อ่านค่าให้เลยที่ 10/20/50%
+   **ตัวเลขในกล่องกับเส้นบนกราฟมาจาก `at()` ตัวเดียวกัน ห้ามคำนวณแยก**
+กราฟขวา (เดือนที่พอใช้) ก็เพิ่มกล่อง mini บอกว่า "ซ้าย = ใกล้ขาด · ขวา = จมเงินนาน · กดที่แท่งได้"
+
+### 🧪 เทสต์ (246 ข้อ ผ่านหมด)
+```
+npx wrangler dev --local --port 8807
+python scripts/seed_propose_fixtures.py
+python scripts/e2e_sort_seed_0919.py 8807            # 34 ข้อ (ใหม่)
+python scripts/e2e_fixes_0919.py 8807                # 55
+python scripts/e2e_stats_clearance.py 8807           # 37
+python scripts/e2e_kpi.py 8807                       # 37
+python scripts/e2e_promo.py 8807                     # 29
+python scripts/e2e_propose.py http://127.0.0.1:8807  # 27
+node scripts/e2e_phase2.mjs http://127.0.0.1:8807    # 27 — ท้ายสุดเสมอ
+```
+
+**⚠️ กับดักที่ทำพังเองในรอบนี้ (แก้แล้ว แต่ให้จำไว้)**
+`seed_propose_fixtures.py` รอบแรกเขียนทับ `usage_json`/`soh` ของ **`IN000009999` = Wegovy ปากกาลดน้ำหนัก**
+ซึ่งเป็นข้อมูลตั้งต้นของ `e2e_stats_clearance.py` (เคส "ของนิ่งสนิท 40 ชิ้น × ฿8,900") → เทสต์นั้นล้มทันที 5 ข้อ
+**นี่คือกฎ "เทสต์ต้องไม่ทำลายข้อมูลของเทสต์อื่น" ที่เพิ่งเขียนไว้เมื่อรอบบ่าย แล้วละเมิดเองในรอบเย็น**
+ตอนนี้ไฟล์แยกเป็น `FIX` (ตั้งได้ทุกคอลัมน์) กับ `FC_ONLY` (ตั้งได้เฉพาะ `fc_*` — 3 รหัสที่ใช้ร่วมกับเทสต์อื่น)
+**ก่อนเขียนสคริปต์ seed ใดๆ ให้ `grep` รหัสนั้นในโฟลเดอร์ `scripts/` ก่อนเสมอ**
+
+### ไฟล์ที่แก้รอบนี้
+`public/js/app.js` · `public/css/app.css` · `public/sw.js` (dp-v26) · `src/index.js`
+· `scripts/seed_propose_fixtures.py` · `scripts/e2e_promo.py` · **ใหม่** `scripts/e2e_sort_seed_0919.py`
+· `APP_BUILD = 2026-09-19g` · **ไม่มี migration ใหม่** — `npx wrangler deploy` อย่างเดียวพอ
+
+
+---
+
+## 📊 "ของจริง vs ที่ทาย" — รายเดือน และ รายสินค้า (19 ก.ย. 2569 รอบดึก)
+
+เจ้าของถามตรงๆ: *"มีที่บอก Actual vs AI ไหม เช่น Actual เดือน 7 คือ 70 ai ได้ 68 ค่าเฉลี่ยเดิม 60
+ไรแบบนี้ ให้เห็นภาพเลย ทำเป็นแบบ by month และ by sku โดยให้พิมพ์เลือก sku ได้ด้วย"*
+
+**คำถามนี้ถูกมาก** — กราฟ "ความแม่น 74%" บอกแค่ผลลัพธ์ ไม่ได้บอกว่าเกิดอะไรขึ้น
+เห็น 74% แล้วทำอะไรต่อไม่ได้ · ต้องเห็นว่า**ทายไว้เท่าไร ใช้จริงเท่าไร พลาดทางไหน** ถึงจะคุยกับทีมรู้เรื่อง
+
+### ตัวเลขดิบมีอยู่แล้วมาตลอด แค่ไม่เคยถูกส่งออกมา
+`ml/bt_final.pkl` (ผลของ `run_backtest.py`) มี **8,673 แถว × 56 คอลัมน์** — รวมคอลัมน์ที่ต้องการครบ:
+
+| คอลัมน์ | คืออะไร |
+|---|---|
+| `y` | **ของจริงที่ใช้เดือนนั้น** (actual) |
+| `p50` | ค่าที่โมเดลทาย — **ตัวที่ dp ใช้จริง** |
+| `naive` | เดาว่าเดือนหน้า = เดือนนี้ |
+| `avg12` | เฉลี่ย 12 เดือน (สูตรเดิมของ dp) |
+| `ma3_b` | เฉลี่ย 3 เดือน |
+
+**`ml/export_backtest_detail.py`** (ใหม่) อ่าน pkl → เขียน **`dp/public/data/backtest_detail.json`**
+· 1,239 SKU × 7 เดือน · **216 KB** (gzip 53 KB) · **ไม่แตะ D1 เลย** — ถ้ายัด 8,673 แถวลงฐานข้อมูลจะชนโควตาอ่านทันที
+· **ไม่ใส่ชื่อสินค้าลงไฟล์โดยตั้งใจ** — หน้าเว็บมี `S.items` อยู่แล้ว จับคู่ด้วยรหัสเอง ไฟล์เล็กลงและชื่อไม่มีวันไม่ตรงกับหน้าอื่น
+
+### บล็อก ① แบ่งเป็น 3 แท็บแล้ว (`BT` state)
+| แท็บ | อะไร |
+|---|---|
+| **ความแม่น %** | กราฟเดิม (ไม่แตะ) |
+| **ของจริง vs ที่ทาย** | แท่งเทา = ยอดใช้จริงทั้งบริษัท · เส้นฟ้า = AI ทาย · เส้นส้ม = สูตรเดิม + ตารางรายเดือนพร้อมคอลัมน์ "ต่างจากของจริง" |
+| **รายสินค้า** | ช่องพิมพ์ค้นหา (`<input list>` + datalist 1,239 ตัว) → การ์ดสรุป + กราฟ 4 เส้น + ตารางรายเดือน |
+
+### ⚠️ กฎเหล็ก 2 ข้อของหน้านี้
+**① ห้ามคำนวณความแม่นด้วยสูตรอื่น** — ใช้ WAPE (`1 − Σ|จริง−ทาย| ÷ Σจริง`) ตัวเดียวกับ `metrics.json`
+ตรวจแล้วได้เลขตรงกันทุกเดือน (71.8 / 73.5 / 80.0 / 88.0 / 83.1 / 81.0 / 74.2) — **มีเทสต์คุมไว้**
+ถ้าใช้คนละสูตร จอเดียวกันจะมีตัวเลขขัดกันเอง แล้วไม่มีใครเชื่ออะไรได้อีกเลย
+
+**② ต้องเตือนเรื่อง "ยอดรวมตรงแต่รายตัวผิด" เสมอ** — คอลัมน์ "ต่างจากของจริง" เทียบ**ยอดรวม**
+ซึ่ง**ความผิดพลาดหักล้างกันเองได้**: ทาย A เกิน 100 ทาย B ขาด 100 → ยอดรวมตรงเป๊ะ ทั้งที่ผิดทั้งคู่
+ตัวอย่างจริงจากข้อมูลชุดนี้: เดือน 2026-06 ยอดรวมต่างกันแค่ **−0.2%** แต่ความแม่นรายตัวอยู่ที่ **81%**
+→ ข้อความสรุปในกล่อง "อ่านยังไง": **ยอดรวมตรง = วางแผนเงินได้ · รายตัวแม่น = สั่งของได้ ·
+ยอดรวมตรงแต่รายตัวไม่แม่น = ซื้อของครบแต่ซื้อผิดตัว** — **ห้ามตัดข้อความนี้ออก**
+
+### 🐛 บั๊กที่เจอระหว่างทำ: Chart.js กับ canvas ที่ถูกถอดจาก DOM
+`Cannot read properties of null (reading 'ownerDocument')` โผล่ตอนพิมพ์เปลี่ยน SKU
+**สาเหตุ**: เขียนทับ `box.innerHTML` **ก่อน** ทำลายกราฟเดิม → canvas หลุดจาก DOM ทั้งที่ Chart.js ยังจับอยู่
+→ MutationObserver ของมันยิง `_resize` แล้วพัง
+**กฎ: ทำลายกราฟก่อนเขียนทับ innerHTML เสมอ** — ใช้ `killChart(name)` ที่ครอบ try/catch ไว้
+(ฟังก์ชัน `renderBtSku` ถูกเรียกตรงจากช่องค้นหาด้วย ไม่ผ่าน `renderBtBlock` จึงต้องเคลียร์เองทั้ง 2 ที่)
+· และ `renderBtBlock` เป็น async จึงมีตัวนับ `BT.seq` ทิ้งผลของรอบที่ล้าสมัย (สลับแท็บระหว่างรอโหลดไฟล์)
+
+### 🧪 เทสต์ — และการเก็บกวาดครั้งใหญ่
+```
+npx wrangler dev --local --port 8807
+python scripts/seed_propose_fixtures.py
+python scripts/e2e_actual_vs_ai.py 8807               # 30 ข้อ (ใหม่)
+python scripts/e2e_sort_seed_0919.py 8807             # 34
+python scripts/e2e_fixes_0919.py 8807                 # 55
+python scripts/e2e_stats_clearance.py 8807            # 37
+python scripts/e2e_kpi.py 8807                        # 37
+python scripts/e2e_promo.py 8807                      # 29
+python scripts/e2e_propose.py http://127.0.0.1:8807   # 27
+node scripts/e2e_phase2.mjs http://127.0.0.1:8807     # 27 — ท้ายสุดเสมอ
+```
+**รวม 276 ข้อ ผ่านหมด**
+
+`e2e_actual_vs_ai.py` ไม่ได้เช็คแค่ว่า "มีตาราง" — มัน**เทียบเลขบนจอกับไฟล์ต้นทางทีละช่อง**
+ทั้งรายเดือนและรายสินค้า และเทียบคอลัมน์ความแม่นกับ `metrics.json` ด้วย
+
+**เทสต์ 2 ตัวถูกทำให้กู้สถานะเองได้แล้ว** (เลิกต้องสั่ง DELETE ด้วยมือก่อนรันทุกครั้ง)
+- `e2e_promo.py` — ลบแคมเปญเก่าทั้งหมด + ยกเลิกคิว PR ที่ค้าง ตอนเริ่ม
+- `e2e_fixes_0919.py` — จำค่า `fc_*` เดิมของ SKU ที่หยิบมาใช้ แล้วคืนตอนจบ
+  (เดิมถ้ารอบไหนถูกขัดจังหวะ รอบถัดไปจะหา SKU ว่างไม่เจอแล้วตกทันที)
+**กฎ: เทสต์ต้องกู้สถานะเองได้ ไม่ใช่รอให้คนมาล้างให้** — `e2e_phase2.mjs` ยังเป็นข้อยกเว้นที่ต้องรันท้ายสุด
+
+### ไฟล์ที่แก้รอบนี้
+`public/js/app.js` · `public/sw.js` (dp-v27) · **ใหม่** `public/data/backtest_detail.json`
+· `scripts/e2e_actual_vs_ai.py` · `scripts/e2e_promo.py` · `scripts/e2e_fixes_0919.py`
+· นอกโปรเจกต์: **ใหม่** `ml/export_backtest_detail.py`
+· `APP_BUILD = 2026-09-19h` · **ไม่มี migration** — `npx wrangler deploy` อย่างเดียวพอ
+
+**รันโมเดลรอบใหม่แล้วต้องทำอะไรบ้าง** (ทั้ง 2 ไฟล์ ไม่ใช่แค่ metrics.json)
+```
+cd ...\Demand_Planning_Dashbaord\ml
+python run_all.py
+python export_backtest_detail.py
+copy metrics.json ..\demand-planning-dashboard\dp\public\data\metrics.json
+cd ..\demand-planning-dashboard\dp
+npx wrangler deploy
+```
+
+
+---
+
+## 🔗 ผูกวัสดุจาก BOM ให้อัตโนมัติ + 🔬 การ์ดโมเดล AI (19 ก.ย. 2569 รอบดึก 2)
+
+### ⚖️ เจ้าของสั่ง "auto ผูกเลย" แต่ทำเป็น "เสนอแล้วให้กดยืนยัน" — เหตุผลอยู่ในข้อมูล ไม่ใช่ความดื้อ
+เจ้าของ: *"ตรงผูกวัสดุ ให้ auto ผูก SKU ที่ใช้เลย ดูจาก BOM นั่นแหละ"*
+
+ตรวจ BOM จริง 1,708 เมนูก่อนลงมือ แล้วพบว่า**ผูกให้เองเงียบๆ ไม่ได้**:
+| ค้นด้วยคำ | เจอกี่เมนู | แปลว่าอะไร |
+|---|---|---|
+| `Ultraformer` · `Unnie` · `LUMIÉJAROL` · `Lip Fit` | **0 ทั้งสี่** | BOM ชุดนี้เป็นเมนูฝั่ง **SLC (Revones)** — เมนู Lumie หลายตัวไม่มีสูตรวัสดุเลย |
+| `Botox` | **73** | ใช้วัสดุคนละตัว (Nabota / Dysport / Hutox …) — เดาแทนคนไม่ได้ |
+| `Filler` 58 · `White` 73 · `Glow` 26 | เยอะ | เหมือนกัน |
+
+ถ้าผูกให้เองเงียบๆ ตัวเลข "ของที่ต้องเตรียม" จะผิดโดยไม่มีใครรู้ **แล้วไปโผล่เป็นใบสั่งซื้อจริง**
+→ จึงทำเป็น: จับคู่ให้ + เรียงตามคะแนน + โชว์ว่าจะผูกอะไรบ้าง + **ติ๊กมาให้เฉพาะตัวที่คะแนน ≥ 60%** + คนกดยืนยันทีเดียว
+(ตรงกับกฎที่เขียนไว้เองตั้งแต่รอบแรก: *"เสนอคู่ที่เดาได้ แล้วให้คนกดยืนยัน อย่าผูกให้เองเงียบ ๆ"*)
+
+### ไฟล์ BOM ย่อ
+`scripts/export_bom_index.py` อ่าน `BOM_COGS/public/margin_data.json` (**17 MB**) → เขียน
+`public/data/bom_index.json` (**346 KB · gzip 20 KB**) เหลือแค่ `{ชื่อเมนู, กลุ่ม, {รหัสวัสดุ: จำนวนต่อครั้ง}}`
+· **ไฟล์นิ่ง ไม่แตะ D1** · รันใหม่เมื่อ BOM_COGS อัปเดต แล้ว deploy
+
+### ตัวจับคู่ (`bomScore` / `bomMatches`)
+คะแนน = `ครอบคลุมคำในชื่อโปร × 0.7 + ไม่มีคำเกินในชื่อเมนู × 0.3 + โบนัสถ้าชื่อตรงเป๊ะ`
+**⚠️ ต้องแปลงคำไทย↔อังกฤษก่อนเทียบ (`BOM_SYN`)** — เจอจริงตอนทดสอบว่า "Botox เกาหลี 10 Units"
+ไปเข้าคู่กับ **Botox Dysport** (38%) แทนที่จะเป็น **Botox Korea** ซึ่งใช้วัสดุคนละตัว
+พอใส่ `เกาหลี → korea` แล้ว Botox Korea ขึ้นเป็น **67%** และจับคู่กับสินค้า Lumie ได้ถูกตัว
+**เติมคู่คำใหม่ได้ แต่ห้ามใส่คู่ที่ความหมายไม่ตรงกันจริง** เพราะมันจะดันของผิดขึ้นอันดับ 1 แล้วถูกติ๊กมาให้อัตโนมัติ
+
+รหัสวัสดุใน BOM เป็นแบบ `inv_id` (default_code ของ Odoo) → จับคู่กับสินค้าของบริษัทนั้นทั้ง `inv_id` และ `code`
+· **วัสดุที่ไม่มีในบริษัทนั้นต้องขึ้นว่า "ไม่มีรหัสนี้ใน <บริษัท>" ให้เห็นชัด** ไม่ใช่ข้ามเงียบๆ
+· เมนูที่วัสดุบางตัวจับคู่ได้บางตัวไม่ได้ **ยังผูกตัวที่จับคู่ได้** (ดีกว่าไม่ผูกอะไรเลย)
+· ทุกการผูกบันทึก `note = "ผูกอัตโนมัติจาก BOM: <ชื่อเมนู>"` ไว้เสมอ (กฎที่มาที่ไป)
+
+### ตาราง "ของที่ต้องเตรียม" เพิ่ม 2 คอลัมน์
+| คอลัมน์ | มาจากไหน |
+|---|---|
+| **พอไหม** (`pmVerdict`) | 3 สถานะ: `ไม่พอ` (พร้อม % ที่มีเทียบกับที่ต้องใช้) · **`พอ ถ้า PO มาทัน`** (ของในมือไม่ถึง แต่นับ PO ค้างแล้วถึง) · `พอ` |
+| **AI แนะนำให้สั่ง** (`n.order`) | ของที่ขาด **ปัดขึ้นตาม MOQ/ทวีคูณของผู้ขาย** ด้วย `orderRound()` + มูลค่าเป็นบาท |
+
+**`orderRound(it, qty)` เป็นตัวช่วยกลางตัวใหม่** — เดิมโค้ดปัด MOQ/ทวีคูณเขียนซ้ำอยู่ในเครื่องคิดดีลของหน้าผู้ขาย
+รวมมาไว้ที่เดียวแล้ว ทุกหน้าจึงปัดเหมือนกัน · **นี่ไม่ใช่ "สูตรความต้องการ"** (อันนั้นอยู่ใน `calc.js` ที่เดียวตามกฎข้อ 1)
+แต่เป็นการปัดเลขตอนสั่งของ · จำนวนที่ส่งเข้าคิว PR ใช้ `n.order` ตัวเดียวกับที่โชว์บนจอ
+และถ้าปัดขึ้น เหตุผลในคิวจะบอกว่า *"ปัดขึ้นเป็น N ตามขั้นต่ำ/ทวีคูณของผู้ขาย"*
+
+### 🔬 การ์ด "โมเดล AI ทำงานยังไง" (`#gml` ในหน้าคู่มือ)
+เจ้าของ: *"ขอ Tab นึงที่บอกว่าเราใช้ ML อะไร, การ Validate, Accuracy, Error, data ที่เอามา train, ตัวแปร"*
+
+5 หัวข้อ: ① ใช้โมเดลอะไร ② validate ยังไง ③ เทรนด้วยข้อมูลอะไร ④ ตัวแปร 34 ตัว ⑤ ข้อควรระวัง
+**ข้อเท็จจริงทุกข้ออ่านมาจากซอร์สจริงในโฟลเดอร์ `ml` ไม่ได้เขียนจากความจำ**:
+`model.py` (engine + ensemble + log-ratio target) · `panel.py` (`FEATS` 34 ตัว) · `run_backtest.py` (walk-forward 7 รอบ)
+· `ablation.json` (ตัดตัวแปรแล้วต่างกันไม่ถึง 0.6 จุด) · `ml/SKILL.md` (ลำดับข้อมูลที่ควรหาเพิ่ม)
+
+**การ์ดตัวเลข (`mlCardStats`) ดึงค่าจริงจากผล backtest ที่อยู่ในระบบ ไม่ได้พิมพ์ค่าตายตัว**
+ถ้ายังไม่มีผลจะขึ้นข้อความชวนไปเปิดแท็บความแม่นก่อน — **ห้ามใส่ตัวเลขนิ่งๆ ลงไปแทน**
+(เลขจะเก่าแล้วไม่มีใครรู้ · มีเทสต์เทียบกับ `metrics.json` คุมไว้)
+`viewGuide` เป็นฟังก์ชัน sync จึงเติมการ์ดนี้ทีหลังแบบ async ลงใน `#gmlStats`
+
+**จุดที่ต้องพูดตรงๆ และอยู่ในการ์ดแล้ว**
+- เครื่องเจ้าของลง lightgbm ไม่ได้ (AppLocker) → ใช้ scikit-learn ได้ **78.5%** แทน 78.8% · **อย่าไล่ให้ตัวเลขตรงกัน**
+- **ตัวแปรเสริมทั้งหมดรวมกันให้ผลต่างไม่ถึง 0.6 จุด** — งานเกือบทั้งหมดมาจากประวัติการใช้ย้อนหลังล้วนๆ
+  ทางที่คุ้มกว่าคือเพิ่ม**ความถี่**ของข้อมูล (รายวัน) ไม่ใช่เพิ่มจำนวนคอลัมน์
+- โมเดลไม่เห็นสิ่งที่ยังไม่เคยเกิด (ของใหม่/โปรไลฟ์/สาขาใหม่) — นี่คือเหตุผลที่มีแท็บโปรพิเศษแยก
+
+---
+
+## 📉 ความแม่น "รายตัว" + MASE บนการ์ดโมเดล (19 ก.ย. 2569 รอบดึก 3) — `APP_BUILD 2026-09-19j` · `sw dp-v29`
+
+### ที่มา: เจ้าของถามว่า "โมเดล 78% อยู่ในเกณฑ์ดีไหม"
+ไปรื้อ `public/data/backtest_detail.json` รายตัวมาตอบ แล้วพบว่า**เลข 78.7% ตอบคำถามนั้นไม่ได้**:
+
+| สิ่งที่พบ | ตัวเลข |
+|---|---|
+| SKU 10 ตัวแรกกินปริมาณ | **66%** (20 ตัวแรก 77% · 50 ตัวแรก 90%) |
+| SKU ที่ไม่มีการใช้เลยตลอด 7 เดือน | **258 จาก 1,239 (21%)** |
+| **ความแม่นรายตัว — มัธยฐาน** | **39.0%** |
+| ควอไทล์ล่าง / บน | **−9.5% / 71.7%** |
+| SKU ที่ความแม่นติดลบ (ทายแล้วแย่กว่าไม่ทาย) | **280 ตัว (29%)** |
+| ชนะ "เดาเท่าเดือนก่อน" รายตัว | **72%** (ชนะ 709 · เสมอ 36 · แพ้ 236) |
+| **MASE** | **0.927** → พลาดน้อยกว่าการเดาแค่ **7.3%** |
+
+**สรุปที่ต้องไม่ลืม:** `78.7%` เป็นค่า**ถ่วงน้ำหนักปริมาณ** จึงเป็นความแม่นของ**ของขายดีไม่กี่ตัว**
+ไม่ใช่ของทั้งคลัง · และการชนะ "เฉลี่ย 12 เดือน" **14.6 จุด** ส่วนใหญ่แปลว่า avg12 เป็นเส้นฐานที่แย่
+ไม่ได้แปลว่าโมเดลเก่ง — **เส้นฐานที่ซื่อสัตย์คือ naive และ MASE คือตัวที่ตอบ**
+
+### สิ่งที่เพิ่มบนการ์ด `#gml`
+`btSkuStats(d)` + `btSkuAcc(s, k, M)` (อยู่ติดกับบล็อก `BT` ใน `app.js`) คิดสดจาก `backtest_detail.json`
+→ `mlCardStats(sk)` รับพารามิเตอร์ใหม่ · `viewGuide` เรียก `loadBtDetail()` แล้วส่งเข้าไปตอนเติมแบบ async
+
+- **การ์ดใหญ่ 3 ใบแถวที่สอง**: `MASE เทียบ "เดาเท่าเดือนก่อน"` · `ความแม่นรายตัว — มัธยฐาน` · `ชนะ naive กี่ SKU`
+- **แถวการกระจายตัว**: แย่สุด 10% / ควอไทล์ล่าง / มัธยฐาน / ควอไทล์บน / ดีสุด 10% / ติดลบกี่ตัว / ไม่มีการใช้เลยกี่ตัว
+- **กล่องเตือน 3 ข้อ** ว่าเลขถ่วงน้ำหนัก ≠ ความแม่นทุกตัว · MASE คือตัวตัดสินว่าคุ้มไหม · มูลค่าจริงวัดเป็น service level กับเงินจม (บล็อก ④ ROP)
+
+🔑 **ใช้สูตรเดียวกับ `metrics.json` เป๊ะ** — `ความแม่น = 1 − Σ|จริง−ทาย| ÷ Σจริง` (WAPE)
+ต่างกันแค่ขอบเขตการรวม (ทั้งคลังทีเดียว vs ทีละ SKU) · **ห้ามเปลี่ยนไปใช้ MAPE หรือเฉลี่ย % รายเดือน**
+ไม่งั้นสองตัวเลขบนจอเดียวกันจะขัดกันเอง · SKU ที่ไม่มีการใช้เลย **ต้องตัดออกจากการนับ** (หารศูนย์) แต่ยังรายงานจำนวน
+
+⚠️ **ยังคงห้ามพิมพ์ตัวเลขตายตัว** — บรรทัด "ความแม่น 78% ไม่ได้แปลว่า…" ในข้อ ⑤ ถูกถอดออกแล้ว
+เปลี่ยนเป็นชี้ไปที่การ์ดมัธยฐานแทน · มีเทสต์ `'ความแม่น 78%' not in src` คุมไม่ให้กลับมา
+
+⚠️ **`fmt()` ใช้ `minimumFractionDigits: 0`** → `39.0` ออกมาเป็น `"39"` ไม่ใช่ `"39.0"`
+เทสต์ต้องเลียนแบบด้วย `jsfmt()` ไม่งั้นจะฟ้องผิดตัวทั้งที่หน้าเว็บถูก (เจอจริงรอบนี้)
+
+### 🔧 `e2e_phase2.mjs` กู้สถานะเองได้แล้ว
+ข้อ 5 ย้าย `IN0002` จาก TLH → Both → จบที่ EKW · **`import` ด้วย `replace: true` ไม่ย้าย `whs` ของแถวที่มีอยู่แล้วกลับ**
+(`whs_guess` ใช้เฉพาะแถวใหม่) → รอบที่สองพัง 3 ข้อทั้งที่โค้ดถูก
+เพิ่มบล็อกย้ายกลับตาม `want = {IN0001:'EKW', IN0002:'TLH', IN0003:'EKW'}` ก่อน import
+**ตอนนี้รันติดกันสองรอบผ่าน 27/27 ทั้งคู่** — แต่ยัง**ต้องรันท้ายสุดเหมือนเดิม** เพราะมันเขียนทับ items ด้วย `replace: true`
+
+### 🧪 เทสต์ (330 ข้อ ผ่านหมด)
+```
+npx wrangler dev --local --port 8807
+python scripts/seed_propose_fixtures.py
+python scripts/e2e_bom_modelcard.py 8807              # 53 ข้อ (เพิ่มมัธยฐาน + MASE)
+python scripts/e2e_actual_vs_ai.py 8807               # 30
+python scripts/e2e_sort_seed_0919.py 8807             # 34
+python scripts/e2e_fixes_0919.py 8807                 # 55
+python scripts/e2e_stats_clearance.py 8807            # 37
+python scripts/e2e_kpi.py 8807                        # 37
+python scripts/e2e_promo.py 8807                      # 29
+python scripts/e2e_propose.py http://127.0.0.1:8807   # 27
+node scripts/e2e_phase2.mjs http://127.0.0.1:8807     # 27 — ท้ายสุดเสมอ
+```
+`e2e_bom_modelcard.py` **ยืนยันข้อจำกัดของ BOM ซ้ำทุกครั้งที่รัน** (Ultraformer/Unnie/Jarol ต้องไม่มีในไฟล์ ·
+Botox ต้องมีหลายสิบเมนู) — ถ้าวันหนึ่ง BOM_COGS เพิ่มเมนู Lumie เข้ามา เทสต์จะฟ้องให้รู้ว่าสมมติฐานเปลี่ยนแล้ว
+· และเช็คว่า **เปิดกล่องเฉยๆ ต้องยังไม่มีอะไรถูกผูก** (กันการเผลอทำให้เป็น auto เงียบๆ ในอนาคต)
+
+### ไฟล์ที่แก้รอบนี้
+`public/js/app.js` · `public/css/app.css` · `public/sw.js` (dp-v28)
+· **ใหม่**: `public/data/bom_index.json` · `scripts/export_bom_index.py` · `scripts/e2e_bom_modelcard.py`
+· `APP_BUILD = 2026-09-19i` · **ไม่มี migration** — `npx wrangler deploy` อย่างเดียวพอ
+
+---
+
+## 🚨 D1 "rows written" เกิน 100,000/วัน กลับมาอีก — สร้างโหมด delta ใหม่ทั้ง 2 ฝั่ง (21 ก.ย. 2569)
+
+**อาการ**: อีเมล Cloudflare *"D1 row write requests are temporarily blocked"* (Rows written · limit 100,000 · reset 07:00 น. ไทย)
+
+**ต้นเหตุ (ตรวจจากโค้ด + ไฟล์ในเครื่องเจ้าของ)**
+- `POST /api/import/lots` ทุกรอบ = `DELETE` ทั้งบริษัท (~12,600 ล็อต) แล้ว `INSERT` กลับทั้งหมด
+- **D1 นับดัชนีทุกตัวเป็นอีก 1 แถว** — `sku_lots` มี PK + `idx_lots_code` + `idx_lots_pcode` + `idx_lots_exp`
+  → ล็อตละ ~5 แถวตอนลบ + ~5 แถวตอนใส่ = **~120,000 แถวต่อการส่งครั้งเดียว** (เกินลิมิตทั้งวันในรอบเดียว)
+- โหมด delta เคยมีแล้ว (15–17 ก.ย. — `logs\dp_push.json` ของบอทบันทึก 17 ก.ย. ว่าเขียนแค่ 186 ล็อต แทน 24,971)
+  แต่ **หายไปทั้ง 2 ฝั่ง** ตอนไฟล์ถูกย้อนเวอร์ชัน: `Auto_Approve_Odoo\odoo\dp_sync.py` และ endpoint นี้ใน `src/index.js`
+  (สเปกยังเหลืออยู่ในเทสต์ `Auto_Approve_Odoo\tests\test_mock.py` — ใช้สเปกนั้นสร้างใหม่ เทสต์ผ่านครบ)
+- `vendor_docs` ก็ลบ+ใส่ทั้งชุดทุกวันเหมือนกัน (PK + ดัชนี 2 ตัว)
+- ⚠️ ถ้าโควตาหมด**กลางทาง** — `sku_lots` ถูกลบไปแล้วแต่ใส่กลับไม่ครบ → แท็บวันหมดอายุเหลือครึ่งเดียวจนกว่าจะส่งรอบถัดไป
+
+**แก้ฝั่ง dp (`src/index.js`)**
+| endpoint | เพิ่ม |
+|---|---|
+| `POST /api/import/lots` | `mode: 'delta'` — ไม่ลบทั้งชุด · `rows` = เฉพาะล็อตใหม่/ค่าเปลี่ยน · `prune` = คีย์ล็อตที่หายไป · ต้องส่ง `base_fp` ตรงกับ `lotsMeta[company].fp` ไม่งั้น **409 need_full** · `adopt: true` = บอทอ่าน `GET /api/lots?days=all` แล้วคิด diff จากของจริงเอง (ไม่เช็ค fp) · `fp` เก็บตอน final · upsert มี `WHERE ค่าเปลี่ยนจริง` (ส่งซ้ำค่าเดิม = D1 ไม่นับ) · คำตอบมี `changed` (จาก `meta.changes`) และ **`pruned` เสมอ** — บอทใช้ตัดสินว่า dp รุ่นนี้รองรับ delta · **ห้ามเอา `pruned` ออก** |
+| `POST /api/import/vendor-docs` | `mode: 'upsert'` — ไม่ลบ · `WHERE ค่าเปลี่ยนจริง` (ไม่นับ `updated_at`) · คำตอบมี `changed` |
+บอทรุ่นเก่า (ไม่ส่ง `mode`) ยังทำงานแบบเดิมทุกอย่าง
+
+**แก้ฝั่งบอท (Auto_Approve_Odoo)** — `odoo/dp_sync.py` จำ snapshot ใน `logs\dp_lots_snapshot.json` (รูปแบบ `v: 2`)
+ส่งเฉพาะที่เปลี่ยน · ไม่มี snapshot → **adopt** (อ่านจาก dp แล้ว diff) ไม่ลบ+ใส่ทั้งชุด · 409 → ส่งทั้งชุดซ่อมเอง
+· `vendor_sync.py` ส่ง upsert ทุกวัน + replace ทั้งชุดสัปดาห์ละครั้ง · ข้อมูลเหมือนรอบก่อนเป๊ะ = ไม่ยิงเลย (ทั้ง lot / PO / vendor)
+
+**ตัวเลขที่ทดสอบกับ wrangler dev local**: 1,000 ล็อต แก้ 1 + ใหม่ 2 + หาย 3 → เขียน **6** (เดิม 2,000 + ดัชนี)
+· adopt 800 ล็อต → เขียน **4** แทน 1,598 · dp ถูกทับจากที่อื่น → 409 → ซ่อมทั้งชุด → รอบถัดไปกลับมา delta ได้
+· vendor 250 ใบ แก้ 2 → เขียน **2**
+
+**กฎใหม่**: endpoint ที่บอทเรียกทุกวัน **ห้าม DELETE ทั้งชุดแล้วใส่ใหม่** ถ้าไม่จำเป็น — คิดเป็น "แถว × (1 + จำนวนดัชนี) × 2" เสมอ
+และทุก upsert ที่รับข้อมูลซ้ำทุกวันควรมี `WHERE ... IS NOT excluded...` · ตัวที่ยังเหลือ: `odoo-master` (~2,700 × 2 UPDATE/วัน ≈ 5–6 พันแถว รับได้)
+
+**ต้อง deploy dp ก่อนบอทถึงจะประหยัดได้จริง** — ถ้าบอทใหม่เจอ dp เก่า (คำตอบไม่มี `pruned`) จะถอยไปส่งทั้งชุดเพื่อความถูกต้อง
+
+---
+
+## 🎁 โปรพิเศษ รอบ 2: กดชื่อสินค้าไปหน้า SKU + คาดยอดขายคูปองถึงวันจบโปร (21 ก.ย. 2569) — `APP_BUILD 2026-09-21a` · `sw dp-v30`
+
+เจ้าของขอ 2 อย่าง:
+1. *"อยากดู SLC Amino Complex Serum(V-Fat) ก็ link ไปหน้ารายการ SKU ได้เลย ดู ROP, จุดสั่งซื้อ เส้น trend การใช้"*
+2. *"โปรนี้สิ้นสุด 31/12/2026 แต่บางตัวขายดีจนจะหมดแล้ว เสี่ยง Over demand เอาตัวแปรนี้เข้าไปคำนวณด้วยได้ไหม"*
+
+### ① กดชื่อสินค้า → drawer ของ SKU
+ตาราง "ของที่ต้องเตรียม" ชื่อสินค้าเป็นลิงก์ `.pm-open` (`data-key = company|whs|code`) → `openDrawer()` **ตัวเดียวกับหน้ารายการ SKU**
+(ไม่ได้สร้างหน้าใหม่) · ปิด drawer แล้วยังอยู่หน้าโปรเดิม · `promoNeeds()` คืน `key` มาให้แล้ว
+**เพิ่ม `promoDrawerNote(it)` ใน drawer** — เจอจริงตอนทดสอบ: Ultraformer Cartridge หน้าโปรบอก "ไม่พอ" แต่ drawer ขึ้น "ไว้ใจได้"
+เพราะ ROP/แนะนำสั่งในหน้า SKU คิดจากการใช้ปกติ ไม่รวมคูปอง (ตั้งใจแยกตามกฎเดิม) → กล่องนี้บอกว่ามีโปรจองไว้เท่าไร/ขาดเท่าไร
+และบอกตรงๆ ว่า "ROP ในหน้านี้ยังไม่รวมคูปองโปร" · โชว์เฉพาะเมื่อ `PM.data` โหลดแล้ว (= เคยเปิดหน้าโปร) ไม่ยิง API เพิ่ม
+
+### ② คาดยอดขายคูปองถึงวันจบโปร — **ไม่ได้ใส่เข้าโมเดล ML และตั้งใจไม่ใส่**
+โมเดลเรียนจากการเบิกย้อนหลังรายเดือน ไม่เคยเห็นโปรมาก่อน ใส่ "วันจบโปร" เป็นตัวแปรก็ไม่มีข้อมูลให้มันเรียน
+→ ใส่ในชั้นข้อมูลโปร (committed demand) ซึ่งเป็นที่ที่ถูกต้อง และไหลต่อไปถึง "AI แนะนำให้สั่ง" + คิว PR ของหน้าโปร
+
+**ข้อมูลใหม่ (`src/index.js` · `ensurePromoTables()`)**
+- `promo_campaigns.sale_end` — วันสุดท้ายที่ยังขายคูปองได้ (ALTER เอง กลืน duplicate column)
+- `promo_sales_log (item_id, d, sold)` PK `(item_id, d)` — ยอดขายสะสมรายวัน · `POST /api/promo/item` จดให้เองทุกครั้งที่ `coupons_sold` เปลี่ยน
+  (`logPromoSold` · upsert `WHERE sold IS NOT excluded.sold` · วันที่แบบไทย `thDay()`) · สร้างแคมเปญ/seed จดจุดแรก ณ `live_date`
+- ครั้งเดียวตลอดกาล (ธง `settings.promoV2`): เติมจุดแรกให้รายการเดิม ณ วันไลฟ์ + ตั้ง `sale_end = 2026-12-31`
+  ให้ **LUMIÉ LIVE FESTIVAL** (เจ้าของบอกเอง) · ลบรายการ/แคมเปญ = ลบประวัติด้วย · `GET /api/promo` คืน `sales` + `today`
+
+**3 โหมด (`PM.scn` · ปุ่ม `#pmScn` · ค่าเริ่มต้น `proj`)** — สูตรยังอยู่ใน `promoNeeds(camp, scn)` ที่เดียว
+| โหมด | คูปองที่ใช้คำนวณ |
+|---|---|
+| `sold` ขายแล้วจริง | ขายแล้ว − ใช้แล้ว (แบบเดิม) |
+| `proj` คาดการณ์ถึงวันจบโปร | `min(พร้อมขาย, ขายแล้ว + ความเร็วหลังไลฟ์ × วันที่เหลือ)` − ใช้แล้ว |
+| `max` ถ้าขายหมดทุกใบ | พร้อมขาย − ใช้แล้ว (เพดานความเสี่ยง) |
+
+**`pmPace(it, camp)`** — ความเร็ว = (ยอดจุดล่าสุด − ยอดจุดวันไลฟ์) ÷ จำนวนวัน · ใช้เฉพาะจุดที่ `d >= live_date`
+- ⚠️ **ห้ามใช้ความเร็วของวันไลฟ์** — ไลฟ์ 4 ชม. ขาย 375 ใบ ถ้าคูณ 100 วัน = 37,500 ใบ ผิดหลายสิบเท่า
+- ยังไม่มีความเร็ว (ไม่มีใครอัปเดตยอดหลังวันไลฟ์) **และ**ขายไป ≥ `PM_RISK_ST` (70%) → โหมด `proj` **สมมติว่าขายหมด**
+  (ไม่งั้นโหมดคาดการณ์จะเท่าแบบเดิมทุกตัวในช่วงที่เสี่ยงที่สุด) · ต่ำกว่า 70% และไม่มีความเร็ว → ใช้ยอดจริง
+- ป้ายในคอลัมน์ "ที่มา" (`pmBasisTxt`): `+N คาดขายเพิ่ม` (จากความเร็ว) · `+N สมมติขายหมด` · `+N ถ้าขายหมด`
+  **ทุกคูปองที่ไม่ใช่ยอดจริงต้องมีป้าย** (กฎที่มาที่ไป) · เหตุผลในคิว PR ขึ้นต้นด้วย `[ชื่อโหมด]` และบอกจำนวนคาดขายเพิ่ม
+- ตารางรายการเพิ่มคอลัมน์ "คาดขายถึงวันจบโปร" (`pmPaceCell`): % ขายไป · ป้ายเสี่ยงขายหมด · ใบ/วัน · คาดขายหมดวันไหน
+- ตารางของที่ต้องเตรียมเพิ่มคอลัมน์ "ถ้าขายหมด" (คิดจากโหมด `max` เสมอ) — **โหมดไหนก็เห็นเพดานความเสี่ยงคู่กัน**
+- ไม่มี `sale_end` → callout สีส้ม + ปุ่มใส่วันจบโปร (โหมด proj จะเท่ากับยอดจริง เพราะไม่รู้วันที่เหลือ)
+
+**สิ่งที่ทีมต้องทำเพื่อให้ความเร็วขายใช้ได้จริง**: อัปเดตยอด "ขายได้" ของแต่ละรายการเป็นระยะ (เช่นทุกวันจันทร์)
+ยิ่งมีจุดมาก ความเร็วยิ่งสะท้อนของจริง · ถ้าไม่เคยอัปเดตเลย ระบบจะพึ่งข้อสมมติ 70% อย่างเดียว
+
+### แก้ระหว่างทาง
+- **การ์ด MASE** (รอบก่อน) ขึ้น "–" เมื่อผลสดจาก `/api/import/forecast-metrics` ไม่มีช่อง `MASE`
+  → คิดจาก `(1 − ความแม่นโมเดล) ÷ (1 − ความแม่น naive)` แทน = สูตรเดียวกัน (WAPE ÷ WAPE) · เทสต์ยืนยันว่าตรงกับ metrics.json
+  และเทสต์ต้องเทียบกับ **แหล่งเดียวกับที่การ์ดใช้** (ผลสดก่อน ไม่มีค่อย metrics.json)
+- `e2e_promo.py` ค่าเริ่มต้นเปลี่ยนเป็นโหมดคาดการณ์ → เพิ่มข้อเช็คโหมดนั้น แล้วกดสลับเป็น "ขายแล้วจริง" ก่อนเช็คสูตรเดิม (29 → 31 ข้อ)
+
+### 🧪 เทสต์ (363 ข้อ ผ่านหมด)
+```
+npx wrangler dev --local --port 8807
+python scripts/seed_propose_fixtures.py
+python scripts/e2e_bom_modelcard.py 8807     # 54
+python scripts/e2e_actual_vs_ai.py 8807      # 30
+python scripts/e2e_sort_seed_0919.py 8807    # 34
+python scripts/e2e_fixes_0919.py 8807        # 55
+python scripts/e2e_stats_clearance.py 8807   # 37
+python scripts/e2e_kpi.py 8807               # 37
+python scripts/e2e_promo.py 8807             # 31
+python scripts/e2e_promo_pace.py 8807        # 31 (ใหม่)
+python scripts/e2e_propose.py http://127.0.0.1:8807   # 27
+node scripts/e2e_phase2.mjs http://127.0.0.1:8807     # 27 — ท้ายสุดเสมอ
+```
+
+---
+
+## 🏬 การเบิกรายสาขาจาก Odoo (21 ก.ย. 2569) — `APP_BUILD 2026-09-21b` · `sw dp-v31`
+
+เจ้าของ: *"ดึง Demand ของ Inventory ใน Odoo ได้ไหม อยากเอามาดูด้วย ดูจากการเบิกของแต่ละสาขาได้ไหม"*
+
+### สำรวจก่อนทำ (จาก `Auto_Approve_Odoo\logs\odoo_master_discovery.json` — ไม่ได้แตะ Odoo สด)
+- `stock.move.line` มี `location_id` (ต้นทาง) `location_dest_id` (ปลายทาง) และ field custom `branch_id` (→ `res.branch`)
+- move ที่ปลายทางเป็นลูกค้า (นิยาม "การใช้ต่อเดือน" ที่พิสูจน์แล้ว 92.6%) **ต้นทางคือ location ของสาขาที่ให้บริการ**
+  (`CLP-CNI`, `1BK-HCN`, `EKW-CNI` = เบิกตรงจากคลัง …) → ได้รายสาขาโดย group เพิ่มตัวเดียว **ไม่ต้องดึง move รายแถว**
+- location ของ SLC 122 แห่ง ชื่อ `<สาขา>-<ประเภท>`: CNI คลินิก · HCN Hair · SRN Wellness · LUM Lumie · TLH รพ. · ORD/EMG/CAR ไม่ใช่สาขา
+- **ไม่ใช้ "โอนคลัง→สาขา"** — นั่นคือการเติมสต็อก ไม่ใช่ demand (ทดสอบไว้แล้วเพี้ยน 10 เท่า)
+
+### ฝั่งบอท (`Auto_Approve_Odoo\odoo\master_sync.py`)
+ขั้น 3 เปลี่ยน `read_group(... groupby=["product_id", "location_id"])` (lazy=False รองรับหลาย groupby)
+→ ยอดรวมต่อสินค้า = Σ ทุก location (**ตัวเลข `usage` เดิมต้องไม่เปลี่ยน** — เทสต์ `tests\test_master_branches.py` คุม)
+→ แถวละ `branches: {complete_name: [เดือน…]}` เฉพาะ location ที่มียอด · ลำดับเดือนเดียวกับ `usage`
+เรียก Odoo เท่าเดิม 12 ครั้ง แค่ผลต่อครั้งใหญ่ขึ้น (สินค้า×สาขา แทน สินค้า)
+
+### ฝั่ง dp
+| ที่ไหน | อะไร |
+|---|---|
+| `src/index.js` | `items.branch_json` (เพิ่มใน `FC_COLS` → `ensureForecastCols()` สร้างเอง) · `ODOO_COLS` มี `branch_json` → **เขียนใน UPDATE เดิมที่ทำทุกวันอยู่แล้ว = ไม่เพิ่มแถวเขียน D1** · `replace` ล้างเป็น NULL · ตอน `final` → `saveBranchSummary()` เก็บ `settings.branchSummary[company] = {months, ts, skuRows, branches:{name:{qty[], value[], skus}}}` (1 แถว แบบ lotsSummary) |
+| endpoints | `GET /api/branches?company=` (สรุป) · `GET /api/branches/:company/:branch` (SKU ของสาขา อ่านทั้งบริษัท 1 ครั้งตอนกด) · `GET /api/items/:co/:whs/:code/branches` (drawer) |
+| `/api/items` | **ตัด `branch_json` ออกจากคำตอบ** (ก้อนใหญ่ ~1 MB ทั้งตาราง) เหลือ `hasBr` |
+| `app.js` | `BR` state · `viewBranches`/`renderBranches`/`drawBranchChart`/`renderBranchDetail` · การ์ด `#drBranch` + `renderBranchCard()` ใน drawer · `brParse()` แปลชื่อ location · `brTrend()` = 3 เดือนล่าสุด ÷ 3 เดือนก่อน − 1 · คู่มือ `#gbr` |
+| `index.html` | เมนู `#/branches` "🏬 เบิกรายสาขา" ต่อจากรายการ SKU |
+| `app.css` | `tr.row.sel` |
+
+**มูลค่า** = จำนวน × `items.cost` ปัจจุบัน (ไม่ใช่ต้นทุน ณ วันเบิก) · **"สัดส่วนของ SKU"** ในตาราง SKU ของสาขา = ยอดสาขา ÷ ยอดใช้รวมของ SKU
+· การ์ดใน drawer เตือน ⚠ ถ้า Σ สาขา ≠ `usage` เกิน 2% (= ข้อมูลคนละรอบ ให้ส่ง Master ใหม่)
+
+**บั๊กที่เจอตอนเขียน**: `viewBranches` เคยรีเซ็ต `BR.co` กลับเป็น `S.f.co` ทุกครั้งที่วาดใหม่ → กดสลับบริษัทในหน้านี้แล้วเด้งกลับ
+แก้เป็น: ตั้งค่าเริ่มต้นเฉพาะตอน `BR.co` ยังว่าง/ไม่มีบริษัทนั้นแล้ว
+
+**ต้อง deploy dp ก่อน แล้วเปิด RUN.bat (บอทรุ่นใหม่) 1 ครั้ง** ถึงจะมีข้อมูล — หน้าจะบอกเองว่ายังไม่มี · บอทรุ่นเก่ายัง import ได้ (ไม่มี branches = ล้างค่าเก่า)
+
+### 🧪 เทสต์ (395 ข้อ ผ่านหมด) — เพิ่ม `scripts/e2e_branches.py` (32) · ฝั่งบอท `tests\test_master_branches.py` (5)
+```
+python scripts/e2e_branches.py 8807               # 32 (ใหม่ — สร้างบริษัทสมมติ BRTEST แล้วลบเอง)
+```
+
+---
+
+## 🔗 ของพ่วง — ของที่ต้องใช้คู่กันเสมอ (ปากกา → เข็ม) (21 ก.ย. 2569) — `APP_BUILD 2026-09-21c` · `sw dp-v32`
+
+เจ้าของ: *"เคสขายปากกาอย่าง Wegovy หรือ Mounjaro มันต้องมีเข็ม Needle 6, 8 ด้วย เพิ่ม feature ที่เอาของพวกนี้ไปรวมด้วย"*
+
+### ตรวจข้อมูลจริงก่อนทำ (backup.sql 6 ก.ย. + bom_index.json)
+- **BOM_COGS ไม่มีเข็ม**: สูตร Wegovy 5 เมนู มีแต่รหัสปากกา `FGP-81-W04001-0x` → ดึงอัตโนมัติจาก BOM ไม่ได้ ต้องให้คนผูก
+- **SLC**: `Insulin Pen Needle 32G 4mm` (FM2-80-B06011-05) เบิก 0 → 365 → ~1,700/เดือน **เดือนเดียวกับที่ Mounjaro (Shot of 2.5 mg) เริ่มขาย**
+  · `Syringe Insulin BD 1 ml 31G` 6 → 913/เดือน ก็ไต่ตาม · `Novo twist Needle 32G` หายไปพร้อม Saxenda (INACTIVE) = ใช้คู่กันจริง
+- **Lumie**: Wegovy (Shot 0.25 mg) ออก **823 shot/เดือน** แต่เข็มออกแค่ 13 + 297 → **เข็มไม่ได้ถูกเบิกออกใน Odoo ครบ**
+  ⇒ ถ้าพึ่ง AVG ของเข็มอย่างเดียว ROP ของเข็มจะต่ำกว่าความจริง — นี่คือเหตุผลหลักของ feature นี้ ไม่ใช่แค่ความสะดวก
+
+### ข้อมูล
+`sku_companions (company, code, comp_code, ratio, note, updated_by, updated_at)` PK `(company, code, comp_code)` + `idx_comp_rev(company, comp_code)`
+· สร้างเองใน `ensureCompanionTable()` · **`ratio` = ของพ่วงกี่หน่วย ต่อ 1 หน่วยของตัวหลัก ตามหน่วยที่ระบบนับ**
+· `POST /api/companions` (upsert · ปฏิเสธ: ผูกตัวเอง / ratio ≤ 0 / `comp_code` ไม่มีในบริษัทเดียวกัน — รหัสซ้ำข้ามบริษัทได้ ห้ามผูกข้าม)
+· `POST /api/companions/delete` · log `COMPANION_SET` / `COMPANION_DEL` · ส่งทั้งตารางมากับ `/api/items` เป็น `companions` (หลักสิบแถว)
+
+### ใช้ 3 ที่ (`app.js`)
+| ที่ไหน | อะไร |
+|---|---|
+| **หน้า SKU** `#drComp` `renderCompCard()` | ของพ่วง × ratio · **ควรใช้/เดือน = AVG ตัวหลัก × ratio** เทียบ **เบิกจริง/เดือน = AVG ของพ่วงเอง** → ต่ำกว่า 50% เตือน "เบิกออกไม่ครบ?" · สถานะสต็อกของพ่วง · ลิงก์ย้อนกลับ "เป็นของพ่วงของ" · `compDialog()` เลือกจาก `S.items` บริษัทเดียวกัน (ชื่อมี pen/mounjaro/wegovy/… → เติมคำค้น "needle" ให้ แค่คำค้น ไม่ผูกให้เอง) |
+| **โปรพิเศษ** `promoNeeds()` | หลังรวมวัสดุจากคูปอง → ไล่ `compOf()` เติมของพ่วง `need × ratio` เป็นแถวใหม่/รวมแถวเดิม · `from[].via` บอกที่มา "🔗 ของพ่วงของ X: N × ratio" · เหตุผลคิว PR ของแถวที่เป็นของพ่วงล้วนบอกแบบเดียวกัน · **ไม่ไล่ของพ่วงของของพ่วง** (กันวนลูป) |
+| **เสนอซื้อ** `prCompLine()` / `confirmSendPr()` | ใต้ชื่อ: "🔗 เข็ม ต้องมี N · มี M ขาด/พอ" (N = จำนวนที่จะสั่ง × ratio · เปลี่ยนตามช่องจำนวน) · กล่องยืนยันมี callout "ของพ่วงที่จะไม่พอ" ติ๊กมาให้ → ส่งเข้าคิวชุดเดียวกัน จำนวน = `orderRound(ขาด)` · เหตุผล `🔗 ของพ่วงของ A (สั่ง N × ratio) → ต้องมี … ขาด …` · ไม่เสนอซ้ำถ้าของพ่วงถูกเลือกอยู่แล้ว |
+`compNeeds(list)` = ตัวคิดกลาง (ต้องมี − มีอยู่ − PO ค้าง) · **ไม่หัก AVG ปกติของของพ่วงเอง** เพราะ ROP ของมันดูส่วนนั้นอยู่แล้ว (ระบุในคู่มือ `#gcp`)
+
+### 🧪 เทสต์ (425 ข้อ ผ่านหมด) — เพิ่ม `scripts/e2e_companions.py` (30)
+สร้างเข็มสมมติ `TEST-NEEDLE` (SLC) / `LM-NEEDLE` (Lumie) ตรงใน D1 แล้วลบเอง · รัน `seed_propose_fixtures.py` ให้เองตอนเริ่ม
+· `e2e_sort_seed_0919.py` เคยตก 1 ข้อแบบสุ่ม 2 ครั้งวันนี้ (รันซ้ำผ่าน — race ตอน seed ไลฟ์ · ไม่เกี่ยวกับงานรอบนี้ ยังไม่ได้ไล่)
+
+---
+
+## 🎚 Slicer "% ที่คาดว่าจะมาใช้" บนหน้าแคมเปญ (21 ก.ย. 2569) — `APP_BUILD 2026-09-21d` · `sw dp-v33`
+
+เจ้าของ: *"70% ที่คาดว่าใช้มาจากไหน ทำเป็น Slicer ให้เปลี่ยนได้ เผื่อโดดไป 80%"*
+**คำตอบเรื่องที่มา**: 70% **ไม่ได้มาจากข้อมูล** — เจ้าของเลือกเองเป็นค่าตั้งต้นเมื่อ 19 ก.ย. 2569 ("ตั้งค่าตั้งต้นไปก่อน แก้ได้")
+ตอนนี้ยังไม่มี actual (ช่อง "ใช้ไปแล้ว" ยังเป็น 0 ทุกรายการ) · ข้อความบนหน้าเปลี่ยนจาก "ค่าตั้งต้น ไม่ใช่ของจริง" เป็น
+**"ค่าที่ทีมตั้งเอง ไม่ได้มาจากข้อมูล (ตั้งต้น 70% เมื่อ 19 ก.ย. 2569)"** — `e2e_promo.py` แก้ข้อความที่เช็คตาม
+
+- `<input type=range id="pmPct">` ในกล่อง callout เดิม (กล่องยังห้ามเอาออก) · `PM.pctTmp[camp.id]` = ค่าที่เลื่อนอยู่ (ยังไม่บันทึก)
+- `renderPromoCamp(el, body, camp0)` สร้าง `camp = {...camp0, redeem_pct: ค่าที่เลื่อน}` แล้วใช้ `camp` ทั้งฟังก์ชัน → ตารางทั้งหน้า + เหตุผลคิว PR ใช้ค่าที่เลื่อน
+- เลื่อน = คิดใหม่ทั้งหน้า (debounce 180ms) · ต่างจากค่าที่บันทึก → ป้าย "ยังไม่บันทึก (ค่าที่เก็บไว้ N%)" + ปุ่ม **บันทึกเป็นค่าของแคมเปญ** (planner · `POST /api/promo/campaign` เดิม) / **คืนค่า** · viewer เลื่อนดูได้แต่บันทึกไม่ได้
+- **บรรทัด "ของจริงถึงวันนี้"** = Σ ใช้ไปแล้ว ÷ Σ ขายได้ + ผ่านมากี่วัน — ให้เทียบกับค่าที่ตั้ง (จะเชื่อได้ก็ต่อเมื่อทีมอัปเดต "ใช้ไปแล้ว")
+- `promoDrawerNote()` (การ์ดในหน้า SKU) ยังใช้ค่าที่บันทึกไว้ ไม่ใช่ค่าที่เลื่อนอยู่ (ตั้งใจ — คนละหน้า)
+- เทสต์ใน `e2e_promo_pace.py` (31 → 39): เลื่อน 100% → 56,250 · คืนค่า → 39,375 · บันทึก 80% → API เป็น 80 และหน้าเป็น 45,000 · คืน 70% ให้เทสต์อื่น
+
+---
+
+## 💰 ต้นทุน/หน่วยจาก Odoo — Cost → เฉลี่ย → PO ล่าสุด → ผู้ขาย พร้อมป้ายที่มา (22 ก.ย. 2569) — `APP_BUILD 2026-09-22a` · `sw dp-v34`
+
+เจ้าของ: *"รายการ SKU ใส่ต้นทุนต่อหน่วยลงไปด้วยได้ไหม ใน Odoo น่าจะมี explore หาและใส่ให้หน่อย"*
+
+### สำรวจก่อน (backup.sql 6 ก.ย. + discovery json)
+- คอลัมน์ `ต้นทุน/หน่วย` **มีอยู่แล้ว** (`unitCost` ใน `COLS`) และ `items.cost` มาจาก `product.standard_price` ผ่านบอทอยู่แล้ว
+  แต่ **SKU ที่ใช้งานอยู่ 275/1,246 (SLC) และ 68/150 (Lumie) ไม่มีต้นทุน** เพราะ Odoo ตั้ง Cost = 0 (ในนั้น ~157 ตัวมีการเบิกจริง)
+  และ title ของคอลัมน์ยังบอกว่า "จาก sheet Cost per Unit" (ของเก่าสมัยอัปโหลด Excel)
+- ใน Odoo มีทางอื่นให้ใช้: `product.avg_cost` (Average Cost — มีในระบบนี้) · `purchase.order.line` (ราคาที่จ่ายจริง) · `product.supplierinfo.price`
+
+### ฝั่งบอท (`Auto_Approve_Odoo\odoo\master_sync.py`) — `pick_cost()` + `fetch_last_po_cost()`
+ลำดับ: **`std`** standard_price > 0 → **`avg`** avg_cost > 0 → **`po`** บรรทัด PO ล่าสุด (state purchase/done, `order id desc`) `price_subtotal ÷ product_uom_qty`
+= ต่อ 1 หน่วยสินค้า ไม่รวม VAT ไม่ขึ้นกับหน่วยซื้อ → **`vendor`** supplierinfo.price **เฉพาะ `product_uom` ตรงกับหน่วยสินค้า** (กันราคากล่องกลายเป็นต่อชิ้น) → ไม่มี = 0
+· ทุกแถวส่ง `cost_src` + `cost_po`/`cost_po_date`/`cost_po_ref` (PO ล่าสุดเก็บแยกเสมอ แม้ cost หลักมาจาก Odoo)
+· อ่าน avg_cost ไม่ได้ / อ่าน PO ไม่ได้ → ข้ามส่วนนั้น ไม่ให้ Master ล้ม · เทสต์ `tests\test_master_cost.py` (6 กรณี รวมกรณีหน่วยผู้ขายเป็น Box)
+
+### ฝั่ง dp
+- คอลัมน์ใหม่ใน `FC_COLS` (ALTER เอง): `cost_src`, `cost_po`, `cost_po_date`, `cost_po_ref` · อยู่ใน `ODOO_COLS` = เขียนใน UPDATE เดิม ไม่เพิ่มโควตา · บอทรุ่นเก่าไม่ส่ง = null
+- `costSrcTag(it)` ป้ายที่มา (`COST_SRC`): std/avg ไม่มีป้ายในตาราง (ปกติ) · **po/vendor ป้ายสีส้ม** · ชี้ป้ายเห็นคำอธิบาย + PO ล่าสุดเท่าไรวันไหนเลขอะไร
+- ตาราง SKU: `unitCost` เปลี่ยนชื่อเป็น "ต้นทุน/หน่วย" **เลิก `mHide`** (โชว์ทุกจอ) · title ใหม่บอกลำดับที่มา · drawer หัวเรื่องมีป้าย และขึ้น **"ไม่มีต้นทุน"** สีแดงเมื่อไม่มีทางไหนเลย
+- คู่มือ "คำศัพท์" แก้บรรทัดต้นทุน/หน่วยให้ตรงที่มาใหม่ (ของเดิมยังพูดถึง sheet Cost_Vender)
+- ⚠️ ต้นทุนที่ใช้คูณทั้งเว็บ (มูลค่าสต็อก / มูลค่าที่ต้องจ่าย / KPI / ผู้ขาย / เบิกรายสาขา) = `items.cost` ตัวเดียวกัน → หลัง deploy + บอทส่งรอบใหม่ **ตัวเลขเงินรวมจะเปลี่ยน** (มี SKU ได้ต้นทุนเพิ่ม ~300 ตัว) ไม่ใช่บั๊ก
+
+### 🧪 เทสต์ (447 ข้อ ผ่านหมด) — เพิ่ม `scripts/e2e_cost.py` (14) · ฝั่งบอท `tests\test_master_cost.py` (6)
+
+---
+
+## 🎪 แท็บ "งานพิเศษ / Event" — ประชุมวิชาการ · live demo · workshop (22 ก.ย. 2569) — `APP_BUILD 2026-09-22b` · `sw dp-v35`
+
+เจ้าของ: *"มี Special Event เช่นงานประชุมวิชาการของหมอ เราต้องเสียค่า INV บางส่วนและจะไปเรียกเก็บเงิน ต้องเช็คว่าของพอไหม เพิ่มอีก tab"*
++ ส่งใบเบิกของ 6 หัตถการมาให้ทำ demo (Female Subject 1–4 · Male Subject 1–2) · เขาเคยลองใส่เป็นโปรพิเศษ ("งานประชุมวิชาการหมอ 3-4 ตุลาคม 2026") ซึ่งไม่เข้ากับโมเดลคูปอง
+
+### ทำไมไม่ยัดเข้าโปรพิเศษ
+โปร = คูปอง × %ที่คาดว่าจะมาใช้ (ข้อสมมติ) · งานพิเศษ = **รู้รายการของแน่นอนต่อ subject/หัตถการ + รู้วันงาน + รู้ว่าใครรับต้นทุน** → คนละโมเดล
+ยัดรวมจะได้ % ปลอมๆ มาคูณ และไม่มีที่เก็บ "เรียกเก็บใคร"
+
+### ข้อมูล (`src/index.js` · `ensureEventTables()` สร้างเอง)
+`events (id, company, name, kind, venue, date_start, date_end, status planned|done|billed, organizer, note, …)`
+`event_lines (id, event_id, subject, procedure, company, code, qty, done, charge us|bill, note, sort_no)` + ดัชนี `event_id`
+· endpoints `GET /api/events` · `POST /api/events/event` (upsert · สร้างพร้อม `lines[]` ได้) · `POST /api/events/line` (upsert · หรือ `lines[]` หลายบรรทัด) · `POST /api/events/delete` {kind: event|line}
+· `POST /api/events/seed` ครั้งเดียว (ธง `settings.eventSeeded` + ต้องไม่มีงานเลย — แบบเดียวกับ promo/seed) · log `EVENT_*` ครบ
+· **`code` รับได้ทั้ง `code` และ `inv_id`** (ใบเบิกบางบรรทัดไม่มี IN… มีแต่ FM…) — `evRowOf()` จับคู่ทั้งสองทาง
+
+### หน้าเว็บ (`app.js` · `EV` state · `viewEvents`/`renderEventList`/`renderEvent`/`evDialog`/`evLineDialog`/`evToQueue`)
+- **`evNeeds(ev)` = สูตรเดียวของหน้านี้**: ต้องใช้ = Σ qty ทุกบรรทัดของ SKU · ขาด = max(0, ต้องใช้ − คงเหลือ − PO) · ของพ่วง 🔗 เติมชั้นเดียวจาก `compOf()` · `pmVerdict()` + `orderRound()` ตัวเดิม
+- **`evMoney(ev)`**: `us` / `bill` = Σ qty × cost ตาม `charge` · `usDone`/`billDone` ใช้ `done` ถ้ากรอก (ว่าง = ตามแผน) · นับ `noCost` แล้วเตือนว่าตัวเลขเงินต่ำกว่าจริง
+- ตารางรายการ **แยกกลุ่มตาม subject** + ชื่อหัตถการ · ป้าย "เรียกเก็บ" สีส้ม · ตารางของที่ต้องเตรียมมีคอลัมน์ที่มา (subject: qty + ป้ายใครจ่าย) · กดชื่อ → drawer · ส่งของที่ขาดเข้าคิว PR (เหตุผลขึ้นต้น `🎪 งาน “…” วันที่`)
+- เมนู `#/events` "🎪 งานพิเศษ" ต่อจากโปรพิเศษ · คู่มือ `#gev`
+- **ข้อจำกัดที่บอกบนหน้า**: ยังไม่หักการใช้ปกติของสาขาระหว่างรอถึงวันงาน · ยอดเรียกเก็บ = ต้นทุนของเรา ไม่ใช่ราคาขาย
+
+### Demo ที่ใส่ให้ (`EV_SEED_DEMO` · seed อัตโนมัติเมื่อยังไม่มีงานเลยและเป็น planner)
+"งานประชุมวิชาการหมอ 3–4 ตุลาคม 2569" · SLC · 32 บรรทัด / 6 subject ตามช่อง Demand ในใบเบิก (รหัสตามใบ: IN… หรือ FM… ถ้าไม่มี IN)
+· **Female No.2 ทั้ง 5 บรรทัด = `bill`** เพราะใบเบิกระบุ "Subject ซื้อเพิ่มในราคาพนักงาน ไม่เกี่ยวกับอุปกรณ์ที่ใช้ในการอบรม" · ที่เหลือ `us` ไว้ก่อน (เจ้าของบอกจะเข้าไปตรวจเอง)
+· Female No.1 มี Mirror Cannula 22G qty **0** ตามใบเบิก (เก็บไว้ให้เห็นว่าใบเบิกเขียน 0)
+⚠️ ใน DB local ไม่มี SKU จริงพวกนี้ → ทุกบรรทัดขึ้น "ไม่พบรหัสนี้ใน SLC" เป็นเรื่องปกติของเครื่อง dev · บน Cloudflare (มี items จริง) จะจับคู่ได้
+
+### 🧪 เทสต์ (473 ข้อ ผ่านหมด) — เพิ่ม `scripts/e2e_events.py` (26)
+ล้าง events + ธง `eventSeeded` ตอนเริ่ม (รันซ้ำได้) · สร้าง SKU สมมติ `EV-*` แล้วลบ · ตรวจ seed 32 บรรทัด/6 subject/charge · เงิน 2 ก้อน · ของพ่วง · คิว PR · ใช้จริง → ยอดตามจริง
+
+---
+
+## 🛒 เปิด PR จากหน้ารายละเอียด SKU + 📦 "คาดว่าของเข้า" บอกที่มา (Odoo / คำนวณ) (22 ก.ย. 2569) — `APP_BUILD 2026-09-22c` · `sw dp-v36`
+
+เจ้าของ: *"ตอนดูราย SKU ให้กดออก PR ได้เลย โดยถ้ากด มันก็จะวิ่งไป Auto approve ที่ทำไว้แล้ว ฉันก็กด Approve ปกติได้เลย"*
+และ *"card stock ตามที่เก็บ เช็ควันที่ของเข้าคลังได้ไหม ใน Odoo มีไหม ถ้าไม่มีเอาวัน PO + LT ไปคร่าวๆ ก็ได้ และบอกว่ามันมาจากการคำนวณแบบนี้"*
+
+### 🛒 ปุ่ม "เปิด PR" ที่หัว drawer (`#drOpenPr` · planner เท่านั้น) → `drawerPrDialog(row, btn)`
+- **ไม่มี endpoint ใหม่** — ใช้ `POST /api/pr-queue` ชุดเดียวกับหน้าเสนอซื้อ/โปรพิเศษ/งานพิเศษ → บอท `Auto_Approve_Odoo` แท็บ "🛒 PR รอเปิด" หยิบไปเปิด PR ร่าง
+  + `action_send_request` (ส่งขออนุมัติ) → เจ้าของกด Approve ในแท็บเดิมของบอทตามปกติ · **หลัก 2 จังหวะยังอยู่ครบ** ปุ่มนี้ไม่ได้สั่งอะไรใน Odoo
+- จำนวนตั้งต้น: `aiEval(it).suggestQty` ถ้ามีค่าพยากรณ์ → ไม่มีใช้ `r.suggestQty` (กฎเดิม) → ไม่มีใช้ `r.minToGreen` → ทั้งหมด 0 = ช่องว่างให้กรอกเอง
+  แล้ว `orderRound()` ปัด MOQ/ทวีคูณ · กล่องบอกว่าตัวเลขตั้งต้น "มาจากไหน" เสมอ (`ตั้งต้นจาก AI แนะนำ / กฎเดิมแนะนำ / ขั้นต่ำให้เขียว`)
+- แก้จำนวนแล้วคิดใหม่สด: `packText` (กี่ขวด) · มูลค่า · เตือน "ต่ำกว่า MOQ" / "ไม่ใช่ทวีคูณ" (เตือน ไม่ห้าม) · **ของพ่วง** (`compNeeds`) ติ๊กมาให้ ส่งชุดเดียวกัน
+- เตือน "มีในคิวอยู่แล้ว" ถ้าพบรหัสเดียวกันสถานะ `queued`/`sent` (อ่าน `/api/pr-queue` ตอนเปิดกล่อง) — บอก ไม่ห้าม (คนตัดสิน)
+- **`reason` ในคิว** ขึ้นต้น `[หน้า SKU] สั่ง N` + `(AI แนะนำ X มั่นใจ… · กฎเดิม Y)` + เหลือใช้กี่วัน/LT + `เหลือ + PO · ROP · AVG` + `เหตุผล: <ที่พิมพ์>` (ช่อง `#dprWhy` ไม่บังคับ 120 ตัวอักษร) · `note` ของชุด = `จากหน้ารายละเอียด SKU <code>`
+- ส่งแล้วปุ่มกลายเป็น "✓ อยู่ในคิวแล้ว" + `PR.queue = null` ให้หน้าเสนอซื้อโหลดใหม่ · **Esc ในกล่องปิดเฉพาะกล่อง** — `onEsc` ของ drawer เช็ค `.bulk-wrap` ก่อน (เดิม Esc ปิด drawer ทั้งแผงพร้อมกัน)
+- **ห้ามใช้ `confirm()`** (กฎเดิมของหน้าเสนอซื้อ) — ใช้ `openModal()` · `run` โยน Error = กล่องยังอยู่ + toast (ใช้กับ "จำนวนว่าง")
+
+### 📦 การ์ด "สต็อกตามที่เก็บ" — ช่อง "คาดว่าของเข้า" (`poEtaInfo` / `poEtaCell` / `poEtaNote` ถัดจาก `poDueInfo`)
+| กรณี | ป้าย | ค่า | บรรทัดที่มาใต้การ์ด (`#drEtaNote`) |
+|---|---|---|---|
+| `it.pr_eta` มี | `Odoo` (ฟ้า) | `pr_eta` ตรงๆ | Odoo › ใบ `pr_po` › Expected Arrival (`purchase.order.line.date_planned`) · บอทเลือกใบที่เข้าเร็วสุด |
+| ไม่มี `pr_eta` แต่มี `pr_date` | `คำนวณ` (ส้ม) | `pr_date + lt_days` | เขียนสูตรเต็ม "วันที่สั่ง X + LT N วัน = Y" + **3 เหตุที่ Odoo ยังไม่ส่ง**: ใบยัง RFQ ไม่ยืนยัน · รับของครบแล้ว · เลขใบมาจากไฟล์ Master ที่ทีมกรอก |
+| ไม่มีใบเลยแต่ `r.po > 0` | – | "ยังไม่มีวันที่" | รอบอทส่งวันที่ PO (RUN.bat) |
+| ไม่มีใบ ไม่มี PO | ไม่แสดง | | |
+- สี: เลยกำหนด + ยังมี PO ค้าง = แดง · ปกติ = ฟ้า · **ไม่มี PO ค้างแล้ว = เทา + บอกว่า "ไม่มี PO ค้างแล้ว"** (เลขใบเก่าค้างในระบบ เพราะ po-dates ไม่ล้างค่าของรหัสที่ไม่มีใบค้าง)
+- ใช้ `etaOf()` ตัวเดิม (= ตัวเดียวกับคอลัมน์ "คาดว่าของเข้า" ในตาราง และ `poDueInfo()` ที่นับ "⏰ PO เกินกำหนด") ต่างกันแค่การ์ดนี้ **ไม่บังคับว่าต้องมี PO ค้าง**
+- **ทำไมภาพของเจ้าของ (Definisse Hydrobooster · PO2609-0164 · 36 · 17 ก.ย. 69) ไม่มีวันที่ Odoo**: บอทส่ง `pr_po/pr_qty/pr_date/pr_eta` มาพร้อมกันเสมอ (`aggregate_po_dates` ข้ามบรรทัดที่ไม่มี eta ทั้งบรรทัด)
+  → แถวที่มี `pr_po` แต่ `pr_eta` ว่าง = เลขใบ**ไม่ได้มาจากบอท** แต่มาจากคอลัมน์ "PR & PO / QTY / Date" ในไฟล์ Master ที่เคยอัปโหลด (full-row upsert ล้าง `pr_eta`)
+  และ po-dates ยังไม่ทับเพราะใบนั้นไม่เข้าเงื่อนไข (`state = purchase` + `date_done` ว่าง + ปีปัจจุบัน + บริษัท Aesthetic Answer + สินค้ามี `ref_old_id` ตรงกับ `code`) —
+  ที่เป็นไปได้สุดคือใบยังเป็น RFQ หรือสินค้าไม่มี `ref_old_id` · **ไม่ได้แก้ฝั่งบอท** (ถ้าจะเอาใบ RFQ ด้วยต้องขยาย domain ใน `po_dates.fetch_outstanding_po_lines` ซึ่งเปลี่ยนความหมายของ "PO ค้าง" ทั้งแท็บ — ถามเจ้าของก่อน)
+
+### 🧪 เทสต์ (510 ข้อ ผ่านหมด) — เพิ่ม `scripts/e2e_sku_pr.py` (37 · รันซ้ำได้ · สร้างบริษัท `SKUPRT` แล้วลบเอง · ล้าง `pr_queue` ของตัวเองตอนเริ่ม)
+```
+python scripts/e2e_sku_pr.py 8807
+```
+ตรวจ: ป้าย Odoo/คำนวณ + เลขวันที่ตรงสูตร (10 ก.ย. + 21 = 1 ต.ค.) · ปุ่มเห็นเฉพาะ planner · ตั้งต้นปัด MOQ 50/ทวีคูณ 10 · แก้ 75 เตือนทวีคูณ · ลงคิวจริง qty/whs/inv_id/reason ครบ
+· ของพ่วง 80 × 4 − 5 = ขาด 315 ชุดเดียวกัน · log `PR_QUEUE_ADD` · เปิดซ้ำเตือนมีในคิว · Esc ปิดเฉพาะกล่อง · SKU ไม่มีพยากรณ์ตั้งต้นจากกฎเดิม · คิวโผล่หน้าเสนอซื้อ · คู่มือ
+**ไม่มี migration · ไม่แตะฝั่งบอท** — `npx wrangler deploy` อย่างเดียว · RUN.bat ไม่ต้องรีสตาร์ทเพราะรอบนี้ (แต่ยังค้างจากรอบ `master_sync.py` 21–22 ก.ย. ถ้ายังไม่เคยรีสตาร์ท)
+
+---
+
+## 💵 ราคาซื้อ/หน่วย + แนวโน้มราคา ต่อผู้ขาย — เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด (22 ก.ย. 2569) — `APP_BUILD 2026-09-22d` · `sw dp-v37`
+
+เจ้าของ: *"ตอนกดดู SKU ใน Vendor ขอโชว์ราคาด้วยว่าสินค้าที่ Vendor นี้ขายราคาเท่าไร อยากดูสถิติว่าราคาขึ้น/ลง/stable และกดเลือกดู Average, Max, Median, Min"*
+
+### ทำไมต้องมีตารางใหม่
+`vendor_docs` เก็บ**รายใบ** (ไม่มีราคาต่อสินค้า) · `items.cost_po` มีแค่**ใบล่าสุดใบเดียว** → สถิติ/แนวโน้มต้องมี**รายบรรทัด PO** = ตาราง `po_prices`
+(เคยจดไว้ใน "ยังไม่ได้ทำ" ของแท็บผู้ขาย 18 ก.ย. — ทำแล้วรอบนี้)
+
+### ข้อมูล (`src/index.js` · `ensurePriceTable()` สร้างเอง ไม่ต้อง migration)
+`po_prices (company, line_id, key, code, inv_id, po, partner, d, qty, unit, uom_po, price_po, updated_at)` PK `(company, line_id)` + **ดัชนีเดียว** `idx_prices_key(company, key)`
+- **`key` = `code` ถ้ามี ไม่มีใช้ `inv_id`** (Lumie ไม่มี ref_old_id) — ใช้ดัชนีเดียวรองรับทั้ง 2 รหัส (ดัชนีเพิ่ม = แถวเขียนเพิ่มบน D1)
+- **`unit` = `price_subtotal ÷ product_uom_qty`** = ต่อ 1 หน่วยสินค้า ไม่รวม VAT ไม่ขึ้นกับหน่วยซื้อ — **สูตรเดียวกับต้นทุน "PO ล่าสุด" (`fetch_last_po_cost`)** สองที่นี้ต้องให้ตัวเลขตรงกัน · `price_po`/`uom_po` = ราคาต่อหน่วยซื้อ (กล่อง) เก็บไว้ดูประกอบ
+- `POST /api/import/po-prices` {company, rows[], final, totals, note} — upsert `ON CONFLICT DO UPDATE … WHERE ค่าเปลี่ยนจริง` (ส่งซ้ำ = `changed 0`) · ตอน `final` เก็บ `settings.priceMeta[company]` + `imports`/log `odoo-po-prices` · **ไม่มี DELETE ทั้งชุด** (กฎ 21 ก.ย.)
+- `POST /api/prices/query` {company, keys[]} → `{rows, meta}` (ทุก role · POST เพราะรายการรหัสยาว · แบ่ง IN ทีละ 90 ตาม bound parameter 100) · try/catch ไม่มีตาราง = rows ว่าง
+- `/api/health?db=1` นับ `po_prices` ด้วย
+
+### ฝั่งบอท (`Auto_Approve_Odoo\odoo\price_sync.py` · ใหม่) — ชุดที่ 5 ใน `_dp_run_all` **ก่อน** vendor (try/except แยก)
+- `fetch_po_prices(rpc, companies, months=12, since)` — `purchase.order.line` state purchase/done · `order_id.date_order ≥ cutoff` · **`since` = กรอง `write_date ≥`** (ส่วนเพิ่มรายวัน)
+  · ⚠️ **ไม่ใช้ `id > max_id`** — บรรทัด RFQ ได้ id ตั้งแต่วันสร้าง แต่เพิ่งยืนยันทีหลัง จะหลุด (state ของบรรทัดเป็น related+store → ยืนยันแล้ว write_date ขยับ)
+- `push_po_prices(data, cfg, note, …, since_mark)` — จำ `prices.since` ใน `logs\dp_push.json` (= เวลาเริ่มรอบ − 1 ชม. UTC) · ไม่มีของใหม่ = ไม่ยิงแต่เลื่อนเวลา
+- `config.yaml → price_sync {enabled, months: 12, companies: []}` · README ตารางค่าตั้งเพิ่มแล้ว · เทสต์ `tests\test_price_sync.py` (12)
+- **รอบแรกหลัง deploy จะส่งทั้ง 12 เดือน** (หลักพัน–หมื่นบรรทัด × 2 แถว) ครั้งเดียว จากนั้นวันละหลักสิบ · ถ้าต้องส่งใหม่ทั้งชุด ลบคีย์ `prices` ใน `dp_push.json`
+
+### หน้าเว็บ (`app.js` · บล็อก `💵 ราคาซื้อจาก PO` ติดกับ `VD`)
+| ที่ไหน | อะไร |
+|---|---|
+| หัวการ์ด "📦 สินค้าที่ซื้อจากผู้ขายนี้" | `<select id="vdStat">` `PX_STAT` = ใบล่าสุด · เฉลี่ย · มัธยฐาน · สูงสุด · ต่ำสุด · จำใน `localStorage dp-vd-stat` (`VD.stat`) · บรรทัดสรุป `#vdPriceSum` นับ ขึ้น/ลง/คงที่/ครั้งเดียว/ไม่มี PO/ผู้ขายอื่น |
+| คอลัมน์ **ราคาซื้อ/หน่วย** (`td.vd-price`) | ค่าตามสถิติ (`fmtPx` ทศนิยม 2 — ราคาเข็ม/ml หลักหน่วย `fmtBaht` ปัดทิ้งหมด) · จำนวนใบ + ช่วงวันที่ · `+N% vs ต้นทุนในระบบ` (เทียบ `items.cost`) · ป้าย `ผู้ขายอื่น` เมื่อไม่มีใบจากผู้ขายรายนี้ |
+| คอลัมน์ **แนวโน้มราคา** (`td.vd-trend`) | `priceStats().trend`: ใบล่าสุด ÷ เฉลี่ยไม่เกิน 3 ใบก่อนหน้า − 1 · เกิน **±3% (`PX_FLAT`)** = ▲ ขึ้น (แดง = ไม่ดี) / ▼ ลง (เขียว) · ไม่เกิน = → คงที่ · ใบเดียว = ซื้อครั้งเดียว · sparkline SVG inline (`pxSpark`) |
+| กดที่ราคา | `priceHistoryDialog()` — สถิติ 5 ตัว + แนวโน้ม + ครั้งแรก→ล่าสุด + กราฟ + ตารางทุกใบ (วันที่/PO/ผู้ขาย/จำนวน/ราคาต่อหน่วยสินค้า/ต่อหน่วยซื้อ/เทียบใบก่อน) + บรรทัดที่มา · แถวผู้ขายอื่นจาง ไม่นับสถิติ |
+- `priceStats(lines)` = ตัวคิดเดียว (เรียงวันที่ → last/avg/median/max/min/trend) · **เฉลี่ยแบบธรรมดาต่อใบ ไม่ถ่วงจำนวน** (ตรวจย้อนง่าย) — ถ้าเจ้าของอยากได้ถ่วงน้ำหนักค่อยเพิ่มเป็นตัวเลือก
+- `pxSplit(lines, vendor)` เทียบ `partner` ใน PO กับ `items.supplier` แบบไม่สนตัวพิมพ์/ช่องว่าง · ไม่ตรงเลยแต่มีผู้ขายอื่น → ใช้ของผู้ขายอื่น + ป้าย (ไม่ซ่อนเงียบ)
+- โหลดครั้งเดียวต่อผู้ขาย (`VD.prices[company|vendor]`) · เปลี่ยนสถิติ = คิดใหม่ฝั่งเบราว์เซอร์ ไม่ยิง API
+- **Esc ในกล่อง `openModal` ปิดเฉพาะกล่อง** — `onEsc` ของ drawer ผู้ขาย/SKU/สาขา เช็ค `.bulk-wrap` ก่อน (แก้ทั้ง 3 ที่รอบนี้)
+- คู่มือ: ย่อหน้า `#gpx` ในการ์ด "🤝 ผู้ขาย / Vendor"
+
+### 🧪 เทสต์ (548 ข้อ ผ่านหมด) — เพิ่ม `scripts/e2e_vendor_prices.py` (38 · บริษัท `PXTEST` ลบเอง) · ฝั่งบอท `tests\test_price_sync.py` (12)
+ตรวจ: import changed นับเฉพาะที่เปลี่ยน · query code/inv_id · ค่าเริ่มต้นใบล่าสุด · ขึ้น +17.6% (120 vs 102) · ลง −20% · +1% คงที่ · ครั้งเดียว · ผู้ขายอื่น · ไม่มี PO = – · จับคู่ inv_id
+· สลับ avg/median/max/min ตรงสูตร (106.5 / 103 / 120 / 100) · จำ localStorage · กล่องประวัติ (+15.4% เทียบใบก่อน · ครั้งแรก→ล่าสุด +20%) · Esc · คู่มือ
+**ไม่มี migration** — `npx wrangler deploy` แล้ว **รีสตาร์ท RUN.bat** (แก้ `ui/server.py` + เพิ่ม `odoo/price_sync.py`) · deploy dp ก่อนเปิดบอท ไม่งั้น `/api/import/po-prices` ตอบ 404 (ชุดนี้ล้มแยก ชุดอื่นไม่กระทบ)
+
+### 📌 22 ก.ย. 2569 บ่าย — "กดเปิด PR แล้วไม่เด้งไป Auto Approve"
+ตรวจ `GET /api/pr-queue` บน Cloudflare: แถว `PRQ-20260922-R7LH` (FGP-83-P26001-01 · 1 Unit · `queued` · เหตุผล `[หน้า SKU] …`) อยู่จริง → **dp ไม่ผิด**
+สาเหตุอยู่ฝั่งบอท: กล่องคิวใน `Auto_Approve_Odoo\ui\index.html` โหลดเฉพาะตอนเปิดหน้า/สลับแท็บ/⟳ → แก้ให้ poll ทุก 1 นาที + ป้าย 🆕 (ดู CLAUDE.md ของบอท) · ฝั่ง dp ไม่ต้องแก้อะไร
+**วิธีเช็คเร็วครั้งหน้า**: `curl "https://demand-planning.vee-vs.workers.dev/api/health?db=1"` ดู `pr_queue` แล้ว login PIN planner ยิง `/api/pr-queue?limit=50` ดู status ของแถวล่าสุด
+
+### 🤖 22 ก.ย. 2569 บ่าย — บอทเปิด PR ให้เองจากคิว (`APP_BUILD 2026-09-22e` · sw dp-v38)
+เจ้าของ: *"ให้มันวิ่งลง Odoo เลย ไม่ต้องกังวล"* → ฝั่งบอท `_prq_auto_loop` เปิดใบ + ส่งขออนุมัติให้เองทุก ~1 นาทีเมื่อเห็นแถวใหม่ใน `pr_queue` (ดู CLAUDE.md ของ Auto_Approve_Odoo)
+**สายงานใหม่**: dp [คนกด 1 ครั้ง] → `pr_queue` → บอทเปิดใบ+ส่งขออนุมัติเอง → **คนกด Approve ที่บอท** (ยังไม่มี auto-approve) · ฝั่ง dp ไม่มีโค้ดใหม่ แก้เฉพาะข้อความ: กล่องยืนยันของ `drawerPrDialog`/`confirmSendPr`, toast, callout แท็บคิว, คู่มือ `#gai` ขั้น 5
+· สถานะในแท็บคิว "รอบอท" นานเกิน 2–3 นาที = RUN.bat ปิดอยู่ หรือแถวนั้นบอทเคยลองแล้วไม่ผ่าน (บอทจำ id ไม่ลองซ้ำ — ต้องกดปุ่มในบอทเองหรือส่งเข้าคิวใหม่)
+
+---
+
+## 💉 ปากกา / แบ่งฉีด — ต้นทุนต่อ shot "ค่าปักปากกา" (22 ก.ย. 2569 เย็น) — `APP_BUILD 2026-09-22f` · `sw dp-v39`
+
+เจ้าของ: *"ปกติการคิดค่าปักปากกาที่ SLC กับ Lumie คิดเป็นต่อ Shot — Wegovy ต้นทุน 7,479 บาทต่อแท่ง ปริมาณ 10 ml
+1) ปากกา 1 ด้าม ฉีดได้ 4 ครั้ง 2) 10 ml แบ่งฉีด 2.5 ml ได้ 4 ครั้ง ดังนั้นต้นทุนต่อ Shot = 7,479/(4×4) = 468 · มีพวกขายคอร์สพ่วงปากกา 1 shot
+· ตัวแปร 'ปัก 4 ครั้ง' ทำเป็นช่องกรอก เพราะมี golden dose จาก 4 เป็น 5 · ปริมาณ 2.5 ml ทำเป็นช่องกรอก default 2.5"*
+
+### สูตร (ตามที่เจ้าของกำหนด — อยู่ใน `penInfo()` ที่เดียว ห้ามเขียนซ้ำ/ห้ามเปลี่ยนเอง)
+```
+shot ต่อแท่ง   = ปักได้กี่ครั้ง (pen_uses, ตั้งต้น 4) × (ml ต่อแท่ง (pen_vol) ÷ ml ต่อครั้ง (pen_dose, ตั้งต้น 2.5))
+ต้นทุน/shot   = ต้นทุนต่อแท่งจาก Odoo (items.cost) ÷ shot ต่อแท่ง
+Wegovy: 4 × (10 ÷ 2.5) = 16 shot/แท่ง → 7,479 ÷ 16 = ฿467.44/shot   (เจ้าของปัดเป็น 468)
+```
+- **ตัวคูณ "ปักได้กี่ครั้ง" กับ "ml ÷ dose" คูณกันตามที่เจ้าของเขียน (4 × 4 = 16)** — ไม่ได้ตีความว่าเป็นเรื่องเดียวกัน · ถ้าวันหนึ่งเจ้าของบอกว่าจริงๆ ต้องเป็น 4 shot/แท่ง ให้ตั้ง `pen_uses = 1` ไม่ต้องแก้โค้ด
+- ml ต่อแท่ง: กรอกเองก่อน → ไม่กรอกอ่านจากชื่อสินค้า `(Volume: N ml)` (`penVolFromName`) → ไม่มีทั้งคู่ = คำนวณไม่ได้ (บอกให้กรอก)
+
+### ข้อมูล / โค้ด
+| ที่ไหน | อะไร |
+|---|---|
+| `src/index.js` | `TEAM_FIELDS` += `pen_uses` (0–100) · `pen_dose` (0–1000) · `pen_vol` (0–10000) · `pen_apply` (0/1) · `FC_COLS` += 4 คอลัมน์ (ALTER เอง ไม่ต้อง migration) · **ไม่อยู่ใน `ODOO_COLS`** = import Odoo ไม่ทับ (มีเทสต์) |
+| `app.js` | `PEN_DEF` · `PEN_NAME_RX` (wegovy/mounjaro/saxenda/ozempic/…/pen/ปากกา — แค่ตัดสินว่า**กาง**การ์ดให้เอง ไม่ได้ตัดสินว่าเป็นปากกา) · `penVolFromName` · `penInfo(it)` · `applyPenCost(it)` · `penSection(it, ro)` ใน `masterCard()` (อยู่ใน `<form id="drMasterForm">` → ปุ่ม 💾 บันทึกข้อมูลหลัก เดิม) · `renderPenCalc()` พรีวิวสดผูก `input` ใน `openDrawer` · `COST_SRC.shot` · คู่มือ `#gpen` |
+
+### `pen_apply` — "โชว์เฉยๆ" กับ "ใช้จริง" แยกกันโดยตั้งใจ
+- ค่าเริ่มต้น `0` = การ์ดโชว์ตัวเลขต่อ shot เฉยๆ · `items.cost` ยังเป็นต่อแท่ง
+- `1` → `loadData()` เรียก `applyPenCost(it)` ทุกแถว**ก่อน `recompute()`**: `it.cost` ← ต้นทุน/shot (ปัด 4 ตำแหน่ง) · `it.cost_src = 'shot'` · ของเดิมเก็บที่ `it.cost_pen` + `it.cost_src_odoo`
+  → ทุกหน้าที่คูณมูลค่าด้วย `it.cost` (ตาราง SKU · มูลค่าสต็อก · เสนอซื้อ · โปรพิเศษ · งานพิเศษ · KPI · ผู้ขาย · เบิกรายสาขา) เปลี่ยนที่เดียว **ไม่มีที่ไหนคูณสูตรซ้ำ**
+  · **D1 ยังเก็บ `cost` ต่อแท่งจาก Odoo** (บอทเขียนทับทุกวันตามเดิม) การสลับเกิดฝั่งเบราว์เซอร์เท่านั้น · `drMasterSave` เรียก `applyPenCost` ซ้ำหลังบันทึก (idempotent)
+- ปิดกลับเป็น `0` → `it.cost = cost_pen` และ `cost_src` กลับเป็นของ Odoo (std/avg/po/vendor) — **บั๊กที่เจอตอนเขียน**: รอบแรกลืมจำ `cost_src_odoo` ก่อนสลับ ทำให้ปิดกลับแล้วป้ายที่มาหาย → จำตอน `cost_pen == null` ครั้งแรก
+- การ์ดเตือนถ้า `it.uom` ไม่ใช่ Shot ("เปิดแล้วมูลค่าจะต่ำกว่าจริง") — **ไม่ห้าม** เพราะเจ้าของอาจตั้งใจสำหรับคอร์ส 1 shot · ป้าย "ต่อ shot" สีส้ม title = สูตรเต็ม (กฎที่มาที่ไป) · หัว drawer เขียน `฿467.44/Shot ต่อ shot (แท่งละ ฿7,479)`
+
+### เทสต์ (583 ข้อ ผ่านหมด) — เพิ่ม `scripts/e2e_pen_cost.py` (35 · บริษัท `PENTST` ลบเอง · รันซ้ำได้)
+ตรวจ: กางเองเมื่อชื่อมี Wegovy · 4 × (10 ÷ 2.5) = 16 → ฿467.44 · แก้ 5 ครั้ง → 20 shot ฿373.95 สด · dose 5 → 8 shot ฿934.88 · pen_apply=1 บันทึก → D1 cost ยัง 7,479 แต่ `__dp.S.rows` cost = 467.4375/src shot · ตาราง `฿467.44/shot` + ป้าย + title สูตร · มูลค่าสต็อก 32 × 467.44 · หัว drawer (แท่งละ ฿7,479) · ปิดกลับ → 7,479/std · log SKU_FIELDS · import Odoo ทับ cost 8,000 แล้ว pen_* อยู่ → 8,000 ÷ 20 = 400 · UoM Unit เตือน · Mounjaro 3 ml → 4.8 shot ฿1,250 · กรอก 6 ml ทับ → 9.6 shot ฿625 · ไม่ใช่ปากกา = ยุบ · validation 400 · คู่มือ · viewer อ่านอย่างเดียว
+⚠️ `fmt(x, 2)` ไม่เติมทศนิยม (`10 ÷ 2.5 = 4` ไม่ใช่ `4.00`) และ `fmtPx(1250)` = `฿1,250` — เทสต์ต้องเทียบตามนั้น (เจอตอนเขียน)
+**ไม่มี migration · ไม่แตะบอท** — `npx wrangler deploy` อย่างเดียว · RUN.bat ไม่ต้องรีสตาร์ทเพราะรอบนี้
+
+### ยังไม่ได้ทำ / คำถามที่ถามเจ้าของไว้ (22 ก.ย. 2569)
+- เข็ม (ของพ่วง) ต่อ shot: ratio ในการ์ด 🔗 ของพ่วง ยังเป็น "ต่อ 1 หน่วยที่ระบบนับ" — ถ้า UoM = Shot ก็ 1 เข็ม/shot อยู่แล้ว ไม่เกี่ยวกับสูตรนี้
+- ค่าปักปากกาที่คิดกับลูกค้า (ราคาขายต่อ shot) ไม่มีใน dp — dp มีแค่ต้นทุน · ถ้าจะทำ margin ต่อ shot ต้องเอาราคาขายจาก BOM_COGS/Revones
+- ยังไม่ได้ตั้ง `pen_apply=1` ให้ SKU จริงตัวไหนเลย — เจ้าของต้องเปิดเองที่ Wegovy/Mounjaro ที่ UoM เป็น Shot
+
+---
+
+## 💰 ยอดเงินรวม + 📧 อีเมลสรุป — แท็บ 🎁 โปรพิเศษ และ 🎪 งานพิเศษ (22 ก.ย. 2569 ค่ำ) — `APP_BUILD 2026-09-22g` · `sw dp-v40`
+
+เจ้าของ: *"sum ยอด amount ให้ฉันหน่อยว่าเท่าไร ใน tab งานพิเศษ และโปรพิเศษ ไอพวกนี้ต้องโฟกัส · เพิ่ม Feature ส่งเมลสำหรับ tab โปรพิเศษ และ งานพิเศษ TO = louis.ns@slc-group.com, oak.ss@slc-group.com"*
+
+### ตัวเลข "amount" ที่ให้ — นิยามชัดทุกตัว (คิดที่เดียว ห้ามเขียนสูตรซ้ำ)
+| ตัวเลข | โปรพิเศษ `promoMoney(camp, scn)` | งานพิเศษ `evTotals(ev)` |
+|---|---|---|
+| ยอดขาย | `sales` = Σ ราคา × คูปองที่ขายได้ · `salesReady` = Σ ราคา × พร้อมขาย (เพดาน) | – (งานไม่มียอดขาย) |
+| เงินที่ SLC ออก / เรียกเก็บ | – | `us` / `bill` จาก `evMoney()` เดิม (Σ จำนวน × ต้นทุน ตาม `charge`) |
+| มูลค่าวัสดุที่ต้องเตรียม | `needVal` = Σ ต้องใช้ × ต้นทุน (ต้องใช้จาก `promoNeeds()` = คูณ % ที่คาดว่าจะมาใช้แล้ว + ของพ่วง) | `needVal` = Σ ต้องใช้ × ต้นทุน (จาก `evNeeds()` รวมของพ่วง) = us + bill + ของพ่วง |
+| มูลค่าที่ขาด | `shortVal` = Σ (ต้องใช้ − คงเหลือ − PO ค้าง) × ต้นทุน | เหมือนกัน |
+| AI แนะนำให้สั่ง | `orderVal` = Σ `order` (ปัด MOQ/ทวีคูณ) × ต้นทุน เฉพาะที่ขาด | เหมือนกัน |
+- `promoGrand(cs, scn)` รวมทุกแคมเปญที่ `status !== 'done'` · `evGrand(evs)` รวมเฉพาะ `status === 'planned'` · ทั้งคู่คืน `byCo` แยกบริษัท · `includeDone=true` ใช้ตอนส่งอีเมลของแคมเปญ/งานเดี่ยว
+- **ต้นทุน = `items.cost`** ตัวเดียวกับทุกหน้า (ถ้าเปิด `pen_apply` ต่อ shot ก็ตามนั้น) · SKU ไม่มีต้นทุน → นับ `noCost` แล้วเตือนว่าตัวเลขต่ำกว่าจริง (ไม่เงียบ)
+- โปร: ตัวเลขวัสดุขึ้นกับโหมด `PM.scn` (ขายแล้วจริง / คาดการณ์ / ถ้าขายหมด) — การ์ดรวมบอกโหมดที่ใช้เสมอ
+
+### UI
+- หน้ารายชื่อทั้ง 2 แท็บ: การ์ด `grandCard()` **💰 รวมทุกแคมเปญ/งานที่ยังไม่จบ** บนสุด (facts + "แยกบริษัท" เมื่อมี >1 บริษัท + ⚠ ผูกวัสดุไม่ครบ/ไม่มีต้นทุน) + ปุ่ม **📧 ส่งอีเมลสรุปทั้งหมด** (planner)
+- การ์ดย่อยของแต่ละแคมเปญ/งาน เพิ่ม facts: ยอดขายคูปอง · มูลค่าวัสดุที่ต้องเตรียม · มูลค่าที่ขาด (โปร) / มูลค่าที่ขาด (งาน)
+- หน้ารายละเอียด: โปร +ยอดขายคูปอง (ถ้าขายหมด …) · มูลค่าวัสดุที่ต้องเตรียม · AI แนะนำให้สั่ง (มูลค่า) · งาน +มูลค่าวัสดุทั้งงาน · AI แนะนำให้สั่ง (มูลค่า) · ปุ่ม **📧 ส่งอีเมลสรุป** ที่หัว
+- คู่มือ: เพิ่ม `<dt>💰 ยอดรวม + 📧 อีเมล</dt>` ในการ์ด `#gev`
+
+### 📧 อีเมล — แบบเดียวกับหน้าระบายของใกล้หมดอายุ (dp ส่งเองไม่ได้)
+- ผู้รับตายตัว `FOCUS_TO = ['louis.ns@slc-group.com', 'oak.ss@slc-group.com']` (เจ้าของระบุ) · `draftMailDialog({title,to,subject,body,kind,company,scope,totals,n})` = กล่องแก้หัวข้อ/เนื้อหา + **📋 คัดลอก** + **✉️ เปิดโปรแกรมอีเมล** (`mailto:`) · ข้อความบนกล่องบอกชัดว่า**ระบบไม่ได้ส่งเอง** (ห้ามเอาออก — กฎเดิม)
+- `promoMail(g, scn)` / `eventMail(g)` — เนื้อหา: เรียน คุณหลุยส์ และคุณโอ๊ค → ภาพรวม (ยอดรวม 4–5 บรรทัด) → รายละเอียดต่อแคมเปญ/งาน (คูปอง/บรรทัด · เงิน · ขาดกี่ SKU · รายการที่ขาด ≤ 12 ตัว พร้อมจำนวนสั่ง+มูลค่า · ⚠ ผูกไม่ครบ/ไม่มีต้นทุน) → **ที่มาของตัวเลข** (สูตร + เตือนว่า % ที่มาใช้เป็นค่าที่ทีมตั้ง / ยอดเรียกเก็บคิดที่ต้นทุน ไม่ใช่ราคาขาย) → ลายเซ็น `BOT_FULL`
+- `POST /api/notify` (planner · `src/index.js`) kind `PROMO_NOTIFY` | `EVENT_NOTIFY` → `log()` เก็บ to/subject/scope/**totals** (ตัวเลขตอนส่ง — ตรวจย้อนได้) · **ไม่ส่งอีเมล** · ปุ่มคัดลอก **log ก่อนแล้วค่อยเขียน clipboard** (headless/บางเบราว์เซอร์ปฏิเสธ clipboard → ยังได้ log และ select ข้อความให้กด Ctrl+C)
+- ถ้าอยากให้ "ส่งเองจริง" ทางเดียวคือผ่านบอท Auto_Approve_Odoo (`Mailer.send_mail` ผ่าน mail server ของ Odoo) — ยังไม่ได้ทำ ต้องถามเจ้าของก่อน
+
+### ตัวเลขจริงบน Cloudflare ณ 22 ก.ย. 2569 ค่ำ (อ่านผ่าน Playwright + `__dp.promoNeeds` ของเว็บจริง — ไม่ได้พิมพ์เอง)
+| | ค่า |
+|---|---|
+| 🎁 LUMIÉ LIVE FESTIVAL (Lumie · 70% · โหมดคาดการณ์) | ราคา × ขายได้ = **฿3,542,408** (1,416 ใบ · ยังไม่ใช้เลย) · ถ้าขายหมด ฿16,441,229 · วัสดุที่ต้องเตรียม **฿792,018** (14 SKU) · **ขาด ฿19,743** (2 SKU: Eye Care Peptide HYA 89.6 → สั่ง 90 = ฿15,601 · Amino Complex V-Fat 14.5 → 15 = ฿4,349) · ผูกวัสดุไม่ครบ 1 รายการ |
+| ⚠ ยอดขาย ฿3.54M **ไม่ตรง** กับที่ทีม Lumie รายงาน ฿2,613,411 (ใน note ของแคมเปญ) | เพราะช่อง "ราคา" ของบางรายการเป็นราคาเต็ม ไม่ใช่ราคาที่ขายจริงในไลฟ์ (เช่น Unnie Eyes 7,499 × 152 = ฿1.14M คนเดียว) → **ให้เจ้าของแก้ราคาในรายการให้ตรงราคาขายจริง** ตัวเลขนี้ถึงจะใช้ได้ · ระบบไม่ได้เดาแทน |
+| 🎁 "งานประชุมวิชาการหมอ 3-4 ตุลาคม 2026" (SLC · แคมเปญเปล่า 0 รายการ · % = 0) | ของค้างที่เจ้าของเคยลองใส่ก่อนมีแท็บงานพิเศษ — ไม่กระทบยอด แต่ควรลบ |
+| 🎪 งานประชุมวิชาการหมอ 3–4 ต.ค. 2569 (SLC · 32 บรรทัด) | SLC ออกเอง **฿37,367** · เรียกเก็บ **฿158** (Female No.2 5 บรรทัด ของถูก) · วัสดุทั้งงาน ฿37,524 · **ขาด ฿0** · 1 รหัสไม่พบ (IN000001213 Mirror Cannula 27G) · 1 บรรทัดไม่มีต้นทุน |
+
+### เทสต์ (618 ข้อ ผ่านหมด) — เพิ่ม `scripts/e2e_focus_mail.py` (35 · บริษัท `FOCUST` + แคมเปญ/งานของตัวเอง ลบเอง · รันซ้ำได้)
+ตรวจ: sales 1,000×10 · salesReady · needVal 14×50+7×20 = 840 · shortVal/orderVal 500 · `promoGrand.byCo` Σ = รวม · การ์ดรวม/การ์ดย่อย/หน้าแคมเปญโชว์เลขตรง · กล่องอีเมล TO ถูก + หัวข้อ/เนื้อหามีเลข + บอกว่าไม่ส่งเอง · log PROMO_NOTIFY มีผู้รับ+ยอด · kind แปลก 400 · งาน us 150/bill 100/needVal 250/short 50/noCost 1 · EVENT_NOTIFY · งาน done ไม่นับ · คู่มือ · viewer เห็นการ์ดแต่ไม่เห็นปุ่ม + 403
+· regression `e2e_events` 26 · `e2e_promo` 31 · `e2e_promo_pace` 39 · `e2e_companions` 30 ผ่าน · **ไม่มี migration · ไม่แตะบอท** — `npx wrangler deploy` อย่างเดียว
+
+---
+
+## 📋 รายละเอียดใบ PR ตอนเปิด · 💵 การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง · 📝 ชื่อเต็ม/Description (23 ก.ย. 2569) — `APP_BUILD 2026-09-23a` · `sw dp-v41`
+
+เจ้าของ (ทำต่อจากบัญชีเก่า — อ่าน CLAUDE.md/SKILL.md ก่อนตามที่สั่ง):
+1. *"ชื่อที่แสดงมันสั้นๆ อยากได้ชื่อเต็มไปเลย อย่างเข็มก็อยากรู้ว่าเข็มไซส์ไหน อาจเป็น Description ก็ได้"*
+2. *"หน้า SKU เพิ่ม card ราคาเฉลี่ย และราคาทั้งหมดที่แนะนำให้สั่งซื้อ = จำนวนแนะนำ × ราคาเฉลี่ย"*
+3. *"Feature เปิด PR ดีมาก แต่ขอเพิ่ม Detail ตอนเปิด: Date = Today · Urgency = High · Impact = High · Target date default = Today + Lead time แต่ปรับได้ (เผื่ออยากเปิดไวขึ้น) · Delivery Location = EKW-WHS · Note ด้านล่างระบุ 'สินค้าเร่งด่วนพิเศษ' ทำ textbox ให้พิมพ์ได้ และใส่ target date ลงไปด้วย"*
+
+### 📝 ชื่อเต็ม — ข้อเท็จจริงก่อนแก้: ข้อมูล**มีชื่อเต็มอยู่แล้ว** หน้าเว็บเป็นคนตัด
+- `items.name` จากบอท (= `product.product.name` ของ Odoo) มีขนาดอยู่ท้ายชื่ออยู่แล้ว เช่น `Insulin Pen Needle (Size: 32G, Length: 4 mm)` (ตรวจจาก backup.sql 6 ก.ย.) — ที่เห็นสั้นเพราะ `td.name{max-width:320px; text-overflow:ellipsis; white-space:nowrap}` ในตาราง
+- **แก้ CSS ไม่แก้ข้อมูล**: `td.name` → `white-space:normal; max-width:380px; min-width:220px` (มือถือ 240/160) ชื่อขึ้นบรรทัดใหม่จนครบ · ไม่ต้องแตะบอท/ฐานข้อมูล
+- `descOf(it)` (app.js บนสุด) = `[inv_id] [code] name` = รูปแบบเดียวกับช่อง **Description** ใน Odoo (`[IN000001955] [FM2-80-F02001-04] Needle Microfine (Size: 33G, Length: 4 mm)`) → บรรทัด `📝 Description:` ใต้ `<h2>` ของ drawer (`#drDesc` + ปุ่ม 📋 คัดลอก `#drDescCopy`) และ `title` ของชื่อในตาราง SKU
+- ป้าย "ภาพประกอบ: เข็ม / cannula" ใต้กล่องรูป **ไม่ใช่ชื่อสินค้า** — เป็นหมวดไอคอนจาก `icons.js` (ถ้าเจ้าของสับสนอีกให้ชี้ที่บรรทัด Description)
+
+### 💵 การ์ด "ราคาซื้อเฉลี่ย/หน่วย" + "มูลค่าที่แนะนำสั่ง" — 2 fact ท้ายแถบสรุปของ drawer (`#drPxAvg` `#drPxVal` · ขอบซ้ายสี teal)
+- ราคา: `po_prices` ของ SKU (code หรือ inv_id) ผ่าน `POST /api/prices/query` → `priceStats()` **ตัวเดียวกับหน้าผู้ขาย** (เฉลี่ยธรรมดาต่อใบ ไม่ถ่วงจำนวน) · แสดง n ใบ · ช่วงวันที่ · ใบล่าสุด + แนวโน้ม · % เทียบ `items.cost` ถ้าต่าง ≥ 5%
+- ลำดับที่มา (บอกในการ์ดเสมอ): **เฉลี่ย PO** → ไม่มี PO 12 เดือน = **ต้นทุนในระบบ** (`items.cost` + ป้าย `costSrcTag`) → ไม่มีเลย = `–` ไม่เดา
+- มูลค่า = **`r.suggestQty` (ตัวเดียวกับช่อง "แนะนำสั่ง" ข้างๆ) × ราคาข้างบน** (กฎข้อ 1) · ถ้ามีค่าพยากรณ์และ `aiEval().suggestQty` ต่างกัน มีบรรทัด "AI แนะนำ X → ฿Y" ต่อท้าย (ตัวเลข 2 ตัวบนจอเดียวกัน — กฎเดิม 18 ก.ย. ห้ามซ่อนตัวใดตัวหนึ่ง)
+- กลไก: `S.px[company|code]` แคช · `loadSkuPrices(it)` ยิงครั้งเดียวตอน `openDrawer` · `renderSummary()` วาดช่องว่างแล้ว `fillPxFacts(it, r)` เติม (เรียกทุกครั้งที่ preview คำนวณใหม่ → แก้ LT ในฟอร์มแล้วมูลค่าเปลี่ยนตาม) · `S.drKey`/`S.drLastR` กันเติมผิด SKU เมื่อโหลดเสร็จหลังปิด drawer
+- ต่างจาก `r.suggestValue` ในช่อง "แนะนำสั่ง" (คูณ `items.cost`) โดยตั้งใจ — การ์ดใหม่บอกชัดว่าคูณอะไร
+
+### 📋 รายละเอียดใบ PR — ฝั่ง dp
+| ที่ไหน | อะไร |
+|---|---|
+| `app.js` บล็อก `📋 รายละเอียดใบ PR` (เหนือ `drawerPrDialog`) | `PR_LVL` · `PR_DEFAULT_LOC='EKW-WHS'` · `PR_NOTE_DEFAULT` · `thTodayISO()` (เวลาไทย UTC+7 — **มี `thToday()` อยู่แล้วที่บล็อกอีเมล คนละ format ห้ามชื่อซ้ำ** เจอตอนเทสต์: "Identifier 'thToday' has already been declared" ทั้งแอปไม่ขึ้น) · `isoPlus()` · `prNoteAuto(target)` · `prDetailFields({lt, multi, ltMax})` · `bindPrDetail()` · `readPrDetail({allowEmptyTarget})` · `prDetailText(det)` |
+| `drawerPrDialog` | ฟอร์มใต้ช่องเหตุผล: วันที่เปิดใบ (disabled = วันนี้) · Urgency/Impact `<select>` ตั้งต้น high · **Target date `<input type=date>` ตั้งต้น = วันนี้ + `r.lt`** · Delivery Location (datalist EKW-WHS/TLH-WHS) · Note textarea ตั้งต้น `สินค้าเร่งด่วนพิเศษ — ต้องการของภายใน <วัน> (<ISO>)` · แก้ target แล้ว Note ตามวันจนกว่าคนจะพิมพ์เอง (`data-auto`) · `readPrDetail()` โยน Error ถ้า target ว่าง/ผิดรูป/ก่อนวันนี้ หรือ location ว่าง (กล่องยังอยู่ + toast) · ค่าติดไปทุกแถว รวมของพ่วง · สรุปใน `reason` ด้วย (`prDetailText`) |
+| `confirmSendPr` (หน้าเสนอซื้อ) | ชุดเดียวกัน `multi:true`: target ตั้งต้น = วันนี้ + **LT มากสุด**ของที่เลือก · **ล้างช่อง = แต่ละแถวใช้ วันนี้ + LT ของตัวเอง** (`detFor(lt)`) |
+| `src/index.js` | `PRQ_DETAIL_COLS` = `urgency, impact, target_date, location, pr_note` — `ensurePrQueue()` ยิง `ALTER TABLE ADD COLUMN` แล้วกลืน duplicate (แบบ `ensureForecastCols`) → **ไม่มี migration** ตารางเก่าบน remote ได้คอลัมน์เองตอน request แรกหลัง deploy (ทดสอบแล้วกับตารางเก่าใน local) · `prqLvl()` รับแค่ high/medium/low · `prqDate()` รับแค่ YYYY-MM-DD · location ≤80 · pr_note ≤500 · log `PR_QUEUE_ADD.detail` เก็บชุดที่กรอก |
+| แท็บคิว (`renderPrQueue`) | คอลัมน์ใหม่ "รายละเอียดใบ": `U: high` `I: high` (แดงเมื่อ high) · 📅 target · 📍 location · 📝 note (ตัด 60) · แถวเก่า = `–` |
+| คู่มือ `#gai` | ย่อหน้า 📋 ในขั้น "ทางลัดเปิด PR" |
+- ปุ่มนี้**ยังไม่สั่งอะไรใน Odoo** — สายงาน 2 จังหวะเดิม · dp แค่ส่งค่าไปกับแถวคิว **บอทเป็นคนใส่บนใบ** (ดูหัวข้อถัดไป)
+
+### 📋 รายละเอียดใบ PR — ฝั่งบอท `Auto_Approve_Odoo\odoo\pr_create.py` (แก้แล้วรอบนี้ · ดู CLAUDE.md ของบอท 23/09)
+- `queue_detail(rows)` สรุปต่อบริษัท/ใบ: urgency/impact/location = ค่าที่พบบ่อยสุด · targets เรียง · notes ไม่ซ้ำ · `any`
+- หัวใบ: `urgency`/`impact` แปลงผ่าน **selection จริงของฟิลด์** (`_sel_key` — `describe()` ขอ attribute `selection` เพิ่ม) ค่าที่ selection ไม่มี = ไม่ใส่ (ใช้ค่าจากใบล่าสุดตามเดิม) · `date_start` = วันนี้อยู่แล้ว · `description` = Note ที่กรอก + `Target date: …` (ถ้า Note ยังไม่มีวันนั้น) + ข้อความบอทเดิม
+- บรรทัด: `date_required` = `target_date` ของแถวนั้น (ผิดรูป/ว่าง = วันนี้เหมือนเดิม)
+- Delivery Location: `recent_choices(..., want_loc)` ค้น `stock.location` ด้วย `complete_name` แล้ว `name` (บริษัทนั้นหรือกลาง) **ชนะ config/ใบล่าสุด** · ไม่เจอ = ถอยทางเดิม + `⚠ ไม่พบคลังชื่อ “…” ที่คนกรอกใน dp` ในผล
+- ผลลัพธ์มี `detail` → ป๊อปอัป `prqResultHtml` บรรทัด 📋 + log `[prq]` · แถวเก่าไม่มีค่า = พฤติกรรมเดิม 100% (มีเทสต์)
+- **ต้องรีสตาร์ท RUN.bat** หลังส่งไฟล์ (แก้ pr_create.py / ui/server.py / ui/index.html)
+
+### 🧪 เทสต์ (ผ่านหมด 23 ก.ย. 2569 — รันจริงบน wrangler dev + Playwright ในเครื่อง Claude)
+- ใหม่ `scripts/e2e_pr_detail_0923.py` (**33** · บริษัท `PRDTST` ลบเอง · นำเข้า po_prices 100/102/120 → เฉลี่ย ฿107.33 · มูลค่า = suggestQty × 107.33 · แก้ LT แล้วคิดใหม่ · ไม่มี PO → ต้นทุนในระบบ · ไม่มีทั้งคู่ → – · ชื่อเต็มไม่ตัด (ตรวจ computed style + scrollWidth) · Description + ปุ่มคัดลอก · ค่าตั้งต้นครบ · target = วันนี้+21 · Note ตามวัน/ไม่ทับที่คนพิมพ์ · target ก่อนวันนี้ไม่ส่ง · คิว/log/แท็บคิว/คู่มือ)
+- regression `e2e_sku_pr` 37 · `e2e_propose` 27 ผ่าน (กล่องส่งเข้าคิวหลายรายการมีฟอร์มใหม่แล้วยังส่งได้)
+- ฝั่งบอท ใหม่ `tests\test_pr_detail.py` (**10**) · เดิม `test_pr_create` 43 · `test_pr_location` 8 ผ่าน
+- **ไม่มี migration** — `npx wrangler deploy` แล้ว **รีสตาร์ท RUN.bat**
+- กับดักที่เจอ: (1) ชื่อฟังก์ชันซ้ำ `thToday` ทำทั้งแอปไม่ขึ้น — `node --check` ไม่จับ (ประกาศคนละที่) ต้องเปิดหน้าเว็บจริงถึงเห็น · (2) `e2e_propose` ต้องรัน `seed_propose_fixtures.py` ก่อน และถ้า DB local มาจาก `seed.sql` (Excel) 3 รหัสนั้นมีสต็อก TLH/สาขาติดมา → กลายเป็นสีน้ำเงิน หน้าเสนอซื้อว่าง ต้อง `UPDATE items SET soh_tlh=0, soh_branch=0, soh_tlh_branch=0, soh_phm=0, po_out_tlh=0, whs_max=0 WHERE company='SLC' AND code IN (…)` ก่อน (DB ของเจ้าของมาจากบอท ไม่ติดปัญหานี้)
+
+### ยังไม่ได้ทำ / คำถามที่ถามเจ้าของไว้ (23 ก.ย. 2569)
+- Priority บนหัวใบ (Odoo มี urgency/impact/**priority** 3 ตัว) — dp ส่งแค่ 2 ตัวตามที่ขอ priority ยังมาจากใบล่าสุด
+- ราคาเฉลี่ยยังไม่ถ่วงจำนวน (เหมือนหน้าผู้ขาย) · ยังไม่มีในตาราง SKU/CSV (เฉพาะ drawer) · ยังไม่ใช้แทน `items.cost` ที่คูณทั้งเว็บ
+- Delivery Location ตั้งต้น EKW-WHS ทุกกรณีตามที่เจ้าของระบุ — SKU คลัง TLH ต้องแก้เองในกล่อง (มี datalist ให้)
+
+---
+
+## 📝 ชื่อเต็มรอบ 2 — ข้อมูลจากบอท**ไม่มี variant จริง** + 🖼 รูปสินค้าจาก Odoo (23 ก.ย. 2569 รอบ 2) — `APP_BUILD 2026-09-23b` · `sw dp-v42`
+
+เจ้าของส่งภาพ: drawer โชว์ `Needle Microfine` แต่ Odoo โชว์ `[IN000001955] [FM2-80-F02001-04] Needle Microfine (Size: 33G, Length: 4 mm)` → *"ชื่อมันยังไม่ขึ้นเลย Explore ให้หน่อย"* และ *"ใน odoo มันมีรูปด้วย เอารูปมาใส่ได้ไหม"*
+
+### ❌ ที่รอบก่อนสรุปผิด (แก้แล้ว — จดไว้กันซ้ำ)
+- รอบเช้าดู `backup.sql` เห็น `Insulin Pen Needle (Size: 32G, Length: 4 mm)` แล้วสรุปว่า "ข้อมูลมีชื่อเต็มอยู่แล้ว หน้าเว็บตัด" — **ชื่อพวกนั้นมาจากไฟล์ Excel seed** ไม่ใช่จากบอท
+- ของจริง: บอท `master_sync.py` ส่ง `product.product.name` = ชื่อ **template** ล้วน ("Needle Microfine") · ค่า variant (Size/Length/Volume) อยู่ใน **`display_name`** เท่านั้น → SKU ที่บอทเคย sync ทับไปแล้วชื่อสั้นหมด (ดูภาพเจ้าของ)
+- **แก้ฝั่งบอท** (`Auto_Approve_Odoo\odoo\master_sync.py`): อ่าน `display_name` เพิ่ม → `full_product_name(p)` ตัด `[รหัส]` นำหน้าออก (regex `^(\s*\[[^\]]*\]\s*)+`) เหลือ `Needle Microfine (Size: 33G, Length: 4 mm)` · display_name ว่าง/สั้นกว่า name = ใช้ name เดิม · เทสต์ `tests\test_image_sync.py` ข้อ 1
+- dp **ไม่ต้องแก้อะไรเพิ่ม** — `name` อยู่ใน `ODOO_COLS` UPDATE เดิม ชื่อเต็มจะทับตอนบอทส่ง Master รอบถัดไป (RUN.bat หลังรีสตาร์ท หรือ AURA "dp Stock Sync" เช้าวันรุ่งขึ้น) · ก่อนหน้านั้นหน้าเว็บยังโชว์ชื่อสั้น **ไม่ใช่บั๊กของ dp**
+- `descOf(it)` (รอบเช้า) ยังถูก: หลัง sync จะได้ `[IN000001955] [FM2-80-F02001-04] Needle Microfine (Size: 33G, Length: 4 mm)` ตรงกับ Odoo ทุกตัวอักษร
+
+### 🖼 รูปสินค้าจาก Odoo — สายงาน
+```
+dp  GET /api/import/sku-images/missing?company=SLC  ──►  บอท image_sync.py (ทุกเช้าใน _dp_run_all ต่อจาก price_sync)
+      รหัสที่ยังไม่มีรูป (ACTIVE · ทุก whs · inv_id)         │ product มีรูปเอง → /web/image?model=product.product&field=image_1024&width=360
+                                                            │ ไม่มี → รูปแนบใบรับของ (stock.picking incoming/done ล่าสุด · ir.attachment image/* รูปแรก)
+dp  POST /api/import/sku-images {company, rows:[{code, image(dataURL≤400KB), src}]}  ◄──┘
+      → sku_media ทุกแถว whs ของรหัสนั้น **เฉพาะที่ image IS NULL** (ON CONFLICT … WHERE sku_media.image IS NULL) · updated_by = "Odoo (product|receipt <ใบ>) · <team>"
+```
+- **ไม่ทับรูปที่ทีมอัปโหลดเอง** (ทั้งฝั่ง dp และบอทถามเฉพาะที่ขาด) · ทีมลบ/เปลี่ยนรูปทับได้ตามปกติ บอทจะไม่เอากลับ (เพราะมีรูปแล้ว)
+- ภาพที่เจ้าของส่งมาเป็น**รูปแนบในใบรับของ** (REC/EKW-WHS-2509-0103 · 4 รูป = 2 รูปสินค้า + 2 รูปเอกสาร) ไม่ใช่รูปบนการ์ดสินค้า → บอทเอารูป**แรก**ของใบล่าสุด ซึ่ง**อาจเป็นรูปเอกสาร** — drawer จึงติดป้าย `🖼 รูปจาก Odoo (แนบในใบรับของ)` (จาก `updated_by` ขึ้นต้น `Odoo (receipt`) ให้ทีมรู้ว่าควรตรวจ/เปลี่ยน · ปิดทางนี้ได้ที่ `config.yaml → image_sync.receipts: false`
+- โควตา D1: เขียนเฉพาะแถวที่ยังไม่มีรูป · บอทจำกัด `max_per_run` 150 รูป/รอบ (รอบแรกหลักพัน SKU ทยอย ~1–2 สัปดาห์) · รหัสที่ไม่มีรูปเลยจำใน `logs\image_sync_skip.json` 30 วัน ไม่ค้นซ้ำทุกเช้า · `/missing` เป็น SELECT 1 ครั้ง/บริษัท/วัน
+- ขนาดรูป 360px (เท่ากับ `shrinkImage(f, 360)` ที่คนอัปโหลด) ย่อฝั่ง Odoo ผ่าน `/web/image?width=360&height=360` — **บอทไม่อ่านฟิลด์ `image_*` ผ่าน read** (base64 เต็มทุกตัว payload บวม) ใช้ domain `image_1920 != False` ถามว่า "ตัวไหนมีรูป" แทน
+- `/api/import/sku-images/missing` ไม่ต้อง planner (อ่านอย่างเดียว ไม่มีข้อมูลอ่อนไหว) · POST ต้อง planner/import-key · ≤200 รูป/ครั้ง · ตรวจ `data:image/(jpeg|png|webp|gif)` และ ≤400,000 ตัวอักษร (เท่ากับ PUT media เดิม) · log `SKU_IMAGES_IMPORT {rows, written, skipped, unknown}`
+- ไม่มี migration (ใช้ `sku_media` เดิม) · ตาราง SKU ขึ้น 📷 อัตโนมัติ (`has_img` จาก JOIN เดิม)
+
+### 🧪 เทสต์ (ผ่านหมด 23 ก.ย. 2569 รอบ 2)
+- ใหม่ `scripts/e2e_sku_images.py` (**18** · บริษัท `IMGTST` ลบเอง · ล้างของเก่าตอนเริ่ม): /missing เฉพาะ ACTIVE+ไม่มีรูป · all=1 · import เขียนทุก whs · ไม่ทับรูปทีม · ไม่ใช่รูป/ใหญ่เกิน = 400 · ส่งซ้ำ skipped · log · 📷 ในตาราง · ป้ายใน drawer · รูปทีมไม่ติดป้าย
+- regression `e2e_pr_detail_0923` 33 ผ่าน (แก้ media caption ใน `loadMedia`)
+- ฝั่งบอท ใหม่ `tests\test_image_sync.py` (**6**: full_product_name · product/receipt/ไม่มี/จับคู่ไม่ได้ · receipts=false · skip+limit · โหลดล้ม · sync_images ครบรอบ+POST แบ่งก้อน) · เดิม master_cost 6 / master_branches 5 / master_sync_ctx 3 / price_sync 12 / pr_detail 10 / pr_location 8 / pr_create 43 ยังผ่าน
+- **ไม่มี migration** — `npx wrangler deploy` แล้ว **รีสตาร์ท RUN.bat** (master_sync.py / image_sync.py ใหม่ / server.py / config.yaml) · deploy dp ก่อนเปิดบอท ไม่งั้น `/api/import/sku-images/missing` ตอบ 404 (ชุดนี้ล้มแยก ชุดอื่นไม่กระทบ)
+- กับดัก: `whs_guess: 'Both'` ใน odoo-master = whs ชื่อ "Both" (Type) ไม่ใช่ 2 แถว · import ทับไม่เปลี่ยน whs ของแถวเดิม → เทสต์ต้องล้าง `items` ของบริษัททดสอบก่อนเสมอ
+
+### ยังไม่ได้ทำ / ถามเจ้าของ (23 ก.ย. 2569 รอบ 2)
+- รูปแนบใบรับของอาจเป็นเอกสาร — ถ้าอยากให้แม่นกว่านี้ ทางที่ถูกคือให้ทีมคลังใส่รูปที่**การ์ดสินค้าใน Odoo** (image_1920) แล้วบอทจะเลือกทางนั้นก่อนเสมอ
+- ยังไม่มีปุ่ม "ดึงรูปจาก Odoo ใหม่" รายตัวใน dp (ต้องผ่านรอบบอท) · ยังไม่ดึงรูปให้ SKU INACTIVE (`all=1` มีแต่บอทไม่ใช้)
+
+---
+
+## ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล — ทุกหน้า (23 ก.ย. 2569 รอบ 3) — `APP_BUILD 2026-09-23c` · `sw dp-v43`
+
+เจ้าของ: *"ทำให้กด Export report ทุกหน้าให้ได้หน่อย พร้อมปุ่มส่งเมลด้วย"*
+
+### ออกแบบ: ทำครั้งเดียวที่ `route()` ไม่แก้ทีละ view
+- `mountPageTools(name)` เรียกท้าย `route()` → แถบลอย `#pageTools.page-tools` มุมขวาล่าง (CSS ท้าย app.css · มือถือขยับพ้น bottom nav · `@media print` ซ่อน) · ซ่อนที่ `PAGE_TOOLS_HIDE = import/settings/guide`
+- **อ่านจาก DOM ของ `#main` สิ่งที่เห็นอยู่จริง** (`collectPage`) — ไม่คำนวณใหม่ (กฎข้อ 1 ตัวเลขบนจอ = ตัวเลขในไฟล์): หัวเรื่อง `.page-head h2` (ภาพรวมมี hero-band "สวัสดี ทีม…" มาก่อน → ใช้ `PAGE_LABEL` แทน) · ไทล์/การ์ด `.tile .fact .kpi .prtile .stat` (`.l`/`.n|.v`/`.sub|.s`) · ตัวกรองที่เปิดอยู่ (`.seg .on / .prtab.on / .chip.on`) · **ทุก `<table>` ที่มีแถว**
+- `cleanTableClone()`: โคลนตาราง → `input/select/textarea` แทนด้วยค่าที่กรอก (ช่อง "จำนวนที่จะสั่ง" ของหน้าเสนอซื้อติดไปด้วย) · ลบ `button svg canvas .spark img` · `<br>` → " · " · เซลล์ที่เป็น `฿1,234` / `1,234.5` แปลงเป็นตัวเลข (ยกเว้น `%`)
+- `tableTitle()`: ชื่อชีต = `h2/h3/.card-head` ที่อยู่ก่อนหน้าใกล้สุด หรือ h3 ของ `.card` ที่ครอบ · ซ้ำ = เติมเลข · ตัดอักขระต้องห้ามของ Excel · ≤28 ตัว
+- `exportPageXlsx(name)`: SheetJS (vendor เดิม) → ชีต "สรุป" (หัวเรื่อง · เวลา/บริษัท/ทีม/ตัวกรอง · ตารางตัวเลขบนหน้า · รายชื่อตาราง+จำนวนแถว) + 1 ชีต/ตาราง · ไฟล์ `dp_<หน้า>_<YYYY-MM-DD>.xlsx` · **ไม่ยิง API** (ไม่กินโควตา D1 · ไม่มี log — เป็นการอ่าน)
+- `pageMailDialog(name)` → `draftMailDialog` เดิม (คัดลอก / เปิดโปรแกรมอีเมล · dp ส่งเองไม่ได้) เพิ่ม 2 อย่างใน `draftMailDialog`: `editableTo` (ช่องผู้รับแก้ได้ · ตั้งต้น `FOCUS_TO`) และ `exportBtn` (ปุ่ม "⇩ Excel ไว้แนบ" กดแล้ว**กล่องยังอยู่** — `openModal` รองรับ `keep: true` แล้ว) · เนื้อหา `pageMailText`: ตัวเลขสำคัญ + ทุกตาราง ≤40 แถว (`หัวคอลัมน์: ค่า · …`) + บอกให้แนบ Excel เอง (mailto แนบไฟล์ไม่ได้) · หัวข้อ `[AURA] <หน้า> · <บริษัท> — <วันที่>`
+- `POST /api/notify` รับ kind `PAGE_REPORT` เพิ่ม (log to/subject/scope=ชื่อหน้า/totals {facts,tables,rows})
+- หน้ารายการ SKU / ผู้ขาย ยังมี "Export CSV" เดิม (คอลัมน์ครบรวมที่ซ่อน) — ปุ่มลอยเอาเฉพาะคอลัมน์ที่โชว์ · คู่มือการ์ด `#gexport`
+
+### 🧪 เทสต์ (ผ่านหมด 23 ก.ย. 2569 รอบ 3)
+- ใหม่ `scripts/e2e_page_export.py` (**26** · ใช้ข้อมูล SLC ใน local ไม่สร้าง/ลบ · ต้องมี `openpyxl` ถึงจะตรวจเนื้อหาไฟล์): ปุ่มมี 7 หน้า/ไม่มี 3 หน้า · ดาวน์โหลด .xlsx จริง · ชีตสรุป · แถวในชีต = แถวบนจอหลังกรอง (100 = 100) · หัวคอลัมน์ครบ · ตัวเลขเป็น number · ค่าที่กรอก 777 ติดไป · กล่องอีเมล ผู้รับแก้ได้ · ปุ่ม Excel กล่องยังอยู่ · log PAGE_REPORT · คู่มือ
+- regression `e2e_pr_detail_0923` 33 · `e2e_sku_images` 18 ผ่าน (แก้ `draftMailDialog`/`openModal` แบบ backward-compatible — promo/event mail ไม่ได้รันซ้ำรอบนี้ ถ้าแตะกล่องอีเมลอีกให้รัน `e2e_focus_mail.py`)
+- **ไม่มี migration · ไม่แตะบอท** — `npx wrangler deploy` อย่างเดียว
+
+### ข้อจำกัด / ยังไม่ได้ทำ
+- กราฟ (Chart.js) ไม่อยู่ในไฟล์ (Excel ได้แค่ตาราง) · drawer ที่เปิดอยู่ไม่รวม (เป็น overlay ไม่ใช่หน้า) · หน้าที่ตารางแบ่งหน้า (pager) ได้เฉพาะหน้าที่เห็น — ถ้าอยากได้ทั้งชุดใช้ Export CSV เดิม
+- ส่งอีเมลจริงยังทำไม่ได้จาก dp (ต้องผ่านบอท Odoo `Mailer.send_mail`) — ยังไม่ได้ทำ ต้องถามเจ้าของ (เคยจดไว้ 22 ก.ย.)
+
+---
+
+## 📦 คงเหลือ = Available ของ Odoo (หัก reserved) — ไม่ใช่ On hand (23 ก.ย. 2569 รอบ 4) — `APP_BUILD 2026-09-23d` · `sw dp-v44`
+
+เจ้าของ: *"ใน Odoo มัน Available แค่ 2 แต่ในโปรแกรมโชว์ 6 มันควรโชว์แค่ Available อย่างเดียว"* — Motiva Ergonomix with Qid Full (IN000000576 · TLH): Odoo On hand 6 · Reserved 4 · **Available 2** · dp โชว์ 6 (+1 PO)
+
+### สาเหตุ: อยู่ฝั่งบอท ไม่ใช่สูตร dp
+- `master_sync.py` ขั้น 2 อ่าน `stock.quant` ด้วย `read_group` ฟิลด์ `quantity` = **On Hand** (รวมของที่ถูกจองในใบเบิก/ใบส่งที่ยังไม่เสร็จ) → `soh_*` สูงกว่าของที่หยิบได้จริง · dp ไม่รู้เรื่อง reserved เลย
+- **แก้ฝั่งบอท**: read_group `["quantity", "reserved_quantity"]` → `soh_* = max(0, quantity − reserved_quantity)` = **Available** ตามคอลัมน์บนหน้า Stock on hand ของ Odoo (ต่อช่อง EKW/สาขา/TLH/PHM) · ส่ง `reserved` = Σ reserved ทุกช่อง เพิ่ม 1 ฟิลด์ · โมดูลไม่มี `reserved_quantity` → ถอยไป On hand แบบเดิม + บอกใน log (ไม่ล้ม) · เทสต์ `tests\test_master_available.py` (2)
+- **ฝั่ง dp** (เล็ก): คอลัมน์ `reserved REAL` เข้า `FC_COLS` (ALTER เองใน `ensureForecastCols` — ไม่มี migration) + `ODOO_COLS` (เขียนใน UPDATE เดิม ไม่เพิ่มแถว) + ล้างเป็น NULL ตอน `replace` · drawer การ์ด "สต็อกตามที่เก็บ" เพิ่มช่อง **"จองแล้ว (Odoo)"** พร้อม "On hand = Available + จอง" (แสดงเฉพาะเมื่อ > 0) · คู่มือ "คำศัพท์" แก้บรรทัด Available
+- **สูตรทั้งหมดใน calc.js ไม่เปลี่ยน** — `r.available` ยังคือ Σ soh_* แค่ตัวเลขที่บอทส่งมาเป็น Available แล้ว → หลังบอทส่ง Master รอบใหม่ **คงเหลือ/เหลือใช้/สี/แนะนำสั่ง จะเข้มขึ้นทั้งระบบ** (SKU ที่มีของถูกจองจะเหลือน้อยลง → แดง/ส้มเพิ่ม · แนะนำสั่งเพิ่ม) ไม่ใช่บั๊ก
+- ตัวเลขเปลี่ยนเมื่อไร: หลัง**รีสตาร์ท RUN.bat แล้วกด 🚀 ส่งขึ้น dp อีกครั้ง** (หรือรอ AURA dp Stock Sync เช้าพรุ่งนี้) — ก่อนนั้นยังเป็น On hand · lot/วันหมดอายุ (`sku_lots`) ยังส่ง qty + reserved แยกตามเดิม ไม่เกี่ยวกัน
+
+### ทดสอบ
+- บอท `test_master_available` 2 (6−4=2 · จองเกิน on hand → 0 · fallback) · เดิม master_cost 6 / branches 5 / sync_ctx 3 / image_sync 6 ผ่าน
+- dp: ทดสอบมือบน wrangler dev — import odoo-master ที่มี `reserved: 4, soh_ekw: 2` → ตาราง "คงเหลือ" = 2 · drawer "จองแล้ว (Odoo) 4 · On hand 6" · ไม่มี JS error (ไม่ได้เขียนเป็น e2e แยก — ถ้าแตะเรื่องนี้อีกให้เพิ่มลง `e2e_sku_images.py` หรือไฟล์ใหม่)
+- **ไม่มี migration** — `npx wrangler deploy` แล้ว **รีสตาร์ท RUN.bat** (master_sync.py) · deploy dp ก่อน ไม่งั้น `reserved` ที่บอทส่งจะถูก dp รุ่นเก่าเมิน (ตัวเลข soh ยังถูกแค่ไม่มีช่องจองแล้ว)
+
+---
+
+## 🏠 ย้ายออกจาก Cloudflare มารันในเครื่อง + 🧭 UI ง่ายขึ้น (30 ก.ย. 2569) — `APP_BUILD 2026-09-30a` · `sw dp-v45`
+
+เจ้าของ (บนเครื่องชั่วคราว → ประกาศเป็นเครื่องหลัก `C:\Users\user\Desktop\SLC`): *"เข้าโปรแกรมไม่ได้ เช็คให้หน่อย"* · *"บ.ไม่ให้ใช้ cloudflare แล้ว ทำเป็น index.html ธรรมดาได้ไหม"* · *"ห้ามเอาข้อมูลไปไว้ข้างนอก · ตอนนี้ใช้คนเดียวบนเครื่องฉัน"* · *"ปรับ UI ให้ดูง่ายกว่านี้ มันดู complicate ไปหน่อย"*
+
+### ทำไมไม่ทำเป็น index.html ไฟล์เดียว (เปิดแบบ file://)
+ทั้งแอปพึ่ง server (PIN, ค่าที่ทีมตั้ง, log, คิว PR, **บอทส่งข้อมูลเข้าผ่าน API ทุกเช้า**) — ไฟล์เปล่าจะเหลือแค่ดูตัวเลข แต่ละคนตั้งค่าไม่แชร์กัน (เคยสรุปไว้แล้ว 2 ก.ย.) · จึงทำ **server ตัวเล็กในเครื่อง** แทน Cloudflare: โค้ดเดิมทั้งหมด ฟีเจอร์ครบ ข้อมูลอยู่ในเครื่อง
+ทำไมไม่ใช้ `wrangler dev` (ที่ Start-Dashboard.bat เดิมใช้): เป็นซอฟต์แวร์ Cloudflare + ส่ง telemetry ได้ → ตัดทิ้งเพื่อให้ตรงนโยบายชัดๆ
+
+### ไฟล์
+| ไฟล์ | อะไร |
+|---|---|
+| **ใหม่** `server/local-server.mjs` | D1 shim บน `node:sqlite` · static + SPA fallback (แบบ `not_found_handling`) · Node http ⇄ fetch Request/Response · `cf-connecting-ip` = IP จริง · cookie หลายตัวผ่าน `getSetCookie()` · นำเข้า backup ครั้งแรก · สำรองรายวัน · `SESSION_SECRET` ถาวร |
+| `Start-Dashboard.bat` | เขียนใหม่ (ASCII ล้วน) — เช็ค Node + `node:sqlite` (ลอง `--disable-warning=ExperimentalWarning` ก่อน ไม่ได้ถอยไป `--experimental-sqlite`) · `npm install --omit=dev` ถ้ายังไม่มี `node_modules\hono` · เปิดเบราว์เซอร์ · รัน local-server |
+| `package.json` | ตัด wrangler · `start`/`dev` = local-server · `engines.node >= 22.5` |
+| `.gitignore` | `data/` (ฐานข้อมูล/สำรอง/secret = ข้อมูลบริษัท) + ไฟล์ข้อมูล (xlsx/csv/sql/sqlite/pkl) |
+| บอท `config.yaml` | `dp.url: http://localhost:8787` (แก้บรรทัดเดียว + คอมเมนต์) |
+
+**กับดักของ shim ที่ระวังไว้แล้ว**: node:sqlite คืน row ไม่มี prototype → spread เป็น object ธรรมดา · bind `undefined`→null, boolean→1/0, object→JSON · error ขึ้นต้น `D1_ERROR:` (โค้ดเดิมเทียบ `/duplicate column/`, `/no such table/` — ข้อความ SQLite เหมือนกัน) · `batch()` = BEGIN/COMMIT/ROLLBACK · statement cache 400 · WAL + busy_timeout 5s
+
+### 🧭 UI ง่ายขึ้น — **ไม่ได้ตัดอะไรทิ้ง** (กฎ: อย่าเอาของออกโดยไม่ถาม)
+1. **เมนูซ้ายแบ่ง 4 กลุ่ม พับได้** (`index.html` `.nav-grp` + `initNavGroups()` ใน app.js): **งานประจำวัน** (ภาพรวม · รายการ SKU · เสนอซื้อ · วันหมดอายุ · ผู้ขาย — กางไว้) · **วางแผนพิเศษ** (โปร · งาน · ระบายของ · เบิกรายสาขา) · **วิเคราะห์ & ติดตามผล** (KPI · ความแม่น AI · เสียงหน้างาน · บันทึกสิ่งที่พบ) · **ระบบ** (คู่มือ · ตั้งค่า · Log) — 3 กลุ่มหลังพับไว้ · หน้าที่เปิดอยู่กางกลุ่มตัวเองเสมอ (`route()`) · จำใน `localStorage dp.navOpen` (try/catch) · มือถือ: หัวกลุ่มซ่อน ลิงก์ทั้งหมดโชว์เหมือนเดิม (`display:contents`)
+   - `.sidebar nav a` ยังเป็นลูกของ `nav` → `route()`/สไตล์เดิมใช้ได้ · เพิ่มเมนูใหม่ให้ใส่ในกลุ่มที่เหมาะ
+2. **ตัวกรองเพิ่มเติมพับได้** หน้า **ภาพรวม** และ **รายการ SKU** (`advToggle`/`advOpen`/`bindAdvToggle`/`updAdvCount` + `skuAdvCount`/`dashAdvCount` เหนือ `viewDashboard`)
+   - แถวบนเหลือ: (SKU) ค้นหา · บริษัท · คลัง · สี · Status · Class · ⚙ ตัวกรองเพิ่มเติม · ล้าง / (ภาพรวม) บริษัท · คลัง · สี · ⚙ · ล้าง
+   - ในกล่องพับ: (SKU) รูปแบบ · trend · Supplier · Auto PO · อยู่ที่สาขาเท่านั้น · PO เกินกำหนด · คลังน้อยกว่าการใช้ / (ภาพรวม) Class · Status · Supplier · Auto PO · ACTIVE/INACTIVE + ป้ายตัวกรองที่มองไม่เห็น (abc/usageGap/poLate)
+   - **มีตัวกรองติดอยู่ในกล่องพับ = กางให้เองเสมอ + ป้ายตัวเลขบนปุ่ม** (กันเคส 7 ก.ย. "ตัวเลขหายเงียบๆ เพราะตัวกรองค้าง") · จำสถานะเปิด/ปิดใน `S.adv` ระหว่างเปิดหน้า
+   - ⚠️ ถ้าเพิ่มตัวกรองใหม่ในกล่องพับ ต้องเพิ่มใน `skuAdvCount`/`dashAdvCount` ด้วย ไม่งั้นกรองอยู่แต่กล่องปิด = ตัวเลขหายเงียบๆ อีก
+3. ยังไม่ได้แตะ: ไทล์ 11 ใบของหน้าภาพรวม · drawer SKU · หน้าอื่นๆ — **ถามเจ้าของว่าหน้าไหนยังยาก** ก่อนรื้อต่อ
+
+### เทสต์ 30 ก.ย. 2569 (รันบน local-server ในเครื่อง Claude + Playwright)
+- ทุก 17 หน้า เปิดได้ ไม่มี JS error (ข้อมูลจริงจาก backup 10 ก.ย. · 2,711 SKU)
+- UI 13 ข้อ: กล่องพับซ่อนตั้งต้น · กดแล้วกาง · ติ๊ก PO เกินกำหนด → ป้าย 1 + กรองจริง · สลับหน้ากลับมายังกาง · ล้างแล้วป้ายหาย · กลุ่มเมนูพับ/กาง · หน้าที่เปิดกางกลุ่มเอง · reload จำได้ · ภาพรวม select Auto PO แล้วยังกาง · มือถือเห็นเมนูครบ
+- `e2e_phase2.mjs` 26/27 (ข้อที่ตกเป็นสมมติฐานของเทสต์กับข้อมูลจริง) · บอท `DpClient` (PIN Sync Bot) login + `/api/import/lots` replace + `/api/lots?days=all` ผ่าน
+
+---
+
+## 🧩 รอบ 30 ก.ย. 2569 (บ่าย) — แท็บตาย · ปุ่ม Publish ออก · บริการสาขา × ของที่เบิก · คู่มืออัปเดตรายวัน — `APP_BUILD 2026-09-30b` · `sw dp-v46`
+
+เจ้าของ: *"เอาปุ่ม Publish Dashboard ออก · repo ใหม่ DPM · Tab AI / วันหมดอายุ / ระบายของ / เบิกสาขา ตาย · อยากรู้แต่ละสาขามี Service อะไรจาก JO Master แล้วเทียบกับของที่เบิก · คู่มือ daily update ใน PowerShell"*
+
+### "แท็บตาย" — ไม่ใช่บั๊กโค้ด แต่ข้อมูลไม่เคยเข้าเครื่องนี้
+- `Auto_Approve\logs\dp_push.log` ของเจ้าของ: บอทยิง `http://localhost:8787` แล้ว **connection refused** (11:57 และ 14:05) = ตอนนั้นหน้าต่าง Start-Dashboard ปิดอยู่ → ไม่มี lot / branch_json / Master รอบใหม่ → วันหมดอายุ · ระบายของ · เบิกรายสาขา ว่าง · แท็บ AI ว่างเพราะ **ยังไม่เคยรัน `push_to_dp.py` เข้าเครื่องนี้** (backup 10 ก.ย. ไม่มี fc_*)
+- แก้: **บอทเปิด dp ให้เอง** (`RUN.bat` เช็คพอร์ต 8787 แล้วเปิด `Start-Dashboard.bat nobrowser` · `_dp_run_all` เรียก `ensure_dp_up()` ก่อนส่ง รอ ≤60 วิ ไม่ขึ้น = error ชัดเจน) · `ml/push_to_dp.py` + `pull_from_dp.py` ค่าเริ่มต้น URL = localhost
+- **แถบเหลือง `staleBanner()`** บนทุกหน้า (ยกเว้น guide/settings/import/logs): บอกว่าขาดอะไร — ข้อมูล Odoo ไม่เคยเข้า/เก่ากว่า 2 วัน (`odooLast` = `MAX(imports.ts) WHERE source LIKE 'odoo%'` ส่งมากับ `/api/items`) · ไม่มี lot (หน้า expiry/clearance/dashboard/skus) · ไม่มีค่าพยากรณ์ (propose/stats/dashboard/kpi) · ลิงก์ไปคู่มือ `#gdaily`
+- `Start-Dashboard.bat nobrowser` = ไม่เปิดเบราว์เซอร์ (บอทใช้)
+
+### 🩺 บริการของสาขา (JO Master) × ของที่เบิก (Odoo)
+| ที่ไหน | อะไร |
+|---|---|
+| `scripts/export_branch_services.py` | อ่าน `Project\Rental\data\Jo_Master_data.parquet` (dedupe jobUUID · Status Active · Branch "004-CLP" → CLP) + `Project\BOM_COGS\public\margin_data.json` → ต่อสาขา: `services[{id,name,s[],v[],bom}]` (s = หน่วยบริการ, v = เคส) + `expect{key:{label,codes,alt,uom,q[],val,qsrc,via}}` + `bom_cover` · q ต่อหน่วยบริการ = `bom.cost ÷ materials[code].unit_cost` (qsrc cost) ไม่มีต้นทุน → ช่อง qty (qsrc qty = ≈ประมาณ) · per_session ใช้ v · 12 เดือนที่ปิดแล้ว · `--dry` เขียน `data/branch_services_preview.json` · ส่ง 5 สาขา/ครั้ง (replace ก้อนแรก final ก้อนท้าย) · stdlib + pandas/pyarrow |
+| `src/index.js` | ตาราง `branch_services (company, branch, months_json, data_json, updated_at)` สร้างเอง · `POST /api/import/branch-services` (planner) · `GET /api/branch-services?company=` (สรุป) · `GET /api/branch-services/:co/:branch` (+ `actual` = items.branch_json รวมทุก location ที่ `loc.split('/')[0].split('-')[0] === branch`) |
+| `app.js` | `renderBranchServices(box, co, branch)` ต่อท้ายการ์ดรายละเอียดสาขา (`#brSvc`) · `renderBranchSvcList()` ในหน้าว่างของแท็บเบิกรายสาขา (ดูบริการได้ก่อน Odoo มา) · `BSV` state · ตัดสิน `BSV_LO 0.7 / BSV_HI 1.3`: ✅ สอดคล้อง · ⬆ เบิกเกิน · ⬇ เบิกน้อยกว่า · ❓ เบิกแต่ไม่มีบริการ · ⚠ มีบริการแต่ไม่เบิก · คะแนน = มูลค่าที่สอดคล้อง ÷ มูลค่ารวม · เรียงตาม "ต่าง ≈ บาท" · เทียบเฉพาะเดือนที่อยู่ทั้งใน JO และ `branchSummary.months` |
+- ข้อควรระวังที่เขียนไว้บนหน้าแล้ว (ห้ามเอาออก): BOM เป็นสูตรมาตรฐาน · รหัสสาขา JO ต้องตรงกับ prefix location ของ Odoo (CLP-CNI → CLP) · ของใช้ทั่วไปที่ BOM ไม่ใส่จะตกเป็น ❓
+- ทดสอบ: import 6 สาขาจาก preview + seed branch_json 38 SKU ของ CBN → KPI/ตัวกรอง 5 ผล/ลิงก์ drawer ทำงาน · 17 หน้าไม่มี JS error
+
+### 🗓 คู่มือ `#gdaily` — คำสั่ง PowerShell ประจำวัน/เดือน (ไม่มี PIN จริงในหน้า — ใช้ `<PIN>`)
+① ทุกเช้า RUN.bat (เปิด dp ให้เอง) ② ต้นเดือน `ml\run_all.py` + `push_to_dp.py --pin <PIN> --company SLC` (Lumie หน้าต่างใหม่) ③ หลัง JO ปิดเดือน `python scripts\export_branch_services.py --pin <PIN>`
+
+### Git
+repo ใหม่ `https://github.com/veerachai17449/DPM.git` (history สะอาด — orphan branch) · repo เก่า `Demand_Planning` ให้เจ้าของลบเองที่ GitHub Settings → Danger Zone · `.gitignore` กันแค่ไฟล์ข้อมูล (`data/`, xlsx/csv/sql/sqlite/pkl/parquet)

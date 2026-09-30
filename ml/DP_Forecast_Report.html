@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SLC Demand Planning — ML Forecasting Model</title>
+<style>
+:root{
+  --ink:#10151c; --ink-2:#39424e; --ink-3:#6b7684; --rule:#e2e5ea; --rule-2:#f0f2f5;
+  --paper:#ffffff; --paper-2:#fafbfc; --navy:#0d243f; --accent:#2a78d6; --accent-2:#eb6834;
+  --good:#1baf7a; --bad:#c0392b; --surface-1:#fcfcfb;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font-family:"Inter","Segoe UI","Noto Sans Thai",system-ui,-apple-system,sans-serif;
+  font-size:15px;line-height:1.62;letter-spacing:.005em}
+.wrap{max-width:1120px;margin:0 auto;padding:0 40px 120px}
+h1,h2,h3,.disp{font-family:Georgia,"Times New Roman","Noto Serif Thai",serif;font-weight:400;letter-spacing:-.01em}
+.cover{padding:88px 0 40px;border-bottom:3px solid var(--navy)}
+.kicker{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-3);margin-bottom:22px}
+h1{font-size:44px;line-height:1.16;margin:0 0 18px;color:var(--navy);max-width:20ch}
+.sub{font-size:18px;color:var(--ink-2);max-width:62ch;margin:0 0 26px}
+.meta{display:flex;gap:34px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-3);padding-top:10px}
+.meta b{display:block;color:var(--ink);font-size:13.5px;font-weight:600;margin-top:2px}
+section{padding-top:64px}
+h2{font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--navy);margin:0 0 6px;font-family:"Inter",system-ui,sans-serif;font-weight:700}
+.lede{font-size:25px;line-height:1.38;color:var(--ink);margin:10px 0 26px;max-width:46ch}
+p{margin:0 0 15px;max-width:74ch;color:var(--ink-2)}
+p b,li b{color:var(--ink);font-weight:600}
+hr.rule{border:0;border-top:1px solid var(--rule);margin:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);margin:30px 0 8px}
+.tile{padding:24px 26px 22px;border-right:1px solid var(--rule)}
+.tile:last-child{border-right:0}
+.tile .lab{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin-bottom:12px}
+.tile .num{font-family:Georgia,serif;font-size:40px;line-height:1;color:var(--navy);letter-spacing:-.02em}
+.tile .num small{font-size:19px;color:var(--ink-3);margin-left:3px}
+.tile .note{font-size:12.5px;color:var(--ink-3);margin-top:9px;line-height:1.45}
+.up{color:var(--good)} .dn{color:var(--bad)}
+figure{margin:34px 0 0;padding:0}
+figcaption{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);border-top:1px solid var(--navy);padding-top:9px;margin-bottom:3px}
+.figtitle{font-family:Georgia,serif;font-size:21px;color:var(--navy);margin:0 0 3px;line-height:1.3}
+.figsub{font-size:13px;color:var(--ink-3);margin:0 0 20px}
+.src{font-size:11.5px;color:var(--ink-3);border-top:1px solid var(--rule);padding-top:9px;margin-top:16px;line-height:1.5}
+.src b{color:var(--ink-2);font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th{text-align:right;font-weight:600;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);padding:0 12px 9px;border-bottom:1px solid var(--navy)}
+th:first-child,td:first-child{text-align:left}
+td{padding:10px 12px;border-bottom:1px solid var(--rule-2);text-align:right;color:var(--ink-2)}
+tr.hl td{background:#f4f8fd;color:var(--ink);font-weight:600}
+.legend{display:flex;gap:22px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2);margin:0 0 14px}
+.legend i{width:11px;height:11px;border-radius:2px;display:inline-block;margin-right:7px;vertical-align:-1px}
+.callout{border-left:3px solid var(--navy);background:var(--paper-2);padding:18px 22px;margin:26px 0;font-size:14.5px}
+.callout b{color:var(--navy)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:44px}
+@media(max-width:860px){.grid2{grid-template-columns:1fr;gap:10px}.wrap{padding:0 20px 80px}h1{font-size:31px}.lede{font-size:20px}.tile{border-right:0;border-bottom:1px solid var(--rule)}}
+ol.asks{counter-reset:a;list-style:none;padding:0;margin:22px 0 0}
+ol.asks li{counter-increment:a;position:relative;padding:0 0 22px 52px;border-bottom:1px solid var(--rule-2);margin-bottom:22px}
+ol.asks li:before{content:counter(a);position:absolute;left:0;top:-2px;font-family:Georgia,serif;font-size:26px;color:var(--accent);line-height:1}
+ol.asks h4{margin:0 0 5px;font-size:16px;color:var(--ink);font-weight:600}
+ol.asks p{margin:0;font-size:14px}
+.tag{display:inline-block;font-size:11px;letter-spacing:.06em;padding:2px 8px;border-radius:99px;background:#eef3f9;color:var(--navy);margin-left:8px;vertical-align:2px}
+.tag.hi{background:#fdeee7;color:#a8431c}
+svg{display:block;overflow:visible}
+.tt{position:fixed;pointer-events:none;background:var(--navy);color:#fff;font-size:12px;padding:7px 10px;border-radius:5px;opacity:0;transition:opacity .1s;z-index:99;white-space:nowrap;line-height:1.5}
+.tt b{color:#fff}
+@media print{.wrap{max-width:none}section{break-inside:avoid}}
+</style></head><body><div class="wrap">
+
+<div class="cover">
+  <div class="kicker">SLC Group · Corporate Finance &amp; Demand Planning · กันยายน 2569</div>
+  <h1>พยากรณ์ความต้องการสินค้าด้วย Machine Learning</h1>
+  <p class="sub">ประเมินว่าข้อมูลที่มีอยู่วันนี้พอสร้างโมเดลช่วยตัดสินใจสั่งซื้อได้หรือไม่ · สร้างโมเดล · ทดสอบย้อนหลังกับของจริง 7 เดือน · และเทียบกับกฎที่ระบบใช้อยู่ตอนนี้</p>
+  <div class="meta">
+    <div>ขอบเขต<b>1,239 SKU ที่ยังใช้งาน</b></div>
+    <div>ประวัติที่ใช้<b>13 เดือน (ก.ค. 68 – ก.ค. 69)</b></div>
+    <div>ข้อมูลระดับรายการ<b>196,184 บรรทัด JO</b></div>
+    <div>วิธีทดสอบ<b>Rolling-origin backtest 7 รอบ</b></div>
+  </div>
+</div>
+
+<section>
+  <h2>บทสรุปผู้บริหาร</h2>
+  <p class="lede">ข้อมูลที่มีพอสร้างโมเดลได้ และโมเดลชนะกฎเดิมอย่างมีนัยสำคัญ — แต่สิ่งที่จะยกระดับได้อีกขั้นคือข้อมูลที่ยังไม่มี ไม่ใช่อัลกอริทึมที่ซับซ้อนขึ้น</p>
+  <div class="tiles">
+    <div class="tile"><div class="lab">ความแม่นยำพยากรณ์</div><div class="num">78.8<small>%</small></div>
+      <div class="note">กฎเดิม (AVG 12 เดือน) ได้ 64.1% → <span class="up">ดีขึ้น +14.7 จุด</span></div></div>
+    <div class="tile"><div class="lab">ของพอใช้ (Fill rate)</div><div class="num">89.9<small>%</small></div>
+      <div class="note">กฎเดิมได้ 88.8% → <span class="up">ดีขึ้น +1.1 จุด</span> · ชั้น C ดีขึ้นจาก 92.5% เป็น 96.7%</div></div>
+    <div class="tile"><div class="lab">เงินจมในสต็อก</div><div class="num">-22<small>%</small></div>
+      <div class="note"><span class="up">ปลดเงินจม ≈ 9.6 ลบ.</span> ในโลกจำลอง พร้อมกับของพอใช้มากขึ้น</div></div>
+    <div class="tile"><div class="lab">R² · MASE</div><div class="num">0.95<small> · 0.92</small></div>
+      <div class="note">MASE &lt; 1 = ชนะการเดาแบบ “เดือนหน้าเท่าเดือนนี้”</div></div>
+  </div>
+  <p style="margin-top:26px">ข้อค้นพบสำคัญ 4 ข้อ:</p>
+  <ol class="asks">
+    <li><h4>กฎที่ระบบใช้อยู่ตอนนี้ (AVG 12 เดือน) คือจุดอ่อนที่ใหญ่ที่สุด <span class="tag">แก้ได้ทันที</span></h4>
+      <p>ค่าเฉลี่ย 12 เดือนตอบสนองการเปลี่ยนแปลงช้าเกินไป — แม่นเพียง 64.1% ขณะที่การเดาว่า “เดือนหน้าเท่าเดือนที่แล้ว” เฉยๆ ยังได้ 77.0% การเปลี่ยนสูตรอย่างเดียวได้กำไรความแม่นยำมากกว่าการใส่อัลกอริทึมซับซ้อน</p></li>
+    <li><h4>ปริมาณกระจุกตัวรุนแรงมาก <span class="tag">เปลี่ยนวิธีทำงาน</span></h4>
+      <p>SKU เพียง <b>1% แรกคิดเป็น 71%</b> ของปริมาณการใช้ทั้งหมด และ 5% แรก = 92% แปลว่างานวางแผนควรทุ่มเวลาให้ SKU ไม่ถึง 80 ตัว ส่วนที่เหลือปล่อยให้ระบบตั้งอัตโนมัติได้</p></li>
+    <li><h4>ฟีเจอร์เพิ่มแทบไม่ช่วย — ความละเอียดของข้อมูลต่างหากที่เป็นคอขวด <span class="tag hi">ต้องการข้อมูลเพิ่ม</span></h4>
+      <p>ทดสอบตัดฟีเจอร์ออกทีละกลุ่มแล้วพบว่า ตัดคุณสมบัติสินค้าทั้งหมดทิ้ง ความแม่นยำแทบไม่ขยับ (−0.03 จุด) เพราะโมเดลเรียนรู้จาก<b>ประวัติการใช้เป็นหลัก</b> และเรามีประวัติแค่ 13 จุดต่อ SKU — ทางออกคือเพิ่ม<b>ความถี่ของข้อมูล</b> ไม่ใช่เพิ่มคอลัมน์</p></li>
+    <li><h4>Safety stock 30 วันเท่ากันทุกตัว คือการจ่ายแพงเกินจริงในของถูก และเสี่ยงเกินจริงในของแพง</h4>
+      <p>ความคลาดเคลื่อนของแต่ละกลุ่มสินค้าต่างกันถึง 3 เท่า การตั้งเผื่อจากการกระจายตัวของความคลาดเคลื่อนจริง (แทนเลขเดียวกันหมด) ทำให้ได้ของพอใช้มากขึ้น +7.9 จุด โดยสต็อกรวมลดลง 5%</p></li>
+  </ol>
+</section>
+
+<section>
+  <h2>01 · ข้อมูลที่มี</h2>
+  <p class="lede">สองแหล่ง ครอบคลุมต่างกัน และตรวจสอบกันเองได้</p>
+  <div class="grid2">
+    <div><p><b>ไฟล์ Master (ตอนนี้ดึงจาก Odoo อัตโนมัติแล้ว)</b><br>
+    1,239 SKU ที่ยังใช้งาน × 13 เดือนที่ปิดแล้ว = 16,107 จุดข้อมูล พร้อมคงเหลือแยกที่เก็บ ต้นทุน Lead time Class และผู้ขาย</p>
+    <p><b>JO Inventory Detail</b><br>
+    196,184 บรรทัดระดับรายการเบิกจริง 215 วัน (ม.ค.–ก.ค. 69) 885 สินค้า — บอกได้ว่าของถูกใช้<b>วันไหน กับเคสไหน</b> ไม่ใช่แค่ยอดรวมรายเดือน</p></div>
+    <div><p><b>ตรวจสอบกันเอง</b><br>ยอดรวมรายเดือนจาก JO = 83.3–87.9% ของยอดใช้ในไฟล์ Master ทุกเดือน อัตราส่วนนิ่งมาก แปลว่าข้อมูล 2 ชุดสอดคล้องกัน และส่วนต่าง ~15% คือของที่ตัดออกโดยไม่ผูกกับ JO (ขายปลีก ตัวอย่าง ของเสีย)</p>
+    <p><b>สิ่งที่ยังขาด</b><br>MOQ กรอกไว้เพียง 4% ของ SKU · เพดานคลัง 6% · และไม่มีข้อมูลโปรโมชัน การจองล่วงหน้า หรือจำนวนหัตถการที่จะเกิดขึ้น</p></div>
+  </div>
+  <figure>
+    <figcaption>Exhibit 1</figcaption>
+    <div class="figtitle">ปริมาณการใช้กระจุกอยู่ที่ SKU หยิบมือเดียว</div>
+    <div class="figsub">เส้นสะสมของปริมาณการใช้เฉลี่ยต่อเดือน เรียงจาก SKU ที่ใช้มากที่สุด</div>
+    <div id="c-pareto"></div>
+    <div class="src"><b>ที่มา:</b> ชีต Master Special ไฟล์ 5_Inventory Management EKW_HOS (26 ส.ค. 2569) เฉลี่ย 13 เดือนที่ปิดแล้ว · นับเฉพาะ 1,239 SKU ที่ยังใช้งาน</div>
+  </figure>
+  <figure>
+    <figcaption>Exhibit 2</figcaption>
+    <div class="figtitle">รูปแบบการใช้: 41% ของ SKU นิ่งพอจะพยากรณ์ได้ดี อีก 34% ใช้เป็นช่วงๆ</div>
+    <div class="figsub">จำแนกด้วยเกณฑ์ Syntetos–Boylan (ADI = ความถี่ที่มีการใช้ · CV² = ความผันผวนของขนาด)</div>
+    <div id="c-seg"></div>
+    <div class="src"><b>ที่มา:</b> คำนวณจากยอดใช้รายเดือน 13 เดือน · <b>อ่านอย่างไร:</b> กลุ่ม “นิ่ง” มีเพียง 508 ตัว แต่กินปริมาณถึง 88% — โมเดลจึงถูกออกแบบให้แม่นในกลุ่มนี้เป็นอันดับแรก</div>
+  </figure>
+</section>
+
+<section>
+  <h2>02 · โมเดล</h2>
+  <p class="lede">ไม่ใช่โมเดลเดียว แต่เป็นสองส่วน: ค่ากลางที่แม่น และขอบเขตความไม่แน่นอนที่เชื่อถือได้</p>
+  <p><b>ทำไมไม่ใช้ deep learning:</b> แต่ละ SKU มีประวัติเพียง 13 จุด การเทรนโมเดลแยกต่อ SKU จึงเป็นไปไม่ได้ทางสถิติ วิธีที่ถูกต้องคือ <b>global model</b> — เทรนโมเดลตัวเดียวจากทุก SKU พร้อมกัน (~13,000 แถว) ให้มันเรียนรู้รูปแบบร่วม แล้วปรับตามคุณสมบัติของแต่ละตัว เป็นวิธีเดียวกับที่ชนะการแข่ง M5 ของ Walmart</p>
+  <div class="callout">
+    <b>DP-Forecast v1</b><br>
+    <b>ค่ากลาง (p50)</b> = ค่าเฉลี่ยของ LightGBM 50% + ยอดเดือนล่าสุด 50% — LightGBM ทำนาย<b>อัตราส่วนต่อค่าเฉลี่ย 3 เดือน</b> ไม่ใช่ตัวเลขดิบ เพราะ SKU ในระบบมีสเกลต่างกันถึง 6 หลัก (จาก 1 ชิ้น ถึง 128,000 shot)<br>
+    <b>ความไม่แน่นอน</b> = ตัวคูณเผื่อที่คำนวณจากการกระจายตัวของความคลาดเคลื่อนจริงในการทดสอบย้อนหลัง แยกตามกลุ่มรูปแบบการใช้ (conformal) — ไม่ใช่สมมติว่าเป็นระฆังคว่ำ เพราะของจริงหางยาวกว่าระฆังมาก
+  </div>
+  <figure>
+    <figcaption>Exhibit 3</figcaption>
+    <div class="figtitle">โมเดลใหม่ชนะกฎเดิม +14.7 จุด และยังชนะการเดาแบบง่ายที่สุด</div>
+    <div class="figsub">ความแม่นยำ = 1 − WAPE (ผลรวมความคลาดเคลื่อน ÷ ผลรวมยอดใช้จริง) · ทดสอบย้อนหลัง 7 รอบ</div>
+    <div id="c-methods"></div>
+    <div class="src"><b>ที่มา:</b> Rolling-origin backtest ม.ค.–ก.ค. 2569 · 7,322 คู่ (SKU × เดือน) ที่มีการใช้จริง · ทุกรอบเทรนด้วยข้อมูล<b>ก่อน</b>เดือนที่ทดสอบเท่านั้น</div>
+  </figure>
+  <figure>
+    <figcaption>Exhibit 4</figcaption>
+    <div class="figtitle">ชนะทุกเดือน ไม่ใช่ชนะเพราะฟลุ๊คเดือนใดเดือนหนึ่ง</div>
+    <div class="figsub">ความแม่นยำรายเดือนของการทดสอบย้อนหลัง</div>
+    <div class="legend"><span><i style="background:#2a78d6"></i>DP-Forecast (โมเดลใหม่)</span><span><i style="background:#eb6834"></i>AVG 12 เดือน (ของเดิม)</span><span><i style="background:#b9c0ca"></i>เดือนล่าสุด</span></div>
+    <div id="c-month"></div>
+    <div class="src"><b>ที่มา:</b> เดียวกับ Exhibit 3 · แต่ละจุดคือการเทรนใหม่ทั้งหมดด้วยข้อมูลถึงเดือนก่อนหน้า</div>
+  </figure>
+  <figure>
+    <figcaption>Exhibit 5</figcaption>
+    <div class="figtitle">การกระจายตัวของความคลาดเคลื่อน: โมเดลใหม่แคบกว่าและเอียงน้อยกว่า</div>
+    <div class="figsub">ความคลาดเคลื่อนเป็น % ของยอดใช้จริง · แกนตั้งคือสัดส่วนของครั้งที่ตกในช่วงนั้น (ติดลบ = พยากรณ์ต่ำไป)</div>
+    <div class="legend"><span><i style="background:#2a78d6"></i>DP-Forecast</span><span><i style="background:#eb6834"></i>AVG 12 เดือน (ของเดิม)</span></div>
+    <div id="c-err"></div>
+    <div class="src"><b>ที่มา:</b> 5,063 คู่ (SKU × เดือน) ที่มีการใช้จริง · ตัดปลายที่ ±150% เพื่อให้อ่านรูปได้ · <b>อ่านอย่างไร:</b> ยอดสูงตรงกลางและหางสั้น = ดี · โมเดลใหม่พยากรณ์อยู่ในช่วง ±20% ได้ 35% ของครั้ง เทียบกับ 31% ของกฎเดิม</div>
+  </figure>
+  <figure>
+    <figcaption>Exhibit 6</figcaption>
+    <div class="figtitle">แม่นตรงไหน ไม่แม่นตรงไหน</div>
+    <div class="figsub">ความแม่นยำแยกตามรูปแบบการใช้ × วิธีพยากรณ์ (เข้ม = แม่นกว่า)</div>
+    <div id="c-heat"></div>
+    <div class="src"><b>ที่มา:</b> เดียวกับ Exhibit 3 · <b>ข้อควรระวัง:</b> กลุ่ม “กระโดด (Lumpy)” ติดลบทุกวิธี แปลว่า<b>พยากรณ์ไม่ได้จริงๆ</b> — ของกลุ่มนี้ต้องใช้กฎ min–max หรือสั่งตามเคสแทนการพยากรณ์</div>
+  </figure>
+</section>
+
+<section>
+  <h2>03 · ผลต่อคลังจริง</h2>
+  <p class="lede">พยากรณ์แม่นขึ้นไม่มีค่า ถ้าไม่เปลี่ยนเป็นของที่มีพอใช้โดยไม่ต้องจมเงินเพิ่ม</p>
+  <p>จำลองเดินคลังเดือนต่อเดือนย้อนหลัง 7 เดือน กับ 981 SKU ที่มีการใช้จริง ทั้งสองนโยบายเริ่มจากจุดเดียวกัน เจอ demand ชุดเดียวกัน ต่างกันแค่สูตรคำนวณระดับที่ควรมีของ (order-up-to) และของมาถึงหลัง Lead time จริงของแต่ละตัว</p>
+  <figure>
+    <figcaption>Exhibit 7</figcaption>
+    <div class="figtitle">กฎที่ใช้อยู่ตอนนี้อยู่<em>ใต้</em>เส้นประสิทธิภาพ — ระดับบริการเท่าเดิมทำได้ด้วยของน้อยลงมาก</div>
+    <div class="figsub">แต่ละจุดบนเส้นคือระดับบริการที่เลือกได้ · แกนตั้ง = ของพอใช้กี่ % ของ demand · แกนนอน = สต็อกที่ต้องแบก เทียบกับวันนี้</div>
+    <div id="c-frontier"></div>
+    <div class="src"><b>ที่มา:</b> จำลอง periodic-review order-up-to รายเดือน 981 SKU × 7 เดือน (ม.ค.–ก.ค. 2569) ด้วยค่าพยากรณ์จาก backtest (ไม่ใช่ค่าจริงที่รู้อยู่แล้ว) · <b>อ่านอย่างไร:</b> จุดสีส้มคือกฎวันนี้ · ทุกจุดบนเส้นน้ำเงินที่อยู่<b>เหนือและซ้าย</b>ของมัน คือดีกว่าทั้งสองด้านพร้อมกัน<br>
+    <b>⚠ แกนนอนของรูปนี้นับเป็น “จำนวนชิ้น” ซึ่งใช้ตัดสินใจเรื่องเงินไม่ได้</b> (ก๊อซ 1 ชิ้น ≠ Ulthera tip 1 shot) — ดู Exhibit 7b สำหรับตัวเลขที่แปลงเป็นบาทแล้ว</div>
+  </figure>
+  <figure>
+    <figcaption>Exhibit 7b</figcaption>
+    <div class="figtitle">แปลงเป็นเงิน: ปลดเงินจมได้ราว 22% โดยบริการดีขึ้นทุกด้าน</div>
+    <div class="figsub">คูณสต็อกเฉลี่ยของแต่ละ SKU ด้วยต้นทุนต่อหน่วยจริง (มัธยฐาน Unit Value จากข้อมูล JO) แล้วรวมเป็นบาท</div>
+    <table>
+      <thead><tr><th>นโยบาย</th><th>ของพอใช้ (รวม)</th><th>ชั้น A</th><th>ชั้น C</th><th>เดือนที่ขาด</th><th>เงินจมในสต็อก</th><th>เทียบวันนี้</th></tr></thead>
+      <tbody>
+        <tr><td>กฎวันนี้ — AVG 12 เดือน + เผื่อ 30 วันเท่ากันทุกตัว</td><td>88.8%</td><td>86.9%</td><td>92.5%</td><td>23.2%</td><td>43.5 ลบ.</td><td>—</td></tr>
+        <tr class="hl"><td><b>แนะนำ</b> — โมเดล · A 88% · B 90% · C คงกฎเดิมเผื่อ 45 วัน</td><td>89.9%</td><td>88.8%</td><td>96.7%</td><td>20.9%</td><td>33.9 ลบ.</td><td>−22.1%</td></tr>
+        <tr><td>ถ้าอยากปลดเงินมากกว่านี้ — C เผื่อ 30 วัน</td><td>89.5%</td><td>88.8%</td><td>93.8%</td><td>24.6%</td><td>32.7 ลบ.</td><td>−24.7%</td></tr>
+        <tr><td>ถ้าอยากดันบริการ — A 90% · B 92% · C 45 วัน</td><td>91.1%</td><td>90.2%</td><td>96.7%</td><td>20.4%</td><td>36.8 ลบ.</td><td>−15.4%</td></tr>
+      </tbody>
+    </table>
+    <div class="src"><b>ที่มา:</b> จำลองเดียวกับ Exhibit 7 แต่วัดเป็นบาท · ต้นทุนต่อหน่วยจากมัธยฐาน <code>Unit Value</code> ในไฟล์ JO · <b>อ่านอย่างไร:</b> ทางเลือกที่แนะนำดีกว่ากฎวันนี้<b>ทุกคอลัมน์</b> — ของพอใช้มากขึ้น ของขาดน้อยลง และเงินจมลดลง ~9.6 ล้านบาท<br>
+    <b>ข้อจำกัด:</b> ตัวเลข 43.5 ลบ. เป็นมูลค่าสต็อกใน<b>โลกจำลอง</b> (981 SKU · ความละเอียดรายเดือน) ไม่ใช่มูลค่าสต็อกจริงในคลัง — ให้อ่าน<b>เปอร์เซ็นต์</b> ไม่ใช่ตัวเงินสัมบูรณ์ · ของถูก (ชั้น C) ได้บริการดีขึ้นเพราะเราจงใจคงกฎเดิมที่เผื่อเยอะไว้ ซึ่งกินเงินเพียง ~13% ของเงินจมทั้งหมด</div>
+  </figure>
+  <figure>
+    <figcaption>Exhibit 8</figcaption>
+    <div class="figtitle">นโยบายที่แนะนำ: ใช้โมเดลกับของที่เป็นเงิน แยกระดับบริการตามชั้น ABC</div>
+    <div class="figsub">เทียบผลจำลอง 981 SKU × 7 เดือน</div>
+    <table>
+      <thead><tr><th>นโยบาย</th><th>ของพอใช้ (รวม)</th><th>เดือนที่ของขาด</th><th>สต็อกที่ต้องแบก</th><th>เทียบวันนี้</th></tr></thead>
+      <tbody>
+        <tr><td>กฎวันนี้ — AVG 12 เดือน + เผื่อ 30 วันเท่ากันทุกตัว</td><td>88.8%</td><td>23.2%</td><td>874,663</td><td>—</td></tr>
+        <tr class="hl"><td>แนะนำ — โมเดล + ABC (A 97% · B 95%) · C ใช้กฎเดิมแต่ค่าพยากรณ์ใหม่</td><td>96.8%</td><td>21.5%</td><td>833,522</td><td>-4.7%</td></tr>
+        <tr><td>ถ้าอยากดันบริการให้สูงกว่านี้ — A 98% · B 97%</td><td>97.4%</td><td>19.9%</td><td>1,202,711</td><td>+37.5%</td></tr>
+      </tbody>
+    </table>
+    <div class="src"><b>ข้อควรระวังที่ต้องพูดให้ชัด:</b> ตัวเลข “ของพอใช้” ข้างบนถ่วงน้ำหนักด้วยปริมาณ ถ้าดูแบบไม่ถ่วงน้ำหนัก (นับทุก SKU เท่ากัน) กฎเดิมยัง<b>ดีกว่า</b>เล็กน้อย (90% เทียบ 87%) เพราะกฎเดิมเผื่อของถูกที่ใช้น้อยไว้เยอะมาก — จึงแนะนำให้คงกฎเดิมไว้กับสินค้าชั้น C และตั้งพื้นขั้นต่ำไว้เสมอ</div>
+  </figure>
+</section>
+
+<section>
+  <h2>04 · ข้อมูลที่ขอเพิ่ม</h2>
+  <p class="lede">เรียงตามผลตอบแทนต่อความพยายาม — ข้อ 1 กับ 2 คือตัวเปลี่ยนเกม ที่เหลือคือของแถม</p>
+  <figure style="margin-top:26px">
+    <figcaption>Exhibit 9</figcaption>
+    <div class="figtitle">ตัดฟีเจอร์ออกแล้วความแม่นยำแทบไม่ขยับ — คอขวดไม่ใช่ฟีเจอร์</div>
+    <div class="figsub">ความแม่นยำเมื่อตัดฟีเจอร์แต่ละกลุ่มออกจากโมเดล (จุด = percentage point)</div>
+    <div id="c-abl"></div>
+    <div class="src"><b>ที่มา:</b> เทรนใหม่ทั้ง backtest 7 รอบต่อการตัดหนึ่งครั้ง · <b>อ่านอย่างไร:</b> ตัดคุณสมบัติสินค้าทั้งหมด (Class / หน่วย / คลัง / Lead time) ทิ้ง ความแม่นยำแทบไม่เปลี่ยน แปลว่าการไปหา “คอลัมน์เพิ่ม” จาก Odoo ไม่คุ้ม — สิ่งที่คุ้มคือทำให้ประวัติ<b>ยาวขึ้นและถี่ขึ้น</b></div>
+  </figure>
+  <ol class="asks" style="margin-top:44px">
+    <li><h4>ประวัติการเบิกรายวันย้อนหลัง 3 ปี ของทุกบริษัท <span class="tag hi">ดึงจาก Odoo ได้เลย ไม่ต้องขอใคร</span></h4>
+      <p>ตอนนี้เราเก็บมาเป็น<b>ยอดรวมรายเดือน 12 เดือน</b> = 12 จุดต่อ SKU ทั้งที่ Odoo เก็บ <code>stock.move.line</code> ไว้ทุกบรรทัดอยู่แล้ว ถ้าดึงมาดิบๆ แล้วเก็บเป็นรายวัน 3 ปี จะได้ ~1,000 จุดต่อ SKU ทำให้ (ก) เห็นฤดูกาลจริง — ตอนนี้มี 13 เดือนจึงยัง<b>วัดฤดูกาลไม่ได้เลย</b> (ข) ทดสอบย้อนหลังได้ 100+ รอบแทน 7 รอบ (ค) ประเมินความเสี่ยงช่วง Lead time ได้ตรงแทนการประมาณจากรายเดือน<br>
+      <b>ผลที่คาด:</b> ความแม่นยำ +3 ถึง +8 จุด และคำนวณ safety stock ได้แม่นขึ้นมาก · <b>งานที่ต้องทำ:</b> แก้ <code>master_sync.py</code> ให้ดึงรายวันแทนรายเดือน (โครงมีอยู่แล้ว)</p></li>
+    <li><h4>จำนวนหัตถการที่<em>จองไว้ล่วงหน้า</em> แยกตามประเภทบริการและสาขา <span class="tag hi">ตัวเปลี่ยนเกม</span></h4>
+      <p>นี่คือข้อมูลชิ้นเดียวที่ทำให้เลิก “พยากรณ์จากอดีต” แล้วเปลี่ยนเป็น “<b>คำนวณจากงานที่รู้ว่าจะเกิดจริง</b>” — ถ้ารู้ว่าเดือนหน้ามีนัด Ulthera 400 เคส และ 1 เคสใช้ tip เฉลี่ยกี่ shot ความต้องการ tip แทบไม่ต้องเดาเลย ข้อมูล JO ที่มีอยู่พิสูจน์แล้วว่าความสัมพันธ์นี้มีจริง (การเบิก 85% ผูกกับ JO) แต่เป็นข้อมูล<b>หลังเกิดเหตุ</b> · สิ่งที่ต้องการคือฝั่ง<b>ก่อนเกิดเหตุ</b> = ตารางนัดจาก Revones<br>
+      <b>ผลที่คาด:</b> สำหรับสินค้ากลุ่ม A ที่ผูกกับเครื่องมือ (Ulthera / Oligio / Volnewmer / Cartridge) น่าจะขยับจาก ~79% ไปแตะ 90%+ · <b>คำถามถึงคุณ:</b> ดึงตารางนัดล่วงหน้าจาก Revones ได้ไหม อย่างน้อยระดับ “จำนวนนัดต่อประเภทบริการต่อสัปดาห์”</p></li>
+    <li><h4>ปฏิทินโปรโมชันและแคมเปญย้อนหลัง + ที่กำลังจะมา</h4>
+      <p>ยอดที่กระโดดหลายตัวในข้อมูลดูเหมือนเป็นผลของโปรฯ ไม่ใช่ความต้องการธรรมชาติ ตอนนี้โมเดล<b>เรียนรู้มันเป็นสัญญาณรบกวน</b> ถ้ามีวันเริ่ม–จบแคมเปญและบริการที่เกี่ยวข้อง จะแยกออกได้ทันที · <b>รูปแบบที่ต้องการ:</b> ตารางง่ายๆ — วันที่เริ่ม / วันที่จบ / บริการหรือสินค้า / สาขา</p></li>
+    <li><h4>BOM: 1 หัตถการใช้ของอะไรกี่หน่วย <span class="tag">มีอยู่แล้วในโปรเจกต์ BOM_COGS</span></h4>
+      <p>เป็นตัวเชื่อมระหว่างข้อ 2 กับสต็อก ถ้ามีทั้ง BOM และตารางนัด ก็แปลง “นัด” เป็น “ของที่ต้องมี” ได้ตรงๆ — ไฟล์ <code>20260717_FinalBom.xlsx</code> มีอยู่แล้ว ควรเอามาผูกกัน</p></li>
+    <li><h4>วันที่เปิดสาขาใหม่ / ติดตั้งเครื่องใหม่ / เลิกขายสินค้า</h4>
+      <p>เหตุการณ์พวกนี้ทำให้ประวัติ<b>ขาดตอน</b> ตอนนี้โมเดลมองเป็นความผันผวนธรรมดาและทำนายผิดในเดือนที่เกิด · แค่ตารางสั้นๆ ก็พอ</p></li>
+    <li><h4>GL — ตอบตรงๆ ว่า<em>ไม่ช่วย</em>สำหรับงานนี้ <span class="tag">ไม่ต้องเสียเวลา</span></h4>
+      <p>ข้อมูลบัญชีแยกประเภทรวมยอดในระดับผังบัญชี ไม่มีรายละเอียดถึง SKU และปิดงบทีหลังจริงหลายวัน จึงไม่ทันใช้พยากรณ์ · GL มีประโยชน์กับงาน<b>ตรวจสอบมูลค่าสต็อกและต้นทุน</b> (ซึ่งเป็นคนละเรื่อง) ไม่ใช่การพยากรณ์ปริมาณ</p></li>
+  </ol>
+</section>
+
+<section>
+  <h2>05 · สิ่งที่โมเดลบอกสำหรับเดือนถัดไป</h2>
+  <p class="lede">SKU ที่โมเดลมองต่างจากกฎเดิมมากที่สุด — รายการที่ควรใช้สายตาคนดูก่อนสั่ง</p>
+  <figure>
+    <figcaption>Exhibit 10</figcaption>
+    <div class="figtitle">รายการที่ต้องเข้าไปดูก่อน</div>
+    <div class="figsub">เรียงตามส่วนต่างระหว่างค่าพยากรณ์ของโมเดลกับ AVG 12 เดือน (เฉพาะ SKU ที่ใช้เกิน 500 หน่วย/เดือน)</div>
+    <table><thead><tr><th>สินค้า</th><th>ชั้น</th><th>AVG 12 เดือน</th><th>โมเดลว่า</th><th>ต่างกัน</th><th>ควรมีถึง</th></tr></thead>
+    <tbody><tr><td>VOLNEWMER I Tip (0.25 cm2) 6,040 shot/Tip (Siz</td><td>B</td><td>4,837</td><td>9,693</td><td class='up'>+100%</td><td>38,772</td></tr><tr><td>Hypodermic Needle Microfine (Size: 33G, Length</td><td>C</td><td>587</td><td>44</td><td class='dn'>-92%</td><td>119</td></tr><tr><td>Bioflirt Exo Hair Serum (Volume: 30 ml) new</td><td>A</td><td>661</td><td>1,247</td><td class='up'>+89%</td><td>5,818</td></tr><tr><td>Oligio Face Tip (Volume: 600 SH, Size: 4.0 CM2</td><td>B</td><td>19,549</td><td>4,822</td><td class='dn'>-75%</td><td>12,158</td></tr><tr><td>Cartridge MPT (Volume: 20080 SH, Depth: 1.5 mm</td><td>C</td><td>1,254</td><td>430</td><td class='dn'>-66%</td><td>1,290</td></tr><tr><td>Allergan Botox (Volume: 50 Units)</td><td>A</td><td>3,092</td><td>4,989</td><td class='up'>+61%</td><td>10,151</td></tr><tr><td>Cartridge MPT (Volume: 20080 SH, Depth: 6 mm)</td><td>C</td><td>2,322</td><td>1,033</td><td class='dn'>-56%</td><td>3,098</td></tr><tr><td>AmoXicilliN 875mg/ CALvulanic acid 125mg tab. </td><td>B</td><td>545</td><td>839</td><td class='up'>+54%</td><td>1,568</td></tr><tr><td>Oligio-X Face Tip (Volume: 930 SH)</td><td>A</td><td>64,613</td><td>98,653</td><td class='up'>+53%</td><td>335,419</td></tr><tr><td>Syringe (Volume: 3 ml)</td><td>C</td><td>1,069</td><td>1,635</td><td class='up'>+53%</td><td>3,924</td></tr><tr><td>Needle Syringe (Size: 1/2", Model: No.27)</td><td>C</td><td>552</td><td>279</td><td class='dn'>-50%</td><td>669</td></tr><tr><td>Dressing set sterile</td><td>B</td><td>900</td><td>1,296</td><td class='up'>+44%</td><td>2,423</td></tr></tbody></table>
+    <div class="src"><b>ที่มา:</b> <code>forecast_next_month.csv</code> (แนบมาด้วย) ครบทั้ง 1,239 SKU · พยากรณ์เดือน 2026-08 จากข้อมูลถึง ก.ค. 2569 · <b>ควรมีถึง</b> = ระดับ order-up-to ที่ครอบคลุม Lead time + รอบสั่ง 30 วัน + เผื่อตามชั้น ABC</div>
+  </figure>
+</section>
+
+<section>
+  <h2>06 · ขั้นตอนต่อไปที่เสนอ</h2>
+  <ol class="asks">
+    <li><h4>เปลี่ยนสูตร AVG ใน dp จาก “เฉลี่ย 12 เดือน” เป็นค่าพยากรณ์ของโมเดล <span class="tag">2–3 วัน</span></h4>
+      <p>ได้ความแม่นยำ +14.7 จุดทันทีโดยไม่ต้องรอข้อมูลใหม่ · วิธีทำ: บอทคำนวณค่าพยากรณ์ตอนเปิด RUN.bat แล้วส่งเข้า dp เป็นคอลัมน์ใหม่ (ไม่ทับ AVG เดิม เพื่อให้เทียบกันได้ 1–2 เดือนก่อนสลับ)</p></li>
+    <li><h4>เปลี่ยน safety stock จาก 30 วันตายตัว เป็นตัวคูณตามกลุ่มและชั้น ABC <span class="tag">1–2 วัน</span></h4>
+      <p>ทำต่อจากข้อ 1 ได้เลย — ค่าตัวคูณอยู่ในไฟล์ <code>calibration_prod.json</code> แล้ว</p></li>
+    <li><h4>เปลี่ยน master_sync ให้ดึงรายวันแทนรายเดือน แล้วสะสมประวัติ 3 ปี <span class="tag hi">งานหลัก</span></h4>
+      <p>เป็นการลงทุนครั้งเดียวที่ปลดล็อกทุกอย่างที่เหลือ ควรเริ่มเร็วที่สุดเพราะยิ่งเริ่มช้า ประวัติยิ่งสั้น</p></li>
+    <li><h4>คุยกับทีม Revones เรื่องตารางนัดล่วงหน้า</h4>
+      <p>เป็นงานคุยกับคน ไม่ใช่งานเขียนโค้ด และเป็นคอขวดที่ใหญ่ที่สุดของความแม่นยำขั้นถัดไป</p></li>
+    <li><h4>ทบทวนโมเดลทุกเดือน ด้วย backtest ชุดเดิม</h4>
+      <p>โมเดลพยากรณ์เสื่อมเงียบๆ ถ้ารูปแบบธุรกิจเปลี่ยน — ตั้งให้รัน backtest อัตโนมัติทุกเดือนแล้วแจ้งเตือนถ้าความแม่นยำตกเกิน 5 จุด</p></li>
+  </ol>
+  <div class="callout" style="margin-top:34px">
+    <b>ข้อจำกัดที่ต้องรู้ก่อนเอาไปใช้ตัดสินใจ</b><br>
+    ① ทดสอบย้อนหลังได้เพียง 7 รอบ (ข้อจำกัดของประวัติ 13 เดือน) ตัวเลขความแม่นยำจึงมีช่วงความคลาดเคลื่อนของตัวมันเองราว ±3 จุด<br>
+    ② ไม่มีข้อมูลข้ามปีเต็มรอบ จึง<b>ยังวัดฤดูกาลไม่ได้</b> — ถ้าธุรกิจมีพีคประจำปี โมเดลนี้ยังมองไม่เห็น<br>
+    ③ การจำลองคลังใช้ความละเอียดรายเดือน ของจริงสั่งถี่กว่านั้น ตัวเลข fill rate จึงควรอ่านเป็น<b>การเปรียบเทียบสองนโยบาย</b> ไม่ใช่ค่าพยากรณ์ของ fill rate จริง<br>
+    ④ กลุ่มสินค้า “กระโดด (Lumpy)” พยากรณ์ไม่ได้ทุกวิธี — ต้องใช้กฎ min–max แทน อย่าเอาค่าพยากรณ์ไปใช้ตรงๆ
+  </div>
+</section>
+
+<div style="margin-top:80px;padding-top:22px;border-top:3px solid var(--navy);font-size:12px;color:var(--ink-3)">
+  จัดทำโดย Claude ร่วมกับทีม Corporate Finance &amp; Demand Planning · SLC Group · 17 กันยายน 2569<br>
+  ไฟล์วิเคราะห์ทั้งหมดอยู่ในโฟลเดอร์ <code>Demand_Planning_Dashbaord\ml</code> — รันซ้ำได้ด้วย <code>python run_backtest.py</code>
+</div>
+<div class="tt" id="tt"></div>
+</div>
+<script>
+const D = {"methods": [{"k": "p50", "label": "DP-Forecast (โมเดลใหม่)", "acc": 0.7878, "mae": 155.0525, "rmse": 1438.7628, "r2": 0.9469, "mase": 0.9228, "bias": -0.0098}, {"k": "ml", "label": "LightGBM ล้วน", "acc": 0.7808, "mae": 160.1641, "rmse": 1476.0765, "r2": 0.9441, "mase": 0.9533, "bias": -0.0312}, {"k": "naive", "label": "เดือนล่าสุด", "acc": 0.7701, "mae": 168.0184, "rmse": 1482.3024, "r2": 0.9436, "mase": 1.0, "bias": 0.0117}, {"k": "ma3_b", "label": "เฉลี่ย 3 เดือน", "acc": 0.7604, "mae": 175.1348, "rmse": 1738.8641, "r2": 0.9225, "mase": 1.0424, "bias": 0.0261}, {"k": "avg12", "label": "AVG 12 เดือน (ของเดิม)", "acc": 0.641, "mae": 262.3558, "rmse": 2750.3977, "r2": 0.806, "mase": 1.5615, "bias": 0.0445}], "by_month": [{"m": "2026-01", "p50": 0.7213, "ml": 0.711, "naive": 0.718, "ma3_b": 0.656, "avg12": 0.6568}, {"m": "2026-02", "p50": 0.728, "ml": 0.7309, "naive": 0.7076, "ma3_b": 0.6278, "avg12": 0.5418}, {"m": "2026-03", "p50": 0.8076, "ml": 0.8112, "naive": 0.7863, "ma3_b": 0.7801, "avg12": 0.6364}, {"m": "2026-04", "p50": 0.8903, "ml": 0.8746, "naive": 0.8254, "ma3_b": 0.8433, "avg12": 0.6128}, {"m": "2026-05", "p50": 0.8343, "ml": 0.8189, "naive": 0.8269, "ma3_b": 0.8568, "avg12": 0.6802}, {"m": "2026-06", "p50": 0.8088, "ml": 0.8063, "naive": 0.8004, "ma3_b": 0.8052, "avg12": 0.5963}, {"m": "2026-07", "p50": 0.7329, "ml": 0.7214, "naive": 0.7303, "ma3_b": 0.7535, "avg12": 0.7447}], "heat": {"rows": ["Smooth (นิ่ง)", "Intermittent (ใช้เป็นช่วง)", "Erratic (แกว่ง)", "Lumpy (กระโดด)"], "cols": ["DP-Forecast (โมเดลใหม่)", "LightGBM ล้วน", "เดือนล่าสุด", "เฉลี่ย 3 เดือน", "AVG 12 เดือน (ของเดิม)"], "v": [[0.789, 0.786, 0.769, 0.779, 0.706], [0.825, 0.806, 0.816, 0.725, 0.382], [0.382, 0.285, 0.404, 0.203, -0.005], [-0.054, -0.052, -0.084, -0.137, -0.241]], "n": [3556, 2940, 434, 392]}, "err_hist": {"bins": [-150, -140, -130, -120, -110, -100, -90, -80, -70, -60, -50, -40, -30, -20, -10, 0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140], "model": [0, 0, 0, 0, 0, 518, 107, 141, 173, 174, 234, 303, 383, 476, 512, 465, 304, 229, 155, 134, 107, 76, 64, 69, 44, 37, 26, 26, 28, 278], "old": [0, 0, 0, 0, 0, 289, 163, 191, 187, 229, 317, 319, 381, 435, 436, 413, 279, 211, 197, 112, 119, 111, 70, 75, 47, 61, 31, 26, 31, 333], "n": 5063, "within20": {"model": 0.3470274540786095, "old": 0.3091052735532293}}, "frontier": {"old": {"fill": 0.888376130569861, "fill_median_sku": 0.9034569653948537, "pct_sku_ge_95": 0.4260958205912334, "stockout_months": 0.23212465414300276, "avg_months_on_hand": 0.7206150729708576, "value_weighted_stock": 874662.6636558167}, "pts": [{"q": 0.7, "fill": 0.7933843586288473, "fill_median_sku": 0.6482025990339989, "pct_sku_ge_95": 0.06422018348623854, "stockout_months": 0.4036697247706422, "avg_months_on_hand": 0.3421698413477072, "value_weighted_stock": 233348.8683607148, "stock_vs_old": -0.7332127252518252}, {"q": 0.75, "fill": 0.8080163807795819, "fill_median_sku": 0.6622220044880354, "pct_sku_ge_95": 0.0744138634046891, "stockout_months": 0.3950779088393767, "avg_months_on_hand": 0.3705445607032541, "value_weighted_stock": 256997.67704926792, "stock_vs_old": -0.7061750915774798}, {"q": 0.8, "fill": 0.8311602574169404, "fill_median_sku": 0.6880889606588418, "pct_sku_ge_95": 0.09378185524974515, "stockout_months": 0.3743993010048056, "avg_months_on_hand": 0.41280383453691305, "value_weighted_stock": 290826.47409524064, "stock_vs_old": -0.6674986984357183}, {"q": 0.85, "fill": 0.8525571703897509, "fill_median_sku": 0.7069472555662252, "pct_sku_ge_95": 0.11009174311926606, "stockout_months": 0.3560506771515946, "avg_months_on_hand": 0.4567168239737486, "value_weighted_stock": 334779.8756597626, "stock_vs_old": -0.6172468660540655}, {"q": 0.88, "fill": 0.8753309223677865, "fill_median_sku": 0.7243756145199719, "pct_sku_ge_95": 0.1365953109072375, "stockout_months": 0.33595456531236345, "avg_months_on_hand": 0.5242723496399496, "value_weighted_stock": 379206.89591473166, "stock_vs_old": -0.5664535464109497}, {"q": 0.9, "fill": 0.888890138081938, "fill_median_sku": 0.7411836125178208, "pct_sku_ge_95": 0.1580020387359837, "stockout_months": 0.32051842143585263, "avg_months_on_hand": 0.5709963844512557, "value_weighted_stock": 431660.25228760886, "stock_vs_old": -0.5064837334162592}, {"q": 0.92, "fill": 0.9002106039364913, "fill_median_sku": 0.7610259765331362, "pct_sku_ge_95": 0.17940876656472987, "stockout_months": 0.30508227755934175, "avg_months_on_hand": 0.6259245437382699, "value_weighted_stock": 482851.15424735675, "stock_vs_old": -0.4479572819203351}, {"q": 0.94, "fill": 0.9190787244308568, "fill_median_sku": 0.7874095763771042, "pct_sku_ge_95": 0.21712538226299694, "stockout_months": 0.2825105577399155, "avg_months_on_hand": 0.715403896544942, "value_weighted_stock": 569537.2148528163, "stock_vs_old": -0.34884928953943384}, {"q": 0.95, "fill": 0.9349072558430592, "fill_median_sku": 0.8073798822467247, "pct_sku_ge_95": 0.24872579001019368, "stockout_months": 0.26620066987039465, "avg_months_on_hand": 0.8144471149700309, "value_weighted_stock": 651762.383519058, "stock_vs_old": -0.2548414256132817}, {"q": 0.96, "fill": 0.9526805894354692, "fill_median_sku": 0.8333099700065784, "pct_sku_ge_95": 0.28950050968399593, "stockout_months": 0.24086209407310324, "avg_months_on_hand": 0.9498711104738666, "value_weighted_stock": 779973.9676791028, "stock_vs_old": -0.1082573887182342}, {"q": 0.97, "fill": 0.9672227348950654, "fill_median_sku": 0.8730692559482464, "pct_sku_ge_95": 0.35372069317023447, "stockout_months": 0.21319353429445173, "avg_months_on_hand": 1.1410292809053226, "value_weighted_stock": 990040.4643180565, "stock_vs_old": 0.13191119897583903}, {"q": 0.98, "fill": 0.9755301046419097, "fill_median_sku": 0.9098183187502795, "pct_sku_ge_95": 0.4169215086646279, "stockout_months": 0.17678753458569973, "avg_months_on_hand": 1.4859945865295205, "value_weighted_stock": 1393278.4354219884, "stock_vs_old": 0.592932330732536}, {"q": 0.985, "fill": 0.9803511254309465, "fill_median_sku": 0.933609960383462, "pct_sku_ge_95": 0.46687054026503566, "stockout_months": 0.1564001747487986, "avg_months_on_hand": 1.72787533368457, "value_weighted_stock": 1718267.9672557586, "stock_vs_old": 0.964492184991566}, {"q": 0.99, "fill": 0.9842069928034624, "fill_median_sku": 0.9684868955193332, "pct_sku_ge_95": 0.5361875637104995, "stockout_months": 0.13411970292704237, "avg_months_on_hand": 2.2692043026316995, "value_weighted_stock": 2350729.3917194214, "stock_vs_old": 1.6875840131258224}]}, "hybrid": {"① ของเดิม: AVG12 + safety 30 วัน": {"fill": 0.888376130569861, "fill_median_sku": 0.9034569653948537, "pct_sku_ge_95": 0.4260958205912334, "stockout_months": 0.23212465414300276, "avg_months_on_hand": 0.7206150729708576, "value_weighted_stock": 874662.6636558167}, "② โมเดลกับ A/B (A97/B95) · C ใช้กฎเดิม+พยากรณ์ใหม่": {"fill": 0.967726348315932, "fill_median_sku": 0.867009746039565, "pct_sku_ge_95": 0.345565749235474, "stockout_months": 0.21537789427697684, "avg_months_on_hand": 1.063818414693013, "value_weighted_stock": 833521.7012699044}, "② โมเดลกับ A/B (A98/B96) · C ใช้กฎเดิม+พยากรณ์ใหม่": {"fill": 0.9719843449165847, "fill_median_sku": 0.8758463005607011, "pct_sku_ge_95": 0.36187563710499493, "stockout_months": 0.20576671035386632, "avg_months_on_hand": 1.0894775685089277, "value_weighted_stock": 1166892.1215181188}, "② โมเดลกับ A/B (A98/B97) · C ใช้กฎเดิม+พยากรณ์ใหม่": {"fill": 0.9740295305179802, "fill_median_sku": 0.882403359427191, "pct_sku_ge_95": 0.37716615698267075, "stockout_months": 0.19863113441095093, "avg_months_on_hand": 1.1441398705713028, "value_weighted_stock": 1202711.3419116873}, "③ โมเดลทุกตัว A97/B95/C95 + พื้น 1 ชิ้น": {"fill": 0.9580851381376013, "fill_median_sku": 0.8354225513612122, "pct_sku_ge_95": 0.2996941896024465, "stockout_months": 0.2493082860055337, "avg_months_on_hand": 1.0561245266085626, "value_weighted_stock": 861533.2524486758}, "③ โมเดลทุกตัว A97/B95/C97 + พื้น 1 ชิ้น": {"fill": 0.9636990018783805, "fill_median_sku": 0.8782843990277183, "pct_sku_ge_95": 0.36493374108053006, "stockout_months": 0.2162516382699869, "avg_months_on_hand": 1.3141188530694854, "value_weighted_stock": 933014.6172859931}}, "ablation": {"ครบทุกฟีเจอร์": 0.7878, "ตัด JO (ความถี่การเบิกรายวัน)": 0.7864, "ตัดคุณสมบัติสินค้า (Class/หน่วย/กลุ่มรหัส/คลัง/LT)": 0.7882, "ตัดปฏิทิน (เดือน/วันทำการ)": 0.7833, "ตัดความผันผวน (SD/CV/ความถี่ที่ใช้)": 0.7893, "เหลือแค่ lag ล้วน (ไม่มีอะไรเสริม)": 0.7862}, "eda": {"n_active": 1239, "n_total_rows": 2534, "months_closed": ["2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07"], "seg": {"Smooth (นิ่ง)": 508, "Intermittent (ใช้เป็นช่วง)": 420, "ไม่มีการใช้เลย": 193, "Erratic (แกว่ง)": 62, "Lumpy (กระโดด)": 56}, "seg_share_of_volume": {"Erratic (แกว่ง)": 0.015, "Intermittent (ใช้เป็นช่วง)": 0.098, "Lumpy (กระโดด)": 0.001, "Smooth (นิ่ง)": 0.885, "ไม่มีการใช้เลย": 0.0}, "pareto": {"top1%": 0.709, "top5%": 0.924, "top10%": 0.969, "top20%": 0.989, "top50%": 0.999}, "n_zero_all": 193, "months_with_data_hist": {"0": 193, "1": 111, "2": 61, "3": 52, "4": 58, "5": 40, "6": 48, "7": 38, "8": 37, "9": 31, "10": 39, "11": 41, "12": 56, "13": 434}, "feature_completeness": {"Lead time": "1239/1239 = 100%", "MOQ": "48/1239 = 4%", "เพดานคลัง": "78/1239 = 6%", "Class": "1239/1239 = 100%", "หน่วย": "1239/1239 = 100%", "New Inventory ID": "1239/1239 = 100%"}, "class_unclassed": "0/1239"}, "pareto": [{"x": 0.08, "y": 16.47}, {"x": 0.16, "y": 27.88}, {"x": 0.24, "y": 36.87}, {"x": 0.32, "y": 45.41}, {"x": 0.4, "y": 52.51}, {"x": 0.48, "y": 56.37}, {"x": 0.56, "y": 59.86}, {"x": 0.65, "y": 63.04}, {"x": 0.73, "y": 65.36}, {"x": 0.81, "y": 67.26}, {"x": 0.89, "y": 69.09}, {"x": 0.97, "y": 70.91}, {"x": 1.05, "y": 72.28}, {"x": 1.13, "y": 73.62}, {"x": 1.21, "y": 74.65}, {"x": 1.29, "y": 75.68}, {"x": 1.37, "y": 76.56}, {"x": 1.45, "y": 77.33}, {"x": 1.53, "y": 78.09}, {"x": 1.61, "y": 78.83}, {"x": 1.78, "y": 80.27}, {"x": 2.02, "y": 82.08}, {"x": 2.26, "y": 83.7}, {"x": 2.5, "y": 85.15}, {"x": 2.74, "y": 86.32}, {"x": 2.99, "y": 87.34}, {"x": 3.23, "y": 88.22}, {"x": 3.47, "y": 89.01}, {"x": 3.71, "y": 89.73}, {"x": 3.95, "y": 90.4}, {"x": 4.2, "y": 91.01}, {"x": 4.44, "y": 91.53}, {"x": 4.68, "y": 92.0}, {"x": 4.92, "y": 92.43}, {"x": 5.17, "y": 92.84}, {"x": 5.41, "y": 93.22}, {"x": 5.65, "y": 93.57}, {"x": 5.89, "y": 93.9}, {"x": 6.13, "y": 94.21}, {"x": 6.38, "y": 94.5}, {"x": 6.62, "y": 94.76}, {"x": 6.86, "y": 94.99}, {"x": 7.1, "y": 95.19}, {"x": 7.34, "y": 95.39}, {"x": 7.59, "y": 95.58}, {"x": 7.83, "y": 95.76}, {"x": 8.07, "y": 95.93}, {"x": 8.31, "y": 96.09}, {"x": 8.56, "y": 96.25}, {"x": 8.8, "y": 96.38}, {"x": 9.04, "y": 96.5}, {"x": 9.28, "y": 96.62}, {"x": 9.52, "y": 96.72}, {"x": 9.77, "y": 96.83}, {"x": 10.01, "y": 96.92}, {"x": 10.25, "y": 97.01}, {"x": 10.49, "y": 97.1}, {"x": 10.73, "y": 97.18}, {"x": 10.98, "y": 97.26}, {"x": 11.22, "y": 97.34}, {"x": 11.46, "y": 97.41}, {"x": 11.7, "y": 97.48}, {"x": 11.95, "y": 97.55}, {"x": 12.19, "y": 97.62}, {"x": 12.43, "y": 97.68}, {"x": 12.67, "y": 97.74}, {"x": 12.91, "y": 97.81}, {"x": 13.16, "y": 97.86}, {"x": 13.4, "y": 97.92}, {"x": 13.64, "y": 97.98}, {"x": 13.88, "y": 98.03}, {"x": 14.12, "y": 98.08}, {"x": 14.37, "y": 98.13}, {"x": 14.61, "y": 98.18}, {"x": 14.85, "y": 98.22}, {"x": 15.09, "y": 98.27}, {"x": 15.33, "y": 98.31}, {"x": 15.58, "y": 98.35}, {"x": 15.82, "y": 98.4}, {"x": 16.06, "y": 98.44}, {"x": 16.3, "y": 98.48}, {"x": 16.55, "y": 98.52}, {"x": 16.79, "y": 98.55}, {"x": 17.03, "y": 98.59}, {"x": 17.27, "y": 98.62}, {"x": 17.51, "y": 98.66}, {"x": 17.76, "y": 98.69}, {"x": 18.0, "y": 98.72}, {"x": 18.24, "y": 98.75}, {"x": 18.48, "y": 98.78}, {"x": 18.72, "y": 98.81}, {"x": 18.97, "y": 98.84}, {"x": 19.21, "y": 98.86}, {"x": 19.45, "y": 98.89}, {"x": 19.69, "y": 98.91}, {"x": 19.94, "y": 98.94}, {"x": 20.18, "y": 98.96}, {"x": 20.42, "y": 98.99}, {"x": 20.66, "y": 99.01}, {"x": 20.9, "y": 99.03}, {"x": 21.15, "y": 99.05}, {"x": 21.39, "y": 99.07}, {"x": 21.63, "y": 99.09}, {"x": 21.87, "y": 99.11}, {"x": 22.11, "y": 99.14}, {"x": 22.36, "y": 99.16}, {"x": 22.6, "y": 99.17}, {"x": 22.84, "y": 99.19}, {"x": 23.08, "y": 99.21}, {"x": 23.33, "y": 99.23}, {"x": 23.57, "y": 99.25}, {"x": 23.81, "y": 99.26}, {"x": 24.05, "y": 99.28}, {"x": 24.29, "y": 99.3}, {"x": 24.54, "y": 99.31}, {"x": 24.78, "y": 99.33}, {"x": 25.02, "y": 99.35}, {"x": 25.26, "y": 99.36}, {"x": 25.5, "y": 99.38}, {"x": 25.75, "y": 99.39}, {"x": 25.99, "y": 99.41}, {"x": 26.23, "y": 99.42}, {"x": 26.47, "y": 99.44}, {"x": 26.72, "y": 99.45}, {"x": 26.96, "y": 99.46}, {"x": 27.2, "y": 99.48}, {"x": 27.44, "y": 99.49}, {"x": 27.68, "y": 99.5}, {"x": 27.93, "y": 99.52}, {"x": 28.17, "y": 99.53}, {"x": 28.41, "y": 99.54}, {"x": 28.65, "y": 99.55}, {"x": 28.89, "y": 99.56}, {"x": 29.14, "y": 99.57}, {"x": 29.38, "y": 99.59}, {"x": 29.62, "y": 99.6}, {"x": 29.86, "y": 99.61}, {"x": 30.1, "y": 99.62}, {"x": 30.35, "y": 99.62}, {"x": 30.59, "y": 99.63}, {"x": 30.83, "y": 99.64}, {"x": 31.07, "y": 99.65}, {"x": 31.32, "y": 99.66}, {"x": 31.56, "y": 99.67}, {"x": 31.8, "y": 99.68}, {"x": 32.04, "y": 99.68}, {"x": 32.28, "y": 99.69}, {"x": 32.53, "y": 99.7}, {"x": 32.77, "y": 99.71}, {"x": 33.01, "y": 99.71}, {"x": 33.25, "y": 99.72}, {"x": 33.49, "y": 99.73}, {"x": 33.74, "y": 99.73}, {"x": 33.98, "y": 99.74}, {"x": 34.22, "y": 99.75}, {"x": 34.46, "y": 99.75}, {"x": 34.71, "y": 99.76}, {"x": 34.95, "y": 99.76}, {"x": 35.19, "y": 99.77}, {"x": 35.43, "y": 99.78}, {"x": 35.67, "y": 99.78}, {"x": 35.92, "y": 99.79}, {"x": 36.16, "y": 99.79}, {"x": 36.4, "y": 99.8}, {"x": 36.64, "y": 99.8}, {"x": 36.88, "y": 99.81}, {"x": 37.13, "y": 99.81}, {"x": 37.37, "y": 99.82}, {"x": 37.61, "y": 99.82}, {"x": 37.85, "y": 99.83}, {"x": 38.1, "y": 99.83}, {"x": 38.34, "y": 99.84}, {"x": 38.58, "y": 99.84}, {"x": 38.82, "y": 99.84}, {"x": 39.06, "y": 99.85}, {"x": 39.31, "y": 99.85}, {"x": 39.55, "y": 99.86}, {"x": 39.79, "y": 99.86}, {"x": 40.03, "y": 99.86}, {"x": 40.27, "y": 99.87}, {"x": 40.52, "y": 99.87}, {"x": 40.76, "y": 99.87}, {"x": 41.0, "y": 99.88}, {"x": 41.24, "y": 99.88}, {"x": 41.49, "y": 99.88}, {"x": 41.73, "y": 99.89}, {"x": 41.97, "y": 99.89}, {"x": 42.21, "y": 99.89}, {"x": 42.45, "y": 99.89}, {"x": 42.7, "y": 99.9}, {"x": 42.94, "y": 99.9}, {"x": 43.18, "y": 99.9}, {"x": 43.42, "y": 99.9}, {"x": 43.66, "y": 99.91}, {"x": 43.91, "y": 99.91}, {"x": 44.15, "y": 99.91}, {"x": 44.39, "y": 99.91}, {"x": 44.63, "y": 99.92}, {"x": 44.87, "y": 99.92}, {"x": 45.12, "y": 99.92}, {"x": 45.36, "y": 99.92}, {"x": 45.6, "y": 99.92}, {"x": 45.84, "y": 99.93}, {"x": 46.09, "y": 99.93}, {"x": 46.33, "y": 99.93}, {"x": 46.57, "y": 99.93}, {"x": 46.81, "y": 99.93}, {"x": 47.05, "y": 99.93}, {"x": 47.3, "y": 99.93}, {"x": 47.54, "y": 99.94}, {"x": 47.78, "y": 99.94}, {"x": 48.02, "y": 99.94}, {"x": 48.26, "y": 99.94}, {"x": 48.51, "y": 99.94}, {"x": 48.75, "y": 99.94}, {"x": 48.99, "y": 99.94}, {"x": 49.23, "y": 99.95}, {"x": 49.48, "y": 99.95}, {"x": 49.72, "y": 99.95}, {"x": 49.96, "y": 99.95}, {"x": 50.2, "y": 99.95}, {"x": 50.44, "y": 99.95}, {"x": 50.69, "y": 99.95}, {"x": 50.93, "y": 99.95}, {"x": 51.17, "y": 99.95}, {"x": 51.41, "y": 99.96}, {"x": 51.65, "y": 99.96}, {"x": 51.9, "y": 99.96}, {"x": 52.14, "y": 99.96}, {"x": 52.38, "y": 99.96}, {"x": 52.62, "y": 99.96}, {"x": 52.87, "y": 99.96}, {"x": 53.11, "y": 99.96}, {"x": 53.35, "y": 99.96}, {"x": 53.59, "y": 99.96}, {"x": 53.83, "y": 99.96}, {"x": 54.08, "y": 99.97}, {"x": 54.32, "y": 99.97}, {"x": 54.56, "y": 99.97}, {"x": 54.8, "y": 99.97}, {"x": 55.04, "y": 99.97}, {"x": 55.29, "y": 99.97}, {"x": 55.53, "y": 99.97}, {"x": 55.77, "y": 99.97}, {"x": 56.01, "y": 99.97}, {"x": 56.26, "y": 99.97}, {"x": 56.5, "y": 99.97}, {"x": 56.74, "y": 99.97}, {"x": 56.98, "y": 99.97}, {"x": 57.22, "y": 99.97}, {"x": 57.47, "y": 99.98}, {"x": 57.71, "y": 99.98}, {"x": 57.95, "y": 99.98}, {"x": 58.19, "y": 99.98}, {"x": 58.43, "y": 99.98}, {"x": 58.68, "y": 99.98}, {"x": 58.92, "y": 99.98}, {"x": 59.16, "y": 99.98}, {"x": 59.4, "y": 99.98}, {"x": 59.64, "y": 99.98}, {"x": 59.89, "y": 99.98}, {"x": 60.13, "y": 99.98}, {"x": 60.37, "y": 99.98}, {"x": 60.61, "y": 99.98}, {"x": 60.86, "y": 99.98}, {"x": 61.1, "y": 99.98}, {"x": 61.34, "y": 99.98}, {"x": 61.58, "y": 99.98}, {"x": 61.82, "y": 99.98}, {"x": 62.07, "y": 99.98}, {"x": 62.31, "y": 99.99}, {"x": 62.55, "y": 99.99}, {"x": 62.79, "y": 99.99}, {"x": 63.03, "y": 99.99}, {"x": 63.28, "y": 99.99}, {"x": 63.52, "y": 99.99}, {"x": 63.76, "y": 99.99}, {"x": 64.0, "y": 99.99}, {"x": 64.25, "y": 99.99}, {"x": 64.49, "y": 99.99}, {"x": 64.73, "y": 99.99}, {"x": 64.97, "y": 99.99}, {"x": 65.21, "y": 99.99}, {"x": 65.46, "y": 99.99}, {"x": 65.7, "y": 99.99}, {"x": 65.94, "y": 99.99}, {"x": 66.18, "y": 99.99}, {"x": 66.42, "y": 99.99}, {"x": 66.67, "y": 99.99}, {"x": 66.91, "y": 99.99}, {"x": 67.15, "y": 99.99}, {"x": 67.39, "y": 99.99}, {"x": 67.64, "y": 99.99}, {"x": 67.88, "y": 99.99}, {"x": 68.12, "y": 99.99}, {"x": 68.36, "y": 99.99}, {"x": 68.6, "y": 99.99}, {"x": 68.85, "y": 99.99}, {"x": 69.09, "y": 99.99}, {"x": 69.33, "y": 99.99}, {"x": 69.57, "y": 99.99}, {"x": 69.81, "y": 99.99}, {"x": 70.06, "y": 99.99}, {"x": 70.3, "y": 100.0}, {"x": 70.54, "y": 100.0}, {"x": 70.78, "y": 100.0}, {"x": 71.03, "y": 100.0}, {"x": 71.27, "y": 100.0}, {"x": 71.51, "y": 100.0}, {"x": 71.75, "y": 100.0}, {"x": 71.99, "y": 100.0}, {"x": 72.24, "y": 100.0}, {"x": 72.48, "y": 100.0}, {"x": 72.72, "y": 100.0}, {"x": 72.96, "y": 100.0}, {"x": 73.2, "y": 100.0}, {"x": 73.45, "y": 100.0}, {"x": 73.69, "y": 100.0}, {"x": 73.93, "y": 100.0}, {"x": 74.17, "y": 100.0}, {"x": 74.41, "y": 100.0}, {"x": 74.66, "y": 100.0}, {"x": 74.9, "y": 100.0}, {"x": 75.14, "y": 100.0}, {"x": 75.38, "y": 100.0}, {"x": 75.63, "y": 100.0}, {"x": 75.87, "y": 100.0}, {"x": 76.11, "y": 100.0}, {"x": 76.35, "y": 100.0}, {"x": 76.59, "y": 100.0}, {"x": 76.84, "y": 100.0}, {"x": 77.08, "y": 100.0}, {"x": 77.32, "y": 100.0}, {"x": 77.56, "y": 100.0}, {"x": 77.8, "y": 100.0}, {"x": 78.05, "y": 100.0}, {"x": 78.29, "y": 100.0}, {"x": 78.53, "y": 100.0}, {"x": 78.77, "y": 100.0}, {"x": 79.02, "y": 100.0}, {"x": 79.26, "y": 100.0}, {"x": 79.5, "y": 100.0}, {"x": 79.74, "y": 100.0}, {"x": 79.98, "y": 100.0}, {"x": 80.23, "y": 100.0}, {"x": 80.47, "y": 100.0}, {"x": 80.71, "y": 100.0}, {"x": 80.95, "y": 100.0}, {"x": 81.19, "y": 100.0}, {"x": 81.44, "y": 100.0}, {"x": 81.68, "y": 100.0}, {"x": 81.92, "y": 100.0}, {"x": 82.16, "y": 100.0}, {"x": 82.41, "y": 100.0}, {"x": 82.65, "y": 100.0}, {"x": 82.89, "y": 100.0}, {"x": 83.13, "y": 100.0}, {"x": 83.37, "y": 100.0}, {"x": 83.62, "y": 100.0}, {"x": 83.86, "y": 100.0}, {"x": 84.1, "y": 100.0}, {"x": 84.34, "y": 100.0}, {"x": 84.58, "y": 100.0}, {"x": 84.83, "y": 100.0}, {"x": 85.07, "y": 100.0}, {"x": 85.31, "y": 100.0}, {"x": 85.55, "y": 100.0}, {"x": 85.79, "y": 100.0}, {"x": 86.04, "y": 100.0}, {"x": 86.28, "y": 100.0}, {"x": 86.52, "y": 100.0}, {"x": 86.76, "y": 100.0}, {"x": 87.01, "y": 100.0}, {"x": 87.25, "y": 100.0}, {"x": 87.49, "y": 100.0}, {"x": 87.73, "y": 100.0}, {"x": 87.97, "y": 100.0}, {"x": 88.22, "y": 100.0}, {"x": 88.46, "y": 100.0}, {"x": 88.7, "y": 100.0}, {"x": 88.94, "y": 100.0}, {"x": 89.18, "y": 100.0}, {"x": 89.43, "y": 100.0}, {"x": 89.67, "y": 100.0}, {"x": 89.91, "y": 100.0}, {"x": 90.15, "y": 100.0}, {"x": 90.4, "y": 100.0}, {"x": 90.64, "y": 100.0}, {"x": 90.88, "y": 100.0}, {"x": 91.12, "y": 100.0}, {"x": 91.36, "y": 100.0}, {"x": 91.61, "y": 100.0}, {"x": 91.85, "y": 100.0}, {"x": 92.09, "y": 100.0}, {"x": 92.33, "y": 100.0}, {"x": 92.57, "y": 100.0}, {"x": 92.82, "y": 100.0}, {"x": 93.06, "y": 100.0}, {"x": 93.3, "y": 100.0}, {"x": 93.54, "y": 100.0}, {"x": 93.79, "y": 100.0}, {"x": 94.03, "y": 100.0}, {"x": 94.27, "y": 100.0}, {"x": 94.51, "y": 100.0}, {"x": 94.75, "y": 100.0}, {"x": 95.0, "y": 100.0}, {"x": 95.24, "y": 100.0}, {"x": 95.48, "y": 100.0}, {"x": 95.72, "y": 100.0}, {"x": 95.96, "y": 100.0}, {"x": 96.21, "y": 100.0}, {"x": 96.45, "y": 100.0}, {"x": 96.69, "y": 100.0}, {"x": 96.93, "y": 100.0}, {"x": 97.18, "y": 100.0}, {"x": 97.42, "y": 100.0}, {"x": 97.66, "y": 100.0}, {"x": 97.9, "y": 100.0}, {"x": 98.14, "y": 100.0}, {"x": 98.39, "y": 100.0}, {"x": 98.63, "y": 100.0}, {"x": 98.87, "y": 100.0}, {"x": 99.11, "y": 100.0}, {"x": 99.35, "y": 100.0}, {"x": 99.6, "y": 100.0}, {"x": 99.84, "y": 100.0}], "gain": {"ma12": 0.4896, "nz12": 0.0875, "ma6": 0.061, "ma3": 0.0438, "lag1": 0.0367, "gap": 0.0332, "cls_letter": 0.0303, "lt": 0.0275, "trend612": 0.0215, "prefix": 0.0184}, "movers": [{"name": "VOLNEWMER I Tip (0.25 cm2) 6,040 shot/Tip (Size: 0.25 cm2)", "cls": "A2", "abc": "B", "uom": "Shot", "avg12_now": 4837.0, "forecast_next_month": 9693.0, "vs_avg12_pct": 100.0, "order_up_to": 38772.0}, {"name": "Hypodermic Needle Microfine (Size: 33G, Length: 4 mm)", "cls": "B", "abc": "C", "uom": "pc", "avg12_now": 587.0, "forecast_next_month": 44.0, "vs_avg12_pct": -92.0, "order_up_to": 119.0}, {"name": "Bioflirt Exo Hair Serum (Volume: 30 ml) new", "cls": "B", "abc": "A", "uom": "pc", "avg12_now": 661.0, "forecast_next_month": 1247.0, "vs_avg12_pct": 89.0, "order_up_to": 5818.0}, {"name": "Oligio Face Tip (Volume: 600 SH, Size: 4.0 CM2)", "cls": "A", "abc": "B", "uom": "Shot", "avg12_now": 19549.0, "forecast_next_month": 4822.0, "vs_avg12_pct": -75.0, "order_up_to": 12158.0}, {"name": "Cartridge MPT (Volume: 20080 SH, Depth: 1.5 mm)", "cls": "A2", "abc": "C", "uom": "Shot", "avg12_now": 1254.0, "forecast_next_month": 430.0, "vs_avg12_pct": -66.0, "order_up_to": 1290.0}, {"name": "Allergan Botox (Volume: 50 Units)", "cls": "A", "abc": "A", "uom": "Unit", "avg12_now": 3092.0, "forecast_next_month": 4989.0, "vs_avg12_pct": 61.0, "order_up_to": 10151.0}, {"name": "Cartridge MPT (Volume: 20080 SH, Depth: 6 mm)", "cls": "D", "abc": "C", "uom": "Shot", "avg12_now": 2322.0, "forecast_next_month": 1033.0, "vs_avg12_pct": -56.0, "order_up_to": 3098.0}, {"name": "AmoXicilliN 875mg/ CALvulanic acid 125mg tab. (Pack of 4)", "cls": "B", "abc": "B", "uom": "Pack of 4", "avg12_now": 545.0, "forecast_next_month": 839.0, "vs_avg12_pct": 54.0, "order_up_to": 1568.0}, {"name": "Oligio-X Face Tip (Volume: 930 SH)", "cls": "A", "abc": "A", "uom": "Shot", "avg12_now": 64613.0, "forecast_next_month": 98653.0, "vs_avg12_pct": 53.0, "order_up_to": 335419.0}, {"name": "Syringe (Volume: 3 ml)", "cls": "AR-C", "abc": "C", "uom": "pc", "avg12_now": 1069.0, "forecast_next_month": 1635.0, "vs_avg12_pct": 53.0, "order_up_to": 3924.0}, {"name": "Needle Syringe (Size: 1/2\", Model: No.27)", "cls": "C", "abc": "C", "uom": "pc", "avg12_now": 552.0, "forecast_next_month": 279.0, "vs_avg12_pct": -50.0, "order_up_to": 669.0}, {"name": "Dressing set sterile", "cls": "AR-C", "abc": "B", "uom": "Unit", "avg12_now": 900.0, "forecast_next_month": 1296.0, "vs_avg12_pct": 44.0, "order_up_to": 2423.0}], "n_forecast": 1239, "month": "2026-08"};
+const BLUE='#2a78d6', ORANGE='#eb6834', GREY='#b9c0ca', NAVY='#0d243f', INK3='#6b7684', RULE='#e2e5ea';
+const tt=document.getElementById('tt');
+const show=(e,h)=>{tt.innerHTML=h;tt.style.opacity=1;tt.style.left=Math.min(e.clientX+14,innerWidth-230)+'px';tt.style.top=(e.clientY-12)+'px';};
+const hide=()=>tt.style.opacity=0;
+const E=(t,a={},...k)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',t);
+  for(const[p,v]of Object.entries(a))n.setAttribute(p,v); k.flat().forEach(c=>n.appendChild(typeof c==='string'?document.createTextNode(c):c)); return n;};
+const svg=(id,w,h)=>{const s=E('svg',{viewBox:`0 0 ${w} ${h}`,width:'100%',style:'height:auto'});document.getElementById(id).appendChild(s);return s;};
+const txt=(x,y,s,o={})=>E('text',{x,y,'font-size':o.fs||12,fill:o.fill||INK3,'text-anchor':o.a||'start',
+  'font-family':o.ff||'Inter,system-ui,sans-serif','font-weight':o.fw||400,...(o.extra||{})},String(s));
+const fmt=(v,d=0)=>v.toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d});
+
+/* ── Exhibit 1: เส้นสะสม (Pareto) ── */
+(()=>{const W=980,H=300,L=52,R=22,T=16,B=42,s=svg('c-pareto',W,H);
+ const x=v=>L+v/100*(W-L-R), y=v=>T+(100-v)/100*(H-T-B);
+ [0,25,50,75,100].forEach(g=>{s.appendChild(E('line',{x1:L,x2:W-R,y1:y(g),y2:y(g),stroke:g===0?'#c9cfd8':RULE,'stroke-width':1}));
+   s.appendChild(txt(L-10,y(g)+4,g+'%',{a:'end'}));});
+ const pts=D.pareto.map(p=>`${x(p.x)},${y(p.y)}`).join(' ');
+ s.appendChild(E('polyline',{points:pts,fill:'none',stroke:BLUE,'stroke-width':2.5,'stroke-linejoin':'round'}));
+ s.appendChild(E('polygon',{points:`${L},${y(0)} ${pts} ${x(100)},${y(0)}`,fill:BLUE,opacity:.07}));
+ [[1,D.eda.pareto['top1%']*100],[5,D.eda.pareto['top5%']*100],[20,D.eda.pareto['top20%']*100]].forEach(([px,py])=>{
+   s.appendChild(E('line',{x1:x(px),x2:x(px),y1:y(py),y2:y(0),stroke:NAVY,'stroke-width':1,'stroke-dasharray':'3 3',opacity:.5}));
+   s.appendChild(E('circle',{cx:x(px),cy:y(py),r:5,fill:BLUE,stroke:'#fff','stroke-width':2}));
+   s.appendChild(txt(x(px)+10,y(py)-9,`${py.toFixed(0)}% ของปริมาณ`,{fs:12.5,fill:NAVY,fw:600}));
+   s.appendChild(txt(x(px)+10,y(py)+7,`มาจาก SKU ${px}% แรก`,{fs:11.5}));});
+ [0,20,40,60,80,100].forEach(v=>s.appendChild(txt(x(v),H-16,v+'%',{a:'middle'})));
+ s.appendChild(txt(L,H-2,'สัดส่วน SKU เรียงจากที่ใช้มากที่สุด →',{fs:11.5}));})();
+
+/* ── Exhibit 2: รูปแบบการใช้ ── */
+(()=>{const segs=['Smooth (นิ่ง)','Intermittent (ใช้เป็นช่วง)','Erratic (แกว่ง)','Lumpy (กระโดด)','ไม่มีการใช้เลย'];
+ const lbl={'Smooth (นิ่ง)':'นิ่ง — พยากรณ์ได้ดี','Intermittent (ใช้เป็นช่วง)':'ใช้เป็นช่วงๆ','Erratic (แกว่ง)':'แกว่ง','Lumpy (กระโดด)':'กระโดด — พยากรณ์ไม่ได้','ไม่มีการใช้เลย':'ไม่มีการใช้เลย 13 เดือน'};
+ const W=980,H=250,L=210,R=150,T=14,s=svg('c-seg',W,H), bh=34, gap=12;
+ const mx=Math.max(...segs.map(k=>D.eda.seg[k]||0));
+ segs.forEach((k,i)=>{const n=D.eda.seg[k]||0, v=(D.eda.seg_share_of_volume[k]||0)*100, yy=T+i*(bh+gap);
+  const w=(n/mx)*(W-L-R);
+  s.appendChild(txt(L-14,yy+bh/2+4,lbl[k],{a:'end',fs:13,fill:'#39424e'}));
+  const r=E('rect',{x:L,y:yy,width:Math.max(w,2),height:bh,rx:4,fill:k==='ไม่มีการใช้เลย'?GREY:BLUE,opacity:k==='Smooth (นิ่ง)'?1:.62});
+  r.addEventListener('mousemove',e=>show(e,`<b>${lbl[k]}</b><br>${fmt(n)} SKU · ${v.toFixed(1)}% ของปริมาณ`));
+  r.addEventListener('mouseleave',hide); s.appendChild(r);
+  s.appendChild(txt(L+w+12,yy+bh/2+5,`${fmt(n)} SKU`,{fs:13,fill:NAVY,fw:600}));
+  s.appendChild(txt(L+w+12,yy+bh/2+5+0,'',{}));
+  s.appendChild(txt(L+w+12+String(fmt(n)).length*8+34,yy+bh/2+5,`· ${v.toFixed(1)}% ของปริมาณ`,{fs:12}));});})();
+
+/* ── Exhibit 3: วิธีพยากรณ์ ── */
+(()=>{const W=980,H=290,L=230,R=90,T=14,s=svg('c-methods',W,H),bh=36,gap=12;
+ const ms=[...D.methods].sort((a,b)=>b.acc-a.acc), mx=Math.max(...ms.map(m=>m.acc));
+ ms.forEach((m,i)=>{const yy=T+i*(bh+gap), w=m.acc/mx*(W-L-R);
+  const hero=m.k==='p50', oldf=m.k==='avg12';
+  s.appendChild(txt(L-14,yy+bh/2+5,m.label,{a:'end',fs:13.5,fill:hero?NAVY:'#39424e',fw:hero?600:400}));
+  const r=E('rect',{x:L,y:yy,width:w,height:bh,rx:4,fill:hero?BLUE:oldf?ORANGE:GREY,opacity:hero||oldf?1:.55});
+  r.addEventListener('mousemove',e=>show(e,`<b>${m.label}</b><br>ความแม่นยำ ${(m.acc*100).toFixed(1)}%<br>MAE ${fmt(m.mae)} · RMSE ${fmt(m.rmse)}<br>R² ${m.r2.toFixed(3)} · MASE ${m.mase.toFixed(2)}<br>อคติ ${(m.bias*100).toFixed(1)}%`));
+  r.addEventListener('mouseleave',hide); s.appendChild(r);
+  s.appendChild(txt(L+w+12,yy+bh/2+5,(m.acc*100).toFixed(1)+'%',{fs:15,fill:NAVY,fw:600,ff:'Georgia,serif'}));});
+ s.appendChild(txt(L,H-8,'ความแม่นยำ = 1 − WAPE · ยิ่งยาวยิ่งดี',{fs:11.5}));})();
+
+/* ── Exhibit 4: รายเดือน ── */
+(()=>{const W=980,H=310,L=54,R=120,T=20,B=44,s=svg('c-month',W,H);
+ const ms=D.by_month, n=ms.length;
+ const x=i=>L+i*(W-L-R)/(n-1), y=v=>T+(0.95-v)/(0.95-0.45)*(H-T-B);
+ [0.5,0.6,0.7,0.8,0.9].forEach(g=>{s.appendChild(E('line',{x1:L,x2:W-R,y1:y(g),y2:y(g),stroke:RULE}));
+  s.appendChild(txt(L-10,y(g)+4,(g*100).toFixed(0)+'%',{a:'end'}));});
+ [['naive',GREY,'เดือนล่าสุด'],['avg12',ORANGE,'AVG 12 เดือน (ของเดิม)'],['p50',BLUE,'DP-Forecast']].forEach(([k,c,lb])=>{
+  s.appendChild(E('polyline',{points:ms.map((m,i)=>`${x(i)},${y(m[k])}`).join(' '),fill:'none',stroke:c,
+    'stroke-width':k==='p50'?3:2,'stroke-linejoin':'round','stroke-linecap':'round',opacity:k==='naive'?.75:1}));
+  ms.forEach((m,i)=>{const cc=E('circle',{cx:x(i),cy:y(m[k]),r:k==='p50'?5:4,fill:c,stroke:'#fff','stroke-width':2});
+   cc.addEventListener('mousemove',e=>show(e,`<b>${m.m}</b> · ${lb}<br>ความแม่นยำ ${(m[k]*100).toFixed(1)}%`));
+   cc.addEventListener('mouseleave',hide); s.appendChild(cc);});
+  const last=ms[n-1];
+  s.appendChild(txt(x(n-1)+12,y(last[k])+4,`${lb} ${(last[k]*100).toFixed(0)}%`,{fs:12,fill:k==='naive'?INK3:c,fw:600}));});
+ ms.forEach((m,i)=>s.appendChild(txt(x(i),H-18,m.m.slice(2),{a:'middle',fs:11.5})));})();
+
+/* ── Exhibit 5: การกระจายความคลาดเคลื่อน — เส้นโค้ง 2 เส้นทับกัน (แท่งซ้อนกันอ่านผิดเป็น stacked) ── */
+(()=>{const W=980,H=330,L=56,R=26,T=22,B=58,s=svg('c-err',W,H);
+ const b=D.err_hist.bins, mo=D.err_hist.model, ol=D.err_hist.old, n=b.length;
+ const tot=a=>a.reduce((x,y)=>x+y,0), pm=mo.map(v=>v/tot(mo)*100), po=ol.map(v=>v/tot(ol)*100);
+ const mx=Math.max(...pm,...po)*1.08, bw=(W-L-R)/n;
+ const x=i=>L+i*bw, y=v=>T+(1-v/mx)*(H-T-B);
+ [0,.25,.5,.75,1].forEach(g=>{s.appendChild(E('line',{x1:L,x2:W-R,y1:y(g*mx),y2:y(g*mx),stroke:g===0?'#c9cfd8':RULE}));
+   s.appendChild(txt(L-10,y(g*mx)+4,(g*mx).toFixed(0)+'%',{a:'end'}));});
+ const zero=L+(0-b[0])/10*bw;
+ s.appendChild(E('line',{x1:zero,x2:zero,y1:T-6,y2:H-B,stroke:NAVY,'stroke-width':1.5,'stroke-dasharray':'4 4',opacity:.55}));
+ s.appendChild(txt(zero,T-10,'พยากรณ์ตรงพอดี',{a:'middle',fs:11.5,fill:NAVY}));
+ const step=a=>{let p=`${L},${y(0)}`; a.forEach((v,i)=>{p+=` ${x(i)},${y(v)} ${x(i+1)},${y(v)}`;}); return p+` ${x(n)},${y(0)}`;};
+ [[po,ORANGE,'AVG 12 เดือน (ของเดิม)',.14],[pm,BLUE,'DP-Forecast',.16]].forEach(([a,c,lb,op])=>{
+   s.appendChild(E('polygon',{points:step(a),fill:c,opacity:op}));
+   s.appendChild(E('polyline',{points:step(a),fill:'none',stroke:c,'stroke-width':2.4,'stroke-linejoin':'round'}));});
+ // แถบโปร่งไฮไลต์ช่วง ±20% = ช่วงที่ถือว่า "พยากรณ์ใช้ได้"
+ const xa=L+(-20-b[0])/10*bw, xb=L+(20-b[0])/10*bw;
+ s.appendChild(E('rect',{x:xa,y:T-6,width:xb-xa,height:(H-B)-(T-6),fill:NAVY,opacity:.045}));
+ s.appendChild(txt((xa+xb)/2,T+10,'ช่วงที่ถือว่าใช้ได้ ±20%',{a:'middle',fs:11.5,fill:NAVY}));
+ // จุด hover ตามช่อง
+ mo.forEach((_,i)=>{const r=E('rect',{x:x(i),y:T-6,width:bw,height:(H-B)-(T-6),fill:'transparent'});
+   r.addEventListener('mousemove',e=>show(e,`<b>คลาด ${b[i]}% ถึง ${b[i]+10}%</b><br>DP-Forecast ${pm[i].toFixed(1)}% ของครั้ง<br>AVG 12 เดือน ${po[i].toFixed(1)}% ของครั้ง`));
+   r.addEventListener('mouseleave',hide); s.appendChild(r);});
+ [-150,-100,-50,0,50,100,150].forEach(v=>{const px=L+(v-b[0])/10*bw;
+   s.appendChild(txt(px,H-34,(v>0?'+':'')+v+'%',{a:'middle',fs:11.5}));});
+ s.appendChild(txt(L,H-10,'← พยากรณ์ต่ำไป (เสี่ยงของขาด)',{fs:11.5,fill:'#c0392b'}));
+ s.appendChild(txt(W-R,H-10,'พยากรณ์สูงไป (ของค้าง) →',{a:'end',fs:11.5,fill:'#8a6d3b'}));
+ s.appendChild(txt(L-48,T-10,'% ของครั้ง',{fs:11.5}));})();
+
+/* ── Exhibit 6: heatmap ── */
+(()=>{const rows=D.heat.rows, cols=D.heat.cols, v=D.heat.v;
+ const W=980,L=250,T=54,cw=(W-L-16)/cols.length,ch=46,H=T+rows.length*ch+26,s=svg('c-heat',W,H);
+ const all=v.flat(), lo=Math.min(...all), hi=Math.max(...all);
+ const ramp=['#cde2fb','#9ec5f4','#6da7ec','#3987e5','#256abf','#104281'];
+ const col=t=>{if(t<0)return '#f6e7e4'; const i=Math.min(5,Math.max(0,Math.round((t-Math.max(lo,0))/(hi-Math.max(lo,0))*5)));return ramp[i];};
+ cols.forEach((c,j)=>s.appendChild(txt(L+j*cw+cw/2,T-16,c.replace(' (โมเดลใหม่)','').replace(' (ของเดิม)',''),{a:'middle',fs:11.5,fill:j===0?NAVY:INK3,fw:j===0?600:400})));
+ rows.forEach((r,i)=>{s.appendChild(txt(L-14,T+i*ch+ch/2+5,r,{a:'end',fs:13,fill:'#39424e'}));
+  s.appendChild(txt(L-14,T+i*ch+ch/2+20,`${fmt(D.heat.n[i])} จุดข้อมูล`,{a:'end',fs:10.5}));
+  cols.forEach((c,j)=>{const t=v[i][j], bg=col(t);
+   const g=E('rect',{x:L+j*cw+2,y:T+i*ch+2,width:cw-4,height:ch-4,rx:3,fill:bg});
+   g.addEventListener('mousemove',e=>show(e,`<b>${r}</b><br>${c}<br>ความแม่นยำ ${(t*100).toFixed(1)}%`));
+   g.addEventListener('mouseleave',hide); s.appendChild(g);
+   const dark=t>=0&&(t-Math.max(lo,0))/(hi-Math.max(lo,0))>0.55;
+   s.appendChild(txt(L+j*cw+cw/2,T+i*ch+ch/2+5,(t*100).toFixed(0)+'%',{a:'middle',fs:13,fw:600,fill:t<0?'#c0392b':dark?'#fff':NAVY}));});});
+ s.appendChild(txt(L,H-4,'ตัวเลขติดลบ = แย่กว่าการเดาว่า “ใช้เท่ากับค่าเฉลี่ยของตัวเอง”',{fs:11.5,fill:'#c0392b'}));})();
+
+/* ── Exhibit 7: เส้นประสิทธิภาพ ── */
+(()=>{const W=980,H=400,L=62,R=140,T=22,B=52,s=svg('c-frontier',W,H);
+ const old=D.frontier.old, pts=D.frontier.pts;
+ const rel=p=>p.value_weighted_stock/old.value_weighted_stock;
+ const xs=[...pts.map(rel),1], ys=[...pts.map(p=>p.fill),old.fill];
+ const x0=Math.min(...xs)*.95,x1=Math.max(...xs)*1.02,y0=Math.min(...ys)-.02,y1=1.0;
+ const x=v=>L+(v-x0)/(x1-x0)*(W-L-R), y=v=>T+(y1-v)/(y1-y0)*(H-T-B);
+ [.80,.85,.90,.95,1.0].forEach(g=>{if(g<y0)return;s.appendChild(E('line',{x1:L,x2:W-R,y1:y(g),y2:y(g),stroke:RULE}));
+  s.appendChild(txt(L-10,y(g)+4,(g*100).toFixed(0)+'%',{a:'end'}));});
+ [0.5,0.75,1,1.5,2].forEach(g=>{if(g<x0||g>x1)return;
+  s.appendChild(E('line',{x1:x(g),x2:x(g),y1:T,y2:H-B,stroke:RULE,'stroke-dasharray':'2 4'}));
+  s.appendChild(txt(x(g),H-28,(g<1?'−':'+')+Math.abs((g-1)*100).toFixed(0)+'%',{a:'middle',fs:11.5}));});
+ s.appendChild(E('polyline',{points:pts.map(p=>`${x(rel(p))},${y(p.fill)}`).join(' '),fill:'none',stroke:BLUE,'stroke-width':2.5,'stroke-linejoin':'round'}));
+ pts.forEach(p=>{const c=E('circle',{cx:x(rel(p)),cy:y(p.fill),r:4.5,fill:BLUE,stroke:'#fff','stroke-width':1.8});
+  c.addEventListener('mousemove',e=>show(e,`<b>ระดับบริการที่ตั้ง q${(p.q*100).toFixed(0)}</b><br>ของพอใช้ ${(p.fill*100).toFixed(1)}%<br>สต็อก ${((rel(p)-1)*100).toFixed(0)}% เทียบวันนี้<br>สต็อกเฉลี่ย ${p.avg_months_on_hand.toFixed(2)} เดือนของการใช้`));
+  c.addEventListener('mouseleave',hide); s.appendChild(c);});
+ const oc=E('circle',{cx:x(1),cy:y(old.fill),r:9,fill:ORANGE,stroke:'#fff','stroke-width':3});
+ oc.addEventListener('mousemove',e=>show(e,`<b>กฎที่ใช้อยู่วันนี้</b><br>AVG 12 เดือน + เผื่อ 30 วัน<br>ของพอใช้ ${(old.fill*100).toFixed(1)}%`));
+ oc.addEventListener('mouseleave',hide); s.appendChild(oc);
+ s.appendChild(txt(x(1)+16,y(old.fill)+5,'กฎที่ใช้อยู่วันนี้',{fs:13,fill:ORANGE,fw:600}));
+ const same=pts.reduce((a,p)=>Math.abs(p.fill-old.fill)<Math.abs(a.fill-old.fill)?p:a);
+ s.appendChild(E('line',{x1:x(rel(same)),x2:x(1),y1:y(same.fill),y2:y(old.fill),stroke:NAVY,'stroke-width':1.5,'stroke-dasharray':'4 3'}));
+ s.appendChild(txt(x(rel(same))+6,y(same.fill)-14,`บริการเท่าเดิม แต่สต็อกน้อยลง ${Math.abs((rel(same)-1)*100).toFixed(0)}%`,{fs:12.5,fill:NAVY,fw:600}));
+ const better=pts.reduce((a,p)=>(Math.abs(rel(p)-1)<Math.abs(rel(a)-1)?p:a));
+ s.appendChild(txt(x(rel(better))+14,y(better.fill)+22,`สต็อกพอๆ กัน แต่บริการดีขึ้น ${((better.fill-old.fill)*100).toFixed(0)} จุด`,{fs:12.5,fill:BLUE,fw:600}));
+ s.appendChild(txt(L,H-8,'สต็อกที่ต้องแบก เทียบกับวันนี้ →',{fs:11.5}));
+ s.appendChild(txt(L-52,T-8,'ของพอใช้',{fs:11.5}));})();
+
+/* ── Exhibit 9: ablation ── */
+(()=>{const ab=D.ablation, base=ab['ครบทุกฟีเจอร์'];
+ const items=Object.entries(ab).filter(([k])=>k!=='ครบทุกฟีเจอร์').map(([k,v])=>[k,(v-base)*100]).sort((a,b)=>a[1]-b[1]);
+ const W=980,H=250,L=330,T=16,s=svg('c-abl',W,H),bh=32,gap=14;
+ const mx=Math.max(...items.map(i=>Math.abs(i[1])),0.6), zero=L+180;
+ s.appendChild(E('line',{x1:zero,x2:zero,y1:T-6,y2:T+items.length*(bh+gap),stroke:NAVY,'stroke-width':1.5}));
+ items.forEach(([k,d],i)=>{const yy=T+i*(bh+gap), w=Math.abs(d)/mx*170;
+  s.appendChild(txt(L-14,yy+bh/2+5,k,{a:'end',fs:13,fill:'#39424e'}));
+  const r=E('rect',{x:d<0?zero-w:zero,y:yy,width:Math.max(w,1.5),height:bh,rx:3,fill:d<0?ORANGE:BLUE,opacity:.8});
+  r.addEventListener('mousemove',e=>show(e,`<b>${k}</b><br>ความแม่นยำ ${(base*100+d).toFixed(2)}% (${d>=0?'+':''}${d.toFixed(2)} จุด)`));
+  r.addEventListener('mouseleave',hide); s.appendChild(r);
+  s.appendChild(txt(d<0?zero-w-10:zero+w+10,yy+bh/2+5,`${d>=0?'+':''}${d.toFixed(2)} จุด`,{a:d<0?'end':'start',fs:13,fill:NAVY,fw:600}));});
+ s.appendChild(txt(zero,T+items.length*(bh+gap)+20,`ฐาน = ${(base*100).toFixed(2)}% (ครบทุกฟีเจอร์)`,{a:'middle',fs:11.5}));})();
+
+</script></body></html>

@@ -1,0 +1,29 @@
+name = "demand-planning"
+main = "src/index.js"
+compatibility_date = "2026-08-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Static frontend (public/) served by Workers Static Assets; /api/* handled by the Worker
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+# D1 database — create with:  npx wrangler d1 create demand-planning   then paste database_id below
+[[d1_databases]]
+binding = "DB"
+database_name = "demand-planning"
+database_id = "3e01ee65-8e3f-4f28-a4f5-d7a155cd14e1"
+
+# Daily SharePoint sync (only runs if GRAPH_* secrets are set) — 01:00 Bangkok = 18:00 UTC
+[triggers]
+crons = ["0 18 * * *"]
+
+[observability]
+enabled = true
+
+# Secrets (set with: npx wrangler secret put NAME)
+#   SESSION_SECRET   – random string for signing login cookies (required in production)
+#   IMPORT_KEY       – key for Office Script / Power Automate to push data (x-import-key header)
+#   GRAPH_TENANT_ID, GRAPH_CLIENT_ID, GRAPH_CLIENT_SECRET, GRAPH_DRIVE_ID, GRAPH_ITEM_ID – optional auto-sync

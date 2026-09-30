@@ -1,0 +1,38 @@
+# ============================================================
+#  .gitignore — Demand_Planning (30 ก.ย. 2569)
+#  เจ้าของ: "ไม่ต้อง gitignore ยกเว้นไฟล์ข้อมูล" → โค้ด/เอกสารขึ้น git ทั้งหมด
+#  ไฟล์ข้อมูลบริษัทห้ามขึ้น (นโยบาย: ห้ามเอาข้อมูลบริษัทออกไปไว้ข้างนอก)
+# ============================================================
+
+# ---------- ข้อมูล (ข้อมูลบริษัท) ----------
+demand-planning-dashboard/dp/data/
+demand-planning-dashboard/dp/public/data/
+demand-planning-dashboard/dp/db/seed.sql
+backup*.sql
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3
+*.db
+*.xlsx
+*.xls
+*.csv
+*.parquet
+*.pkl
+*.zip
+DB_ID.txt
+ml/logs/
+ml/DP_*.html
+
+# ---------- ไม่ใช่ข้อมูล แต่ไม่ควรขึ้น git ----------
+node_modules/
+.wrangler/
+.env
+.env.*
+.dev.vars
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
