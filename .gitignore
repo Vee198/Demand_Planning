@@ -36,3 +36,6 @@ __pycache__/
 .idea/
 .DS_Store
 Thumbs.db
+ml/*.pkl
+ml/forecast_next_month.csv
+ml/bt_final.company
