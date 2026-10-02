@@ -516,3 +516,20 @@ Max     = ใช้/วัน × (LT + reviewDays 30) + Safety   (order-up-to)
 - **การยกเว้นมีวันหมดอายุ** `sku_notes.until` (ตั้งต้นสิ้นเดือนนี้) · หมดแล้วเซิร์ฟเวอร์ล้าง manual_status + log `SKU_NOTE_EXPIRED`
 - ภาพรวมมี kpi **✎ ทีมยกเว้นอยู่ N** + ตัวกรอง `S.f.teamOvr`
 - ความแม่น AI รายตัวรองรับหลายบริษัท: `backtest_detail_<co>.json` · ml `run_all.py` ส่งออกเองทุกรอบ + `bt_final.company` กันติดป้ายผิด
+
+
+## 🏆 4 ต.ค. 2569 — กระดานคะแนน AI — `APP_BUILD 2026-10-04a` · `sw dp-v49` (รายละเอียดใน CLAUDE.md หัวข้อเดียวกัน)
+- ไม่ทำ RL → ทำ **ให้คะแนนรายเดือน + champion/challenger** · `fc_history` เก็บทุก push (`/api/import/forecast`) · `GET /api/fc-history`
+- ตรรกะทั้งหมดใน **`public/js/score.js`** (ไม่มี DOM): `liveRows` / `btRows` / `buildScore` / `championOf` (กลุ่ม ≥2 จุด) / `skuChampion` (รายตัว ≥10 จุด + ใช้ ≥6 หน่วย + ชนะรายเดือนมากกว่า) / `gradeOf` · ความแม่น = WAPE ตัวเดียวกับทั้งระบบ
+- หน้า `#/score` 2 แหล่งห้ามรวม (✅ ของจริงที่ส่งไป · 🧪 ทดสอบย้อนหลัง) · 3 เดือนล่าสุด · กล่อง 📘 ให้คะแนนยังไง ห้ามเอาออก · แค่แนะนำ ไม่เปลี่ยน ROP
+- การ์ด 🎯: ชิป "กลุ่มมั่นใจ…" = confOf (ช่วงเผื่อของกลุ่ม) ไม่ใช่ความแม่น · ชิปผลแข่งใช้ `skuChampion` ตัวเดียวกับกระดาน
+- คู่มือ `#gscore` · `#gdaily` ② = `pull_from_dp → run_all.py --company X → push_to_dp` (Lumie ก่อน SLC · ไม่ต้อง env · ไม่ต้อง --month)
+
+## ⚖️ 5 ต.ค. 2569 — สาขาตุน · คลังขาด — `APP_BUILD 2026-10-05a` · `sw dp-v50` (รายละเอียดใน CLAUDE.md หัวข้อเดียวกัน)
+- ตรรกะเดียวที่ **`calc.js evaluate()` → `r.hoard`**: คลังหลักใช้ได้ < LT **และ** สาขารวมใช้ได้ > `hoardMonths` (ตั้งต้น 2 · 0 = ปิด) → `excess` / `move` (ดึงเข้าคลังให้พอ LT+safety) / `poDup` / `buyDup` + มูลค่า · **ไม่เปลี่ยนสี/status/แนะนำสั่ง** (เจ้าของเลือกเอง)
+- สต็อกรายสาขา: บอท `master_sync.py` ส่ง `branch_stock` (group stock.quant ด้วย location สำหรับ soh_branch/soh_phm · Σ เท่าเดิม) → `items.brstock_json` · `GET /api/brstock?company=` · drawer endpoint `/branches` คืน `stock`
+- UI: เมนู `#/hoard` (`viewHoard`) · kpi ภาพรวม · ตัวกรอง `S.f.hoard` / `#fHoard` · ไอคอน ⚖️ · `hoardCallout` + การ์ด `#drHoard` · บรรทัดเตือนหน้าเสนอซื้อ · CSV `Hoard:` · คู่มือ `#ghoard` · ตั้งค่า `hoardMonths` · สี teal (ไม่ใช้สีสถานะ)
+- ต้องปิด/เปิด Start-Dashboard (แก้ src/) + RUN.bat 1 รอบ ถึงจะเห็นว่าสาขาไหนถือของ
+
+## 💬 ปุ่มบันทึกความคิดเห็น (6 ต.ค. 2569 — ทำแล้ว อย่าเขียนซ้ำ)
+กล่อง "ความคิดเห็น / เหตุผลพิเศษ" ใน drawer มีปุ่ม **💾 บันทึกความคิดเห็น** ของตัวเอง → `PUT /api/items/:co/:whs/:code/comment` (แตะแค่ note ไม่แตะค่าอื่น) · log `SKU_COMMENT {from,to}` พร้อมวันเวลา/ผู้บันทึก · ใต้กล่องมี "🕘 ประวัติความคิดเห็น" · ไม่ปิด drawer หลังบันทึก · viewer ไม่เห็นปุ่ม · ถ้าเจ้าของถามเรื่อง log ความคิดเห็น ชี้ไปที่ประวัตินี้หรือ "ประวัติการแก้ไข SKU นี้" ท้าย drawer · หน้า ⚖️ สาขาตุน: ตารางสาขาเรียง/กดกรองได้ (รายละเอียดใน CLAUDE.md รอบ 6 ต.ค.)

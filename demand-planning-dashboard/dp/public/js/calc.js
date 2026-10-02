@@ -15,6 +15,7 @@ export const DEFAULT_SETTINGS = {
   maxMonths: 6,             // above this coverage = overstock (blue)
   noteAuthors: ['Vee', 'Hongta', 'Reen', 'Adinan'],   // 📝 รายชื่อผู้ใส่หมายเหตุทีม (2 ต.ค. 2569) — แก้ได้ที่หน้า ตั้งค่า
   includeBranch: true,      // count branch / clinic stock as available
+  hoardMonths: 2,           // ⚖️ สาขาตุน·คลังขาด (5 ต.ค. 2569): สาขาถือของเกินกี่เดือนของการใช้ = "ตุน" (0 = ปิด)
   includePO: false,         // colour is based on on-hand only (conservative). PO shown separately.
   subtractExpiring: false,  // subtract near-expired qty from available stock
   spikeRatio: 1.5,          // last month > ratio × avg  => spike ; < 1/ratio => drop
@@ -233,6 +234,27 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
     }
   }
 
+  // ⚖️ สาขาตุน · คลังขาด (5 ต.ค. 2569 — เจ้าของ: "สาขาเอาของไปตุน ของในคลังไม่มี เลยต้องสั่งของเข้ามาติดคลัง เสียตัง")
+  // เงื่อนไข: ของในคลังหลัก (sohMain) ใช้ได้ไม่ถึง LT = ถ้าสาขาขอเติม คลังจ่ายไม่ได้จนกว่าของใหม่จะมา
+  //          และ ของที่สาขา (sohBranch) ใช้ได้เกิน hoardMonths เดือน (คิดด้วยการใช้ของทั้ง SKU — ไม่ใช่รายสาขา)
+  // **ไม่เปลี่ยนสี/status/แนะนำสั่ง** (เจ้าของเลือก "ป้ายแยก + แนะนำโอน") — เป็นป้ายบอกว่าควรดึงของคืน/โอนก่อนซื้อ
+  //   excess = ของที่สาขาเกินกว่า hoardMonths เดือน · move = ควรดึงเข้าคลังเท่าไรให้คลังพอถึง LT + safety (ไม่เกิน excess)
+  //   poDup = PO ค้างที่ซ้อนกับของเกินที่สาขา · buyDup = จำนวนแนะนำสั่งที่ซ้อนกับของเกินที่สาขา (เกิดตอน includeBranch = false)
+  let hoard = null;
+  const hoardKeep = num(cfg.hoardMonths) * 30;
+  if (avg > 0 && hoardKeep > 0 && sohBranch > 0) {
+    const mainDays = sohMain / daily, branchDays = sohBranch / daily;
+    const excess = sohBranch - daily * hoardKeep;
+    if (mainDays < Math.max(lt, 1) && branchDays > hoardKeep && excess >= 1) {
+      const cost = num(item.cost);
+      const move = Math.ceil(Math.min(excess, Math.max(0, daily * orangeDays - sohMain)));
+      const poDup = Math.min(po, excess), buyDup = Math.min(suggestQty, excess);
+      hoard = { mainDays: round(mainDays, 0), branchDays: round(branchDays, 0), keepDays: hoardKeep,
+                excess: Math.floor(excess), excessValue: round(Math.floor(excess) * cost, 0), move, moveValue: round(move * cost, 0),
+                poDup: round(poDup, 0), poDupValue: round(poDup * cost, 0), buyDup: round(buyDup, 0), buyDupValue: round(buyDup * cost, 0) };
+    }
+  }
+
   // auto status
   let status = 'OK';
   if (avg <= 0) status = available > 0 ? 'DEAD' : 'NONE';
@@ -268,6 +290,7 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
     orderBy: orderBy ? orderBy.toISOString().slice(0, 10) : null,
     daysToROP: daysToROP !== null && isFinite(daysToROP) ? round(daysToROP, 0) : null,
     value: round(value, 0), suggestValue: round(suggestValue, 0),
+    hoard,
     stats,
   };
 }

@@ -138,8 +138,9 @@ app.get('/api/items', async c => {
   const items = rows.map(r => {
     let u = []; try { u = JSON.parse(r.usage_json || '[]'); } catch {}
     let st = {}; try { st = JSON.parse(r.settings_json || '{}'); } catch {}
-    const { usage_json, settings_json, branch_json, ...rest } = r;   // branch_json ก้อนใหญ่ ดูผ่าน /api/branches แทน
-    return { ...rest, u, s: st, hasBr: !!branch_json };
+    const { usage_json, settings_json, branch_json, brstock_json, ...rest } = r;   // branch_json ก้อนใหญ่ ดูผ่าน /api/branches แทน
+    // brstock_json (5 ต.ค. 2569) = สต็อกรายสาขา → ดูผ่าน /api/brstock หรือ drawer · ส่งแค่ธงว่ามีข้อมูล
+    return { ...rest, u, s: st, hasBr: !!branch_json, hasBrS: !!brstock_json };
   });
   // สรุป lot/วันหมดอายุต่อสินค้า (จาก sku_lots) — ส่งแบบย่อให้หน้าเว็บทำคอลัมน์ "หมดอายุ" · รายละเอียดรายล็อตดึงตอนเปิด drawer
   // key = code (SLC-MASTER-INV) หรือ product_code (= items.inv_id) — หน้าเว็บจับคู่ทั้ง 2 ทาง
@@ -540,9 +541,30 @@ app.get('/api/branch-services/:company/:branch', async c => {
 });
 // การเบิกรายสาขาของ SKU เดียว (drawer)
 app.get('/api/items/:company/:whs/:code/branches', async c => {
-  const r = await c.env.DB.prepare('SELECT branch_json FROM items WHERE company = ? AND whs = ? AND code = ?')
+  await ensureForecastCols(c.env);
+  const r = await c.env.DB.prepare('SELECT branch_json, brstock_json FROM items WHERE company = ? AND whs = ? AND code = ?')
     .bind(c.req.param('company'), c.req.param('whs'), c.req.param('code')).first();
-  return c.json({ branches: parseBr(r?.branch_json) });
+  // stock = สต็อก Available ต่อ location สาขา (5 ต.ค. 2569) · null = บอทยังไม่เคยส่ง (รุ่นเก่า)
+  return c.json({ branches: parseBr(r?.branch_json), stock: r?.brstock_json ? parseBr(r.brstock_json) : null });
+});
+// ⚖️ สาขาตุน · คลังขาด (5 ต.ค. 2569) — สต็อกรายสาขา + การเบิกเฉลี่ย 3 เดือนล่าสุดต่อ location ของทุก SKU ในบริษัท
+// หน้าเว็บตัดสินเองว่าตัวไหน "ตุน" (calc.js evaluate → r.hoard) — ที่นี่แค่ส่งตัวเลขดิบแบบย่อ (ไม่ส่ง 12 เดือนเต็ม)
+// → { company, has, rows: { code: { s: {loc: qty}, u: {loc: เฉลี่ย/เดือน 3 เดือนล่าสุด} } } }
+app.get('/api/brstock', async c => {
+  await ensureForecastCols(c.env);
+  const company = c.req.query('company') || 'SLC';
+  const list = (await c.env.DB.prepare('SELECT code, branch_json, brstock_json FROM items WHERE company = ? AND brstock_json IS NOT NULL').bind(company).all()).results || [];
+  const rows = {};
+  for (const it of list) {
+    const s = parseBr(it.brstock_json), b = parseBr(it.branch_json), u = {};
+    for (const [loc, arr] of Object.entries(b)) {
+      if (!Array.isArray(arr) || !arr.length) continue;
+      const l3 = arr.slice(-3); const v = l3.reduce((x, y) => x + (+y || 0), 0) / l3.length;
+      if (v > 0) u[loc] = Math.round(v * 100) / 100;
+    }
+    rows[it.code] = { s, u };
+  }
+  return c.json({ company, has: list.length > 0, rows });
 });
 // แท็บ "⏳ วันหมดอายุ" — lot ทุกตัวที่มีวันหมดอายุภายใน ?days= วันนับจากวันนี้ (รวมที่หมดอายุไปแล้ว) · days=all = ทุก lot
 // ?company=SLC|Lumie|ALL · เรียงวันหมดอายุใกล้สุดก่อน · ไม่ join items (หน้าเว็บจับคู่กับ S.rows เองเพื่อโชว์ AVG/คงเหลือ)
@@ -575,6 +597,21 @@ app.put('/api/items/:company/:whs/:code/settings', requirePlanner, async c => {
     .bind(company, whs, code, JSON.stringify(clean), body.manual_status || null, body.note || null, team, nowISO()).run();
   await log(c.env, c, team, 'SKU_UPDATE', `${company}/${whs}/${code}`, { settings: clean, manual_status: body.manual_status || null, note: body.note || null });
   return c.json({ ok: true, settings: clean });
+});
+// 💬 ความคิดเห็น / เหตุผลพิเศษ (2 ต.ค. 2569) — ปุ่ม 💾 บันทึกเฉพาะกล่องนี้ (ไม่แตะ settings/manual_status) · log เก็บ ข้อความเดิม→ใหม่ + เวลา
+app.put('/api/items/:company/:whs/:code/comment', requirePlanner, async c => {
+  const company = c.req.param('company'), whs = c.req.param('whs'), code = c.req.param('code');
+  const body = await c.req.json().catch(() => ({}));
+  const text = String(body.note ?? '').trim().slice(0, 2000) || null;
+  const team = c.get('session').team, ts = nowISO();
+  const prev = await c.env.DB.prepare('SELECT note FROM sku_settings WHERE company = ? AND whs = ? AND code = ?').bind(company, whs, code).first();
+  const before = prev?.note || null;
+  if (before === text) return c.json({ ok: true, unchanged: true, note: text });
+  await c.env.DB.prepare(`INSERT INTO sku_settings (company, whs, code, settings_json, manual_status, note, updated_by, updated_at) VALUES (?,?,?,?,?,?,?,?)
+     ON CONFLICT(company, whs, code) DO UPDATE SET note = excluded.note, updated_by = excluded.updated_by, updated_at = excluded.updated_at`)
+    .bind(company, whs, code, '{}', null, text, team, ts).run();
+  await log(c.env, c, team, 'SKU_COMMENT', `${company}/${whs}/${code}`, { from: before, to: text });
+  return c.json({ ok: true, note: text, by: team, at: ts });
 });
 app.delete('/api/items/:company/:whs/:code/settings', requirePlanner, async c => {
   const company = c.req.param('company'), whs = c.req.param('whs'), code = c.req.param('code');
@@ -1194,6 +1231,8 @@ const FC_COLS = [['fc_next','REAL'],['fc_mult','REAL'],['fc_abc','TEXT'],['fc_se
   ['pack_qty','REAL'],['pack_label','TEXT'],
   // การเบิกรายสาขา (21 ก.ย. 2569) — {"CLP-CNI":[12 เดือน], …} จาก Odoo · ไม่ส่งออกทาง /api/items (ก้อนใหญ่) ดู /api/branches
   ['branch_json','TEXT'],
+  // ⚖️ สต็อกรายสาขา (5 ต.ค. 2569) — {"CLP-CNI": Available, …} จาก Odoo (stock.quant ของ location สาขา/ห้องยา) · ใช้หา "สาขาตุน · คลังขาด"
+  ['brstock_json','TEXT'],
   // ที่มาของต้นทุน (21 ก.ย. 2569): cost_src = std|avg|po|vendor · cost_po/_date/_ref = PO ล่าสุดที่จ่ายจริง (เก็บแยกเสมอ)
   ['cost_src','TEXT'],['cost_po','REAL'],['cost_po_date','TEXT'],['cost_po_ref','TEXT'],
   // ของที่ถูกจองใน Odoo (23 ก.ย. 2569): soh_* จากบอท = Available (On hand − reserved) แล้ว · reserved = Σ ที่จอง ไว้โชว์เทียบกลับเป็น On hand
@@ -1228,6 +1267,19 @@ async function ensureForecastCols(env) {
   }
   _fcReady = true;
 }
+// 🏆 กระดานคะแนน AI (4 ต.ค. 2569) — เก็บค่าพยากรณ์ "ทุกเดือนที่เคยส่ง" ไว้เทียบกับของจริงตอนเดือนนั้นปิด
+// items.fc_* เก็บแค่รอบล่าสุด (ส่งใหม่ = ทับ) → ถ้าไม่เก็บแยก จะไม่มีวันรู้ว่าเดือนที่แล้ว AI ทายไว้เท่าไร
+// 1 แถว = บริษัท × เดือนที่พยากรณ์ × รหัส · ส่งเดือนเดิมซ้ำ = แทนที่ทั้งเดือนของบริษัทนั้น (ก้อนแรกที่ replace:true)
+// ขนาด ≈ 1,300 แถว/บริษัท/เดือน — เล็กมาก ไม่ต้องลบของเก่า
+let _fchReady = false;
+async function ensureFcHistory(env) {
+  if (_fchReady) return;
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS fc_history (
+    company TEXT NOT NULL, month TEXT NOT NULL, code TEXT NOT NULL,
+    fc REAL, mult REAL, abc TEXT, seg TEXT, pushed_at TEXT, team TEXT,
+    PRIMARY KEY (company, month, code))`).run();
+  _fchReady = true;
+}
 // เดือนถัดไปในรูปแบบ YYYY-MM (ใช้เมื่อผู้ส่งไม่ได้ระบุเดือนมา)
 function nextMonth(d = new Date()) {
   const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
@@ -1256,6 +1308,17 @@ app.post('/api/import/forecast', requirePlanner, async c => {
     const res = await c.env.DB.batch(batch);
     touched += res.reduce((s, r) => s + (r.meta?.changes || 0), 0);
   }
+  // 🏆 เก็บสำเนาไว้ให้กระดานคะแนน (ล้มได้ ไม่ทำให้การส่งค่าพยากรณ์ล้ม)
+  try {
+    await ensureFcHistory(c.env);
+    const team = c.get('session')?.team || null;
+    if (body.replace) await c.env.DB.prepare('DELETE FROM fc_history WHERE company = ? AND month = ?').bind(company, month).run();
+    const hs = c.env.DB.prepare('INSERT OR REPLACE INTO fc_history (company, month, code, fc, mult, abc, seg, pushed_at, team) VALUES (?,?,?,?,?,?,?,?,?)');
+    for (let i = 0; i < rows.length; i += 80) {
+      const part = rows.slice(i, i + 80).filter(r => String(r.code || '').trim() && num(r.fc_next) !== null);
+      if (part.length) await c.env.DB.batch(part.map(r => hs.bind(company, month, String(r.code).trim(), num(r.fc_next), num(r.fc_mult), r.abc || null, r.seg || null, ts, team)));
+    }
+  } catch (e) { console.error('fc_history', String(e?.message || e)); }
   if (body.final) {
     const team = c.get('session').team;
     const s = await getSettings(c.env);
@@ -1268,6 +1331,16 @@ app.post('/api/import/forecast', requirePlanner, async c => {
     await log(c.env, c, team, 'IMPORT', 'ml-forecast', { company, month, rows: body.totals?.rows ?? rows.length, rowsUpdated: touched, note: body.note });
   }
   return c.json({ ok: true, rows: rows.length, rowsUpdated: touched });
+});
+
+// GET /api/fc-history?company=SLC — ค่าพยากรณ์ทุกเดือนที่เคยส่ง (ให้หน้า 🏆 กระดานคะแนน เทียบกับของจริง)
+// ส่งแบบย่อ: rows = [[month, code, fc, abc], …] · ทุกทีมดูได้ (อ่านอย่างเดียว)
+app.get('/api/fc-history', async c => {
+  await ensureFcHistory(c.env);
+  const company = String(c.req.query('company') || 'SLC');
+  const rs = (await c.env.DB.prepare('SELECT month, code, fc, abc FROM fc_history WHERE company = ? ORDER BY month, code').bind(company).all()).results || [];
+  const meta = (await c.env.DB.prepare('SELECT month, COUNT(*) AS n, MAX(pushed_at) AS pushed_at FROM fc_history WHERE company = ? GROUP BY month ORDER BY month').bind(company).all()).results || [];
+  return c.json({ company, months: meta, rows: rs.map(r => [r.month, r.code, r.fc, r.abc]) });
 });
 
 // ============================================================
@@ -1857,7 +1930,7 @@ app.post('/api/clearance/notify', requirePlanner, async c => {
 // pr_po / pr_qty / pr_date / pr_eta **ไม่อยู่ในนี้โดยเจตนา** — เป็นของ /api/import/po-dates ซึ่งรันทีหลังในรอบเดียวกัน
 // (ถ้าเอามารวมจะกลายเป็น 2 endpoint แย่งกันเขียนคอลัมน์เดียวกัน แล้วลำดับการรันจะกลายเป็นเรื่องเป็นตาย)
 const ODOO_COLS = ['inv_id', 'name', 'uom', 'supplier', 'cost', 'soh_ekw', 'soh_branch', 'soh_tlh', 'soh_phm',
-  'po_out_ekw', 'po_out_tlh', 'branch_json', 'cost_src', 'cost_po', 'cost_po_date', 'cost_po_ref', 'reserved'];
+  'po_out_ekw', 'po_out_tlh', 'branch_json', 'cost_src', 'cost_po', 'cost_po_date', 'cost_po_ref', 'reserved', 'brstock_json'];
 app.post('/api/import/odoo-master', requirePlanner, async c => {
   await ensureHotIndexes(c.env);
   await ensureForecastCols(c.env);          // branch_json อยู่ในชุดคอลัมน์ที่สร้างเองตอนรัน
@@ -1872,7 +1945,7 @@ app.post('/api/import/odoo-master', requirePlanner, async c => {
     // soh_tlh_branch / exp_qty เคยมาจากไฟล์ Master เท่านั้น — Odoo ไม่มีให้ ถ้าไม่ล้างจะค้างค่าเก่าไว้ตลอดกาล
     // (exp_qty มีแหล่งใหม่ที่ดีกว่าแล้ว = sku_lots → หน้าเว็บคำนวณ "ใกล้หมดอายุ" จากรายล็อตจริงแทน ดู lotsOf() ใน app.js)
     await c.env.DB.prepare(`UPDATE items SET soh_ekw = 0, soh_branch = 0, soh_tlh = 0, soh_phm = 0,
-      soh_tlh_branch = 0, exp_qty = 0, po_out_ekw = 0, po_out_tlh = 0, reserved = NULL, usage_json = '[]', branch_json = NULL WHERE company = ?`).bind(company).run();
+      soh_tlh_branch = 0, exp_qty = 0, po_out_ekw = 0, po_out_tlh = 0, reserved = NULL, usage_json = '[]', branch_json = NULL, brstock_json = NULL WHERE company = ?`).bind(company).run();
   }
 
   // แถวที่มีอยู่แล้วของบริษัทนี้ — ใช้ตัดสินว่า row ไหน update ได้ row ไหนต้อง insert
@@ -1896,6 +1969,8 @@ app.post('/api/import/odoo-master', requirePlanner, async c => {
     const hit = byCode.get(code) || (r.inv_id ? byInv.get(String(r.inv_id)) : null);
     const vals = ODOO_COLS.map(k => k === 'branch_json'
       ? (r.branches && typeof r.branches === 'object' && Object.keys(r.branches).length ? JSON.stringify(r.branches) : null)
+      : k === 'brstock_json'   // บอทรุ่นก่อน 5 ต.ค. ไม่ส่ง branch_stock → NULL (หน้าเว็บบอกให้เปิด RUN.bat รุ่นใหม่)
+      ? (r.branch_stock && typeof r.branch_stock === 'object' && Object.keys(r.branch_stock).length ? JSON.stringify(r.branch_stock) : null)
       : (['cost', 'cost_po', 'soh_ekw', 'soh_branch', 'soh_tlh', 'soh_phm', 'po_out_ekw', 'po_out_tlh', 'pr_qty', 'reserved'].includes(k)
       ? num(r[k]) : (r[k] === undefined || r[k] === '' ? null : r[k])));
     const uj = JSON.stringify(Array.isArray(r.usage) ? r.usage : []);

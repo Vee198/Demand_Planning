@@ -477,3 +477,14 @@ tr.row.sel td{background:rgba(46,174,202,.10)}
 .note-row.latest{border-left:3px solid var(--brand,#2eaeca)}
 .note-meta{font-size:12px;color:var(--ink-2)}
 .note-text{white-space:pre-wrap;margin-top:2px}
+/* 🏆 กระดานคะแนน AI (4 ต.ค. 2569) — ไม่ใช้สีสถานะ (แดง/ส้ม/เหลือง/เขียว) เพราะไม่ใช่สถานะของสต็อก */
+.chip.sc-win{background:#e6f6fa;color:#1b7f96;border:1px solid #b9e3ee}
+.chip.sc-lose{background:#f1f0ec;color:#3d3c38;border:1px solid #cfcdc4;font-weight:600}
+.chip.sc-tie{background:#f6f6f3;color:#6b6a65;border:1px dashed #cfcdc4}
+.chip.sc-grade{background:#fff;color:#1b7f96;border:1px solid #2eaeca;font-weight:700;min-width:22px;text-align:center}
+.howto-card p{margin:6px 0;line-height:1.6}
+
+/* ⚖️ สาขาตุน · คลังขาด (5 ต.ค. 2569) — ไม่ใช้สีสถานะ (กฎข้อ 2) ใช้ teal ของแบรนด์ */
+.callout.hoard { border-left: 4px solid #2eaeca; background: rgba(46,174,202,.08); }
+.hoard-ico { cursor: help; }
+span.small.hoard-ico { display: block; color: #1d7f95; margin-top: 2px; }

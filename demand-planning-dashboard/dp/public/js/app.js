@@ -8,7 +8,7 @@ import { SC_MODELS, SC_LBL, SC_SHORT, SC_WINDOW, SC_MARGIN, SC_SKU_MARGIN, SC_SK
 
 // เวอร์ชันของโค้ดหน้าเว็บ — โชว์ที่แถบซ้ายล่างและหน้า "ตั้งค่า" เพื่อเช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหนอยู่
 // (8 ก.ย. 2569: เคยเจอเบราว์เซอร์แคช app.js เก่าไว้ ทำให้ดูเหมือนโค้ดใหม่ไม่ทำงาน)
-const APP_BUILD = '2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
+const APP_BUILD = '2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -1331,7 +1331,9 @@ function openDrawer(key) {
     <p class="small muted" style="margin:0 0 8px">เช่น สินค้านี้วิกฤตแต่มีเหตุผลพิเศษว่าทำไม (นอกเหนือจากสินค้าทดแทน) — ทีมอื่นที่มาดูจะได้รู้ว่าเกิดอะไรขึ้น</p>
     ${isPlanner() ? '' : '<div class="viewer-note" style="margin-bottom:8px">ทีมของคุณดูได้อย่างเดียว — พิมพ์ดูได้ แต่บันทึกไม่ได้</div>'}
     <textarea name="note" rows="3" style="width:100%;resize:vertical" placeholder="เช่น supplier ส่งช้าช่วงปีใหม่ / รอ QC ล็อตใหม่ / โปรฯ 100 แถม 5">${esc(it.note || '')}</textarea>
+    ${isPlanner() ? `<div style="margin-top:8px;display:flex;gap:8px;align-items:center"><button type="button" class="btn btn-primary btn-sm" id="drCmtSave" disabled>💾 บันทึกความคิดเห็น</button><span class="small muted" id="drCmtHint">พิมพ์แล้วกดบันทึก — ระบบเก็บวัน/เวลา/ผู้บันทึกลง log ให้เอง</span></div>` : ''}
     <div class="small muted" id="drNoteMeta" style="margin-top:6px">${it.k_updated_by ? `บันทึกล่าสุดโดย <b>${esc(it.k_updated_by)}</b> · ${fmtDate(it.k_updated_at)} ${new Date(it.k_updated_at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })}` : 'ยังไม่เคยมีใครบันทึกความคิดเห็นสำหรับ SKU นี้'}</div>
+    <div class="small" id="drCmtLog" style="margin-top:8px;border-top:1px dashed var(--line,#d9e7ea);padding-top:6px"></div>
   </div>
   <div class="card" style="margin-top:12px"><h3>ปรับค่าเฉพาะ SKU นี้ <span class="small muted">(ว่าง = ใช้ค่ากลาง)</span></h3>
     <div class="form" style="margin-top:8px">
@@ -1394,7 +1396,13 @@ function openDrawer(key) {
   renderNotes(it, coPath, whs, code, key);
   renderBranchCard(it, coPath, whs, code);
   renderCompCard(it);
-  api(`/api/items/${coPath}/${whs}/${code}/logs`).then(logs => { $('#drLogs').innerHTML = logs.length ? logs.map(l => `<div>${fmtDate(l.ts)} ${new Date(l.ts).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} · <b>${esc(l.team)}</b> · ${esc(l.action)} · <code>${esc(l.detail).slice(0, 160)}</code></div>`).join('') : 'ยังไม่เคยแก้ไข'; }).catch(() => {});
+const loadDrLogs = () => {
+    return api(`/api/items/${coPath}/${whs}/${code}/logs`).then(logs => { $('#drLogs').innerHTML = logs.length ? logs.map(l => `<div>${fmtDate(l.ts)} ${new Date(l.ts).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} · <b>${esc(l.team)}</b> · ${esc(l.action)} · <code>${esc(l.detail).slice(0, 160)}</code></div>`).join('') : 'ยังไม่เคยแก้ไข'; 
+    const cm = logs.filter(l => l.action === 'SKU_COMMENT').map(l => { let d = {}; try { d = JSON.parse(l.detail || '{}'); } catch {} return { ...l, d }; });
+    const box = $('#drCmtLog'); if (box) box.innerHTML = cm.length ? `<div class="muted" style="margin-bottom:4px">🕘 ประวัติความคิดเห็น (${cm.length})</div>` + cm.slice(0, 10).map(l => `<div style="margin:3px 0"><span class="muted">${fmtDate(l.ts)} ${new Date(l.ts).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} · <b>${esc(l.team)}</b></span><br>${l.d.to ? esc(l.d.to) : '<i class="muted">(ลบข้อความ)</i>'}</div>`).join('') : '';
+  }).catch(() => {});
+};
+loadDrLogs();
 
   { const mf = $('#drMasterForm'); if (mf && mf.pen_uses) { const f = () => renderPenCalc(it, mf); ['pen_uses', 'pen_dose', 'pen_vol', 'pen_apply'].forEach(k => mf[k].addEventListener('input', f)); f(); } }
   const prBtn = $('#drOpenPr');
@@ -1428,6 +1436,21 @@ function openDrawer(key) {
         close(); route();
       } catch (e) { toast('บันทึกไม่สำเร็จ: ' + e.message); btn.disabled = false; }
     };
+    {
+      const ta = form.note, btn = $('#drCmtSave'); let saved = ta.value || '';
+      ta.addEventListener('input', () => { btn.disabled = (ta.value || '') === saved; });
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try {
+          const r = await api(`/api/items/${coPath}/${whs}/${code}/comment`, { method: 'PUT', body: { note: ta.value } });
+          if (r.unchanged) { toast('ข้อความเหมือนเดิม — ไม่ได้บันทึกซ้ำ'); return; }
+          saved = ta.value || ''; it.note = r.note; it.k_updated_by = r.by; it.k_updated_at = r.at;
+          const d = new Date(r.at);
+          $('#drNoteMeta').innerHTML = `บันทึกล่าสุดโดย <b>${esc(r.by)}</b> · ${fmtDate(r.at)} ${d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+          toast('บันทึกความคิดเห็นแล้ว ✓'); loadDrLogs();
+        } catch (e) { toast('บันทึกไม่สำเร็จ: ' + e.message); btn.disabled = false; }
+      };
+    }
     $('#drSave').onclick = async () => {
       try {
         const body = { settings: readForm(), manual_status: form.manual_status.value || null, note: form.note.value || null };
