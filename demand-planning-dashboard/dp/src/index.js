@@ -158,6 +158,16 @@ app.get('/api/items', async c => {
   // 30 ก.ย. 2569: ข้อมูลจาก Odoo เข้ามาล่าสุดเมื่อไร (หน้าเว็บขึ้นแถบเตือนถ้ายังเป็นแค่ backup) — ตาราง imports เล็ก อ่านถูก
   let odooLast = null;
   try { odooLast = (await c.env.DB.prepare("SELECT source, MAX(ts) AS ts FROM imports WHERE source LIKE 'odoo%'").first())?.ts || null; } catch {}
+  // 📝 หมายเหตุล่าสุดต่อ SKU (ตารางเล็ก — คนพิมพ์เอง) → it.nt = {id, author, text, status, at, n}
+  try {
+    await ensureNotesTable(c.env);
+    const nts = (await c.env.DB.prepare(`SELECT n.company, n.whs, n.code, n.id, n.author, n.text, n.status, n.created_at, g.cnt FROM sku_notes n
+      JOIN (SELECT company, whs, code, MAX(id) AS mid, COUNT(*) AS cnt FROM sku_notes GROUP BY company, whs, code) g ON g.mid = n.id`).all()).results || [];
+    if (nts.length) {
+      const byK = new Map(nts.map(n => [`${n.company}|${n.whs}|${n.code}`, { id: n.id, author: n.author, text: n.text, status: n.status || '', at: n.created_at, n: n.cnt }]));
+      for (const it of items) { const nt = byK.get(`${it.company}|${it.whs}|${it.code}`); if (nt) it.nt = nt; }
+    }
+  } catch {}
   let companions = [];
   try { await ensureCompanionTable(c.env); companions = (await c.env.DB.prepare('SELECT company, code, comp_code, ratio, note, updated_by, updated_at FROM sku_companions ORDER BY company, code, comp_code').all()).results || []; } catch {}
   return c.json({ asOf: s.asOf || null, months: s.months || [], monthsBy: { SLC: s.months || [], ...(s.monthsBy || {}) }, global: { ...DEFAULT_SETTINGS, ...(s.global || {}) }, items,
@@ -312,6 +322,22 @@ async function ensureCompanionTable(env) {
   ]);
   _compReady = true;
 }
+
+// 📝 หมายเหตุทีมราย SKU (2 ต.ค. 2569) — เจ้าของ: "ใส่หมายเหตุแล้วกด save ให้ status เปลี่ยน เช่น วิกฤต แต่ผู้บริหารไม่ให้สั่ง → ปกติ
+// ระบุวันที่ + ชื่อผู้ใส่ (เลือกจาก list)" · เก็บเป็นประวัติ (ไม่ทับกัน) · ตัวล่าสุดที่มี status OK/HOLD + manual_status ตรงกัน = หน้าเว็บปรับสีเป็นปกติ
+// ไม่มี migration — สร้างตารางเองตอนเรียกครั้งแรก (แบบ ensureCompanionTable)
+let _notesReady = false;
+async function ensureNotesTable(env) {
+  if (_notesReady) return;
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS sku_notes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, company TEXT NOT NULL, whs TEXT NOT NULL, code TEXT NOT NULL,
+      author TEXT NOT NULL, text TEXT NOT NULL, status TEXT, team TEXT, created_at TEXT NOT NULL)`),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_notes_sku ON sku_notes(company, whs, code)'),
+  ]);
+  _notesReady = true;
+}
+const NOTE_STATUS = ['', 'OK', 'HOLD', 'PLAN', 'WAIT_PO', 'AUTO'];   // AUTO = กลับไปใช้ status ตามระบบ (ล้าง manual_status)
 // POST /api/companions — ผูก/แก้ · body: {company, code, comp_code, ratio, note}
 app.post('/api/companions', requirePlanner, async c => {
   await ensureCompanionTable(c.env);
@@ -495,6 +521,51 @@ app.delete('/api/items/:company/:whs/:code/settings', requirePlanner, async c =>
   return c.json({ ok: true });
 });
 
+// 📝 หมายเหตุทีม (2 ต.ค. 2569) — ประวัติรายการ · ผู้ใส่เลือกจาก settings.global.noteAuthors · วันที่ = เวลาที่บันทึก (เซิร์ฟเวอร์)
+app.get('/api/items/:company/:whs/:code/notes', async c => {
+  await ensureNotesTable(c.env);
+  const rows = (await c.env.DB.prepare('SELECT id, author, text, status, team, created_at FROM sku_notes WHERE company = ? AND whs = ? AND code = ? ORDER BY id DESC LIMIT 200')
+    .bind(c.req.param('company'), c.req.param('whs'), c.req.param('code')).all()).results || [];
+  return c.json(rows);
+});
+app.post('/api/items/:company/:whs/:code/notes', requirePlanner, async c => {
+  await ensureNotesTable(c.env);
+  const company = c.req.param('company'), whs = c.req.param('whs'), code = c.req.param('code');
+  const body = await c.req.json().catch(() => ({}));
+  const s = await getSettings(c.env);
+  const authors = (s.global && Array.isArray(s.global.noteAuthors) && s.global.noteAuthors.length) ? s.global.noteAuthors : DEFAULT_SETTINGS.noteAuthors;
+  const author = String(body.author || '').trim(), text = String(body.text || '').trim(), status = String(body.status || '').trim();
+  if (!authors.includes(author)) return c.json({ error: `เลือกชื่อผู้ใส่หมายเหตุ (${authors.join(' / ')})` }, 400);
+  if (!text) return c.json({ error: 'พิมพ์หมายเหตุก่อนบันทึก' }, 400);
+  if (text.length > 1000) return c.json({ error: 'หมายเหตุยาวเกิน 1,000 ตัวอักษร' }, 400);
+  if (!NOTE_STATUS.includes(status)) return c.json({ error: 'status ไม่ถูกต้อง' }, 400);
+  const item = await c.env.DB.prepare('SELECT 1 AS x FROM items WHERE company = ? AND whs = ? AND code = ?').bind(company, whs, code).first();
+  if (!item) return c.json({ error: 'ไม่พบ SKU นี้' }, 404);
+  const ts = nowISO(), team = c.get('session').team;
+  const ins = await c.env.DB.prepare('INSERT INTO sku_notes (company, whs, code, author, text, status, team, created_at) VALUES (?,?,?,?,?,?,?,?)')
+    .bind(company, whs, code, author, text, status, team, ts).run();
+  // status ที่เลือกมากับหมายเหตุ = การตัดสินใจของทีม → เขียน manual_status ตัวเดียวกับช่อง "Status ที่ทีมตัดสินใจ" (ไม่แตะ settings_json/note เดิม)
+  let manual;
+  if (status) {
+    manual = status === 'AUTO' ? null : status;
+    // ไม่แตะ updated_by/updated_at — สองช่องนั้นโชว์ใต้กล่อง "💬 ความคิดเห็น" (ใครเขียนหมายเหตุดูได้ในรายการหมายเหตุ + log)
+    await c.env.DB.prepare(`INSERT INTO sku_settings (company, whs, code, settings_json, manual_status) VALUES (?,?,?,'{}',?)
+      ON CONFLICT(company, whs, code) DO UPDATE SET manual_status = excluded.manual_status`)
+      .bind(company, whs, code, manual).run();
+  }
+  await log(c.env, c, team, 'SKU_NOTE', `${company}/${whs}/${code}`, { author, text, status: status || null });
+  return c.json({ ok: true, id: ins.meta?.last_row_id ?? null, created_at: ts, manual_status: manual });
+});
+app.delete('/api/items/:company/:whs/:code/notes/:id', requirePlanner, async c => {
+  await ensureNotesTable(c.env);
+  const company = c.req.param('company'), whs = c.req.param('whs'), code = c.req.param('code'), id = +c.req.param('id');
+  const row = await c.env.DB.prepare('SELECT author, text, status FROM sku_notes WHERE id = ? AND company = ? AND whs = ? AND code = ?').bind(id, company, whs, code).first();
+  if (!row) return c.json({ error: 'ไม่พบหมายเหตุนี้' }, 404);
+  await c.env.DB.prepare('DELETE FROM sku_notes WHERE id = ?').bind(id).run();
+  await log(c.env, c, c.get('session').team, 'SKU_NOTE_DEL', `${company}/${whs}/${code}`, row);   // เก็บข้อความเดิมไว้ใน log
+  return c.json({ ok: true });
+});
+
 // ============================================================
 //  ค่าที่ทีม Demand Planning เป็นเจ้าของ — แก้ในเว็บได้ (เฟส 2 · 17 ก.ย. 2569)
 // ============================================================
@@ -579,7 +650,7 @@ app.put('/api/items/:company/:whs/:code/fields', requirePlanner, async c => {
   sets.push('updated_at = ?'); args.push(ts);
   await c.env.DB.prepare(`UPDATE items SET ${sets.join(', ')} WHERE company = ? AND whs = ? AND code = ?`).bind(...args, company, whs, code).run();
   if (newWhs !== whs) {
-    for (const t of ['sku_settings', 'sku_media']) {
+    for (const t of ['sku_settings', 'sku_media', 'sku_notes']) {
       try { await c.env.DB.prepare(`UPDATE ${t} SET whs = ? WHERE company = ? AND whs = ? AND code = ?`).bind(newWhs, company, whs, code).run(); } catch {}
     }
   }

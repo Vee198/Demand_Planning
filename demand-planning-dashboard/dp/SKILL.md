@@ -504,3 +504,9 @@ Max     = ใช้/วัน × (LT + reviewDays 30) + Safety   (order-up-to)
 - 🩺 บริการสาขา × ของที่เบิก: `scripts/export_branch_services.py` → `branch_services` → `renderBranchServices()` ในการ์ดสาขา + `renderBranchSvcList()` ตอนยังไม่มีข้อมูล Odoo · เกณฑ์ 0.7–1.3
 - คู่มือ `#gdaily` = คำสั่ง PowerShell ประจำวัน (ไม่มี PIN จริง)
 - repo ใหม่ `veerachai17449/DPM`
+
+## 📝 2 ต.ค. 2569 — `APP_BUILD 2026-10-02a` · `sw dp-v47` (รายละเอียดเต็มใน CLAUDE.md หัวข้อเดียวกัน)
+- **หมายเหตุทีม** การ์ด `#drNotes` บนสุดคอลัมน์ขวา · ตาราง `sku_notes` (ensure เอง ไม่มี migration) · `GET/POST/DELETE /api/items/:co/:whs/:code/notes` · ผู้ใส่จาก `settings.global.noteAuthors` (ตั้งต้น Vee/Hongta/Reen/Adinan แก้ที่หน้า ตั้งค่า) · วันที่ = เวลาบันทึก
+- เลือก status มากับหมายเหตุ → เขียน `manual_status` · **OK/HOLD = `applyTeamOvr()` ปรับแดง/ส้ม/เหลืองเป็นเขียว + แนะนำสั่ง 0 + ไม่ขึ้นหน้าเสนอซื้อ** · สีระบบเก็บ `r.ovrFrom` และโชว์ในกล่องสรุปเสมอ · ใช้ได้เฉพาะเมื่อหมายเหตุล่าสุด status ตรงกับ manual_status ปัจจุบัน (`teamOvrOf`)
+- การ์ดสรุป drawer 16 ใบ: พร้อมใช้แยก 🏭 คลัง / 🏬 สาขา · **SD** · **🎯 ความแม่น AI** (backtest รายตัว WAPE + chip ความมั่นใจ — ห้ามเปลี่ยนสูตร) · **MOQ แก้บนการ์ด** (`PUT /fields`) · ราคา PO **Mean / Max / Min / Mode + เลข PO** (`priceStats` เพิ่ม maxL/minL/mode)
+- กราฟ Stock runway มี **จุดวันนี้บนเส้น** + ป้ายเทียบ ROP

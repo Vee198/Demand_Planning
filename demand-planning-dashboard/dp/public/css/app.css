@@ -464,3 +464,16 @@ tr.row.sel td{background:rgba(46,174,202,.10)}
   .sidebar nav .nav-h{display:none}
   .sidebar nav .nav-grp.closed a{display:flex}
 }
+
+/* 📝 หมายเหตุทีม + 💵 การ์ดราคา PO 4 ใบ (2 ต.ค. 2569) */
+.px-fact{border-left:3px solid var(--brand,#2eaeca)}
+.px-fact:hover{background:#f3fbfd}
+.note-form{background:#f7fbfc;border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:10px}
+.note-quick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip-btn{border:1px solid var(--border);background:#fff;border-radius:999px;padding:2px 10px;font-size:12px;cursor:pointer;color:var(--ink-2)}
+.chip-btn:hover{border-color:var(--brand,#2eaeca);color:var(--brand,#2eaeca)}
+.note-list{display:flex;flex-direction:column;gap:6px;max-height:320px;overflow:auto}
+.note-row{border:1px solid var(--border);border-radius:8px;padding:6px 10px;background:var(--surface)}
+.note-row.latest{border-left:3px solid var(--brand,#2eaeca)}
+.note-meta{font-size:12px;color:var(--ink-2)}
+.note-text{white-space:pre-wrap;margin-top:2px}

@@ -1922,3 +1922,39 @@ dp  POST /api/import/sku-images {company, rows:[{code, image(dataURL≤400KB), s
 
 ### Git
 repo ใหม่ `https://github.com/veerachai17449/DPM.git` (history สะอาด — orphan branch) · repo เก่า `Demand_Planning` ให้เจ้าของลบเองที่ GitHub Settings → Danger Zone · `.gitignore` กันแค่ไฟล์ข้อมูล (`data/`, xlsx/csv/sql/sqlite/pkl/parquet)
+
+---
+
+## 📝 รอบ 2 ต.ค. 2569 — หมายเหตุทีมเปลี่ยน status · MOQ บนการ์ด · พร้อมใช้แยกคลัง/สาขา · SD + ความแม่น AI · ราคา PO 4 ใบ · จุดวันนี้บนกราฟ — `APP_BUILD 2026-10-02a` · `sw dp-v47`
+
+เจ้าของ (อ่าน CLAUDE.md/SKILL.md ก่อนตามที่สั่ง): (2) การ์ด MOQ ใส่เองได้ (3) พร้อมใช้แยกคลัง EKW / สาขา บนการ์ด (4) หมายเหตุแปลกๆ เช่น "Operation ไม่ให้สั่ง / ใช้ของทดแทน" — ใส่หมายเหตุ + save แล้ว **status เปลี่ยน** (วิกฤต → ปกติ) ระบุ**วันที่ + ชื่อผู้ใส่** จาก list `[Vee, Hongta, Reen, Adinan]` (5) การ์ด SD + ความแม่น AI "มั่นใจ xx%" (8) ราคาเฉลี่ย PO + **เลข PO อ้างอิง** แยก 4 การ์ด Max / Min / Mean / Mode (9) จุด "วันนี้" บนเส้นกราฟ ROP
+
+### 📝 หมายเหตุทีม (การ์ดบนสุดคอลัมน์ขวาของ drawer `#drNotes`)
+| ที่ไหน | อะไร |
+|---|---|
+| `src/index.js` | ตาราง **`sku_notes`** (id AUTOINCREMENT, company, whs, code, author, text, status, team, created_at) สร้างเองใน `ensureNotesTable()` — **ไม่มี migration** · `GET/POST /api/items/:co/:whs/:code/notes` · `DELETE …/notes/:id` (planner · ข้อความเดิมเก็บใน log `SKU_NOTE_DEL`) · ย้าย Type แล้วย้าย `sku_notes` ตามด้วย |
+| POST | ตรวจ `author ∈ settings.global.noteAuthors` (ค่าตั้งต้นใน `calc.js DEFAULT_SETTINGS.noteAuthors`) · text 1–1000 · `status ∈ '' OK HOLD PLAN WAIT_PO AUTO` · มี status → upsert `sku_settings.manual_status` (AUTO = NULL) **ไม่แตะ settings_json / note / updated_by** (updated_by โชว์ใต้กล่อง 💬 — เคยทำให้กล่องความคิดเห็นขึ้นชื่อผิด) · log `SKU_NOTE` |
+| `/api/items` | แนบ `it.nt = {id, author, text, status, at, n}` = หมายเหตุล่าสุดต่อ SKU |
+| `app.js` | `NOTE_ST` `NOTE_OVR=['OK','HOLD']` `NOTE_QUICK` `noteAuthors()` · **`teamOvrOf(it, manual)`** = หมายเหตุล่าสุดมี status OK/HOLD **และ** manual_status ตอนนี้ตรงกัน · **`applyTeamOvr(it, r)`** แดง/ส้ม/เหลือง → `r.level='green'`, `suggestQty=0`, เก็บ `r.ovrFrom` `r.ovrQty` `r.ovr` · เรียกใน `recompute()` **หลังรวมกลุ่มทดแทน** และใน `preview()` ของ drawer |
+| ผลทั้งเว็บ | ทุกหน้าที่ใช้ `x.r.level` เห็นเป็นปกติ · chip `ปกติ (ทีมยกเว้น)` + กล่องสรุปโชว์ **"ระบบคำนวณได้ วิกฤต … ระบบแนะนำสั่ง N"** เสมอ (ห้ามซ่อนตัวเลขระบบ) · หน้าเสนอซื้อ (AI) ข้าม SKU ที่ `teamOvrOf` · ไอคอน 📝 ในตาราง (ภาพรวม top-15 + รายการ SKU) |
+| ยกเลิก | บันทึกหมายเหตุใหม่ status "↩ กลับไปตามระบบ" (AUTO) หรือเปลี่ยนช่อง "Status ที่ทีมตัดสินใจ" เป็นค่าอื่น (manual ไม่ตรง → หยุดเอง) หรือรีเซ็ต SKU |
+| ตั้งค่า | ช่อง "📝 รายชื่อผู้ใส่หมายเหตุทีม" (คั่นด้วย ,) → `PUT /api/settings {noteAuthors: [...]}` |
+- PLAN / WAIT_PO มากับหมายเหตุ = เปลี่ยนป้าย status อย่างเดียว ไม่เปลี่ยนสี (ตามกติกาเดิมของ manual_status)
+- ช่อง `remark` (หมายเหตุชีท) ในการ์ดข้อมูลหลัก**ยังอยู่** และมีข้อความเดิมจากชีท เช่น `22-6-26 OPS แจ้งว่ายังไม่ต้องสั่ง` — ไม่ได้ย้ายเข้า sku_notes อัตโนมัติ (ถามเจ้าของแล้วในรอบนี้)
+
+### การ์ดสรุป drawer (`renderSummary`) — ตอนนี้ 16 ใบ 4×4
+แถว 1 ใช้เฉลี่ย · **พร้อมใช้ (+PO)** (บรรทัดย่อย 🏭 คลัง EKW/TLH = `r.sohMain` · 🏬 สาขา = `r.sohBranch` = Branch+TLH-Branch+PHM · "(ไม่นับ)" ถ้า includeBranch=false) · เหลือใช้ · ควรสั่งภายใน
+แถว 2 ROP · Order-up-to · แนะนำสั่ง · รูปแบบการใช้
+แถว 3 **SD** (`r.stats.std` · AVG ± 1 SD · CV) · **🎯 ความแม่นของ AI** `#drAiAcc` · **MOQ** `#drMoq` · มูลค่าที่แนะนำสั่ง `#drPxVal`
+แถว 4 **ราคา PO** `#drPxAvg` (Mean) `#drPxMax` `#drPxMin` `#drPxMode` — คลิกใบไหนก็เปิด `priceHistoryDialog`
+- **ความแม่น AI** (`fillAiAcc`) = `btSkuAcc(s,'p',M)` จาก `public/data/backtest_detail.json` ของ SKU นั้น (whs ตรงก่อน) — **สูตร WAPE เดียวกับการ์ดโมเดล** + เทียบสูตรเดิม (a) และ naive (n) + chip ความมั่นใจจาก `confOf()` · ติดลบโชว์ `< 0%` (ค่าจริงอยู่ใน title) · ไฟล์มีแค่ SLC → Lumie บอกว่ายังไม่มีผลทดสอบ · ไม่อยู่ในชุดทดสอบ = บอกตรงๆ
+- **MOQ** (`bindMoqFact`) planner พิมพ์ + บันทึก/Enter → `PUT /fields {moq}` (TEAM_FIELDS ตัวเดิม) → `recompute()` → `route()` + เปิด drawer ใหม่ · viewer เห็นตัวเลขอย่างเดียว
+- **ราคา PO**: `priceStats()` เพิ่ม `maxL` / `minL` (บรรทัดที่เป็นราคานั้น · เท่ากัน = ใบล่าสุด) และ `mode = {v, n, pos[]}` (ปัด 2 ตำแหน่ง · ไม่มีราคาซ้ำ = null → การ์ดบอก "ราคาไม่ซ้ำกันเลย" + ใบล่าสุด · เสมอ = ราคาที่ซื้อล่าสุด) · Mean บอก PO ใบล่าสุด · `avgPxOf()` คืน `lines` ด้วย
+- กราฟ Stock runway (`drawProjection` → plugin `todayLine`): **วงกลมบนเส้นสต็อกที่วันนี้** สีตามโซน (แดง < Safety · ส้ม < ROP · เขียว · ม่วง > Max) + ป้าย `วันนี้ N · ต่ำกว่า/เหนือ ROP X`
+
+### 🧪 เทสต์ (2 ต.ค. 2569 — local-server พอร์ต 8799 + Playwright บน DB จาก backup)
+API 9 ข้อ (author ผิด/ข้อความว่าง/status ผิด 400 · ไม่มี SKU 404 · ไม่มี status ไม่แตะ manual · OK → manual OK · รายการ/`it.nt` · log) · UI 21 ข้อ (ยกเว้นแล้วเขียว + เหตุผล + สีระบบ · 16 การ์ด · แยกคลัง/สาขา · Max 120 PO-T1 / Min 90 PO-T3 / Mode 100 ซ้ำ 2 / Mean 104 · กดการ์ด → กล่องประวัติ, Esc ไม่ปิด drawer · MOQ 25 → แนะนำสั่งปัดเป็น 25 · AUTO → กลับวิกฤต · HOLD ผ่านปุ่มลัด → เขียว แนะนำ 0 · เปลี่ยน dropdown เป็น PLAN ใน preview → การยกเว้นหาย · ไอคอน 📝 · คู่มือ `#gnote` · ตั้งค่ารายชื่อ) · smoke 17 หน้า error 0
+· สคริปต์ชั่วคราวอยู่ใน scratchpad ของ Claude (ไม่ได้ commit)
+
+### ไฟล์ที่แก้
+`src/index.js` · `public/js/app.js` · `public/js/calc.js` (noteAuthors) · `public/css/app.css` · `public/sw.js` (dp-v47) · CLAUDE.md · SKILL.md — **ปิดหน้าต่าง Start-Dashboard แล้วเปิดใหม่** (แก้ src/) แล้ว F5

@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS = {
   serviceLevel: 0.95,       // used when safetyMethod = stat
   reviewDays: 30,           // review period / ordering cycle (days) → order-up-to level
   maxMonths: 6,             // above this coverage = overstock (blue)
+  noteAuthors: ['Vee', 'Hongta', 'Reen', 'Adinan'],   // 📝 รายชื่อผู้ใส่หมายเหตุทีม (2 ต.ค. 2569) — แก้ได้ที่หน้า ตั้งค่า
   includeBranch: true,      // count branch / clinic stock as available
   includePO: false,         // colour is based on on-hand only (conservative). PO shown separately.
   subtractExpiring: false,  // subtract near-expired qty from available stock

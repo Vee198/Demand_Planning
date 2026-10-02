@@ -7,7 +7,7 @@ import { iconFor, categoryOf, CATEGORY_LABEL } from './icons.js';
 
 // เวอร์ชันของโค้ดหน้าเว็บ — โชว์ที่แถบซ้ายล่างและหน้า "ตั้งค่า" เพื่อเช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหนอยู่
 // (8 ก.ย. 2569: เคยเจอเบราว์เซอร์แคช app.js เก่าไว้ ทำให้ดูเหมือนโค้ดใหม่ไม่ทำงาน)
-const APP_BUILD = '2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
+const APP_BUILD = '2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -190,6 +190,25 @@ function orderRound(it, qty) {
   return Math.ceil(q);
 }
 const isAutoPO = it => /^AR/i.test(String(it.class || ''));
+/* 📝 หมายเหตุทีมเปลี่ยนสีได้ (2 ต.ค. 2569) — เจ้าของ: "วิกฤต แต่คุยหลังบ้านแล้วผู้บริหารไม่ให้สั่งเพราะ xxx → ใส่หมายเหตุ → status ไม่วิกฤต เป็นปกติ"
+   กติกา: หมายเหตุ**ล่าสุด**ของ SKU (it.nt จาก /api/items) เลือก status OK หรือ HOLD และ manual_status ตอนนี้ยังตรงกับค่านั้น
+   → สีแดง/ส้ม/เหลือง ถูกปรับเป็นเขียว + จำนวนแนะนำสั่ง = 0 · สีที่ระบบคำนวณเก็บใน r.ovrFrom และโชว์คู่กันเสมอ (ไม่ซ่อน)
+   ถ้าคนเปลี่ยนช่อง "Status ที่ทีมตัดสินใจ" เป็นค่าอื่นทีหลัง = manual_status ไม่ตรง → การยกเว้นหยุดเองทันที */
+const NOTE_ST = { '': 'ไม่เปลี่ยน status (จดไว้เฉยๆ)', OK: '✅ ปกติ — ไม่ต้องสั่ง', HOLD: '⛔ HOLD — ห้ามสั่ง / ชะลอ', PLAN: '🛒 PLAN — ต้องสั่ง', WAIT_PO: '⏳ WAIT_PO — รอของเข้า', AUTO: '↩ กลับไปใช้ status ตามระบบ' };
+const NOTE_OVR = ['OK', 'HOLD'];
+const NOTE_QUICK = ['ผู้บริหารไม่ให้สั่ง', 'ทีม Operation ไม่ให้สั่ง', 'ใช้ของทดแทนตัวอื่น', 'รอเลิกขาย / เลิกใช้', 'Supplier แจ้งของขาดตลาด'];
+const noteAuthors = () => (Array.isArray(S.global?.noteAuthors) && S.global.noteAuthors.length) ? S.global.noteAuthors : ['Vee', 'Hongta', 'Reen', 'Adinan'];
+function teamOvrOf(it, manual) {
+  const nt = it.nt, m = manual === undefined ? it.manual_status : (manual || null);
+  return nt && NOTE_OVR.includes(nt.status) && m === nt.status ? nt : null;
+}
+function applyTeamOvr(it, r, manual) {
+  r.ovr = null;
+  const o = teamOvrOf(it, manual);
+  if (!o || !['red', 'orange', 'yellow'].includes(r.level)) return r;
+  r.ovr = o; r.ovrFrom = r.level; r.ovrQty = r.suggestQty; r.level = 'green'; r.suggestQty = 0; r.suggestValue = 0;
+  return r;
+}
 function recompute() {
   const asOf = S.asOf ? new Date(S.asOf) : new Date();
   S.rows = S.items.map(it => { const r = evaluate(it, it.u, mergeSettings(S.global, it.s), asOf); return { it, r, eff: it.manual_status || r.status, custom: Object.keys(it.s || {}).length > 0 }; });
@@ -209,6 +228,7 @@ function recompute() {
       x.eff = x.it.manual_status || r.status;
     }
   }
+  for (const x of S.rows) applyTeamOvr(x.it, x.r);   // 📝 หมายเหตุทีม (หลังรวมกลุ่มทดแทน — ทีมตัดสินใจทีหลังสุด)
   // --- ABC (share of monthly usage value) × XYZ (CV) tags ---
   const act = S.rows.filter(x => x.r.avg > 0 && x.it.active !== 'INACTIVE');
   const abc = abcClassify(act.map(x => ({ x, v: x.r.avg * (x.it.cost || 0) })), 'v');
@@ -585,7 +605,7 @@ function viewDashboard(el) {
   </div>
   <div class="grid grid-2">
     <div class="card"><h3>🔥 ต้องจัดการก่อน (15 อันดับ) <span class="small muted">เรียงตามมูลค่าการใช้</span></h3><div class="tbl-wrap"><table><thead><tr><th>สถานะ</th><th>SKU</th><th class="num">AVG/ด.</th><th class="num">คงเหลือ</th><th class="num">เหลือใช้</th><th class="num">LT</th><th class="num">แนะนำสั่ง</th></tr></thead><tbody>
-      ${critical.map(x => `<tr class="row" data-key="${x.it.company || 'SLC'}|${x.it.whs}|${x.it.code}"><td>${chip(x.r.level)}</td><td class="name" title="${esc(x.it.name)}"><b>${esc(x.it.code)}</b> <span class="tag">${esc(x.it.whs)}</span>${x.it.note ? ` <span title="ความคิดเห็น: ${esc(x.it.note).slice(0, 160)}">💬</span>` : ''}<br><span class="small muted">${esc(x.it.name)}</span></td><td class="num">${fmt(x.r.avg)}</td><td class="num">${fmt(x.r.available)}${x.r.po ? `<br><span class="small tag-po tag">+PO ${fmt(x.r.po)}</span>` : ''}</td><td class="num">${x.r.covDays === null ? '∞' : fmt(x.r.covDays) + ' วัน'}</td><td class="num">${x.r.lt} วัน</td><td class="num"><b>${fmt(x.r.suggestQty)}</b> ${esc(x.it.uom)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">ไม่มีรายการวิกฤต 🎉</td></tr>'}
+      ${critical.map(x => `<tr class="row" data-key="${x.it.company || 'SLC'}|${x.it.whs}|${x.it.code}"><td>${chip(x.r.level)}</td><td class="name" title="${esc(x.it.name)}"><b>${esc(x.it.code)}</b> <span class="tag">${esc(x.it.whs)}</span>${x.it.note ? ` <span title="ความคิดเห็น: ${esc(x.it.note).slice(0, 160)}">💬</span>` : ''}${x.it.nt ? ` <span title="หมายเหตุทีมล่าสุด (${esc(x.it.nt.author)} · ${fmtDate(x.it.nt.at)}): ${esc(x.it.nt.text).slice(0, 160)}">📝</span>` : ''}<br><span class="small muted">${esc(x.it.name)}</span></td><td class="num">${fmt(x.r.avg)}</td><td class="num">${fmt(x.r.available)}${x.r.po ? `<br><span class="small tag-po tag">+PO ${fmt(x.r.po)}</span>` : ''}</td><td class="num">${x.r.covDays === null ? '∞' : fmt(x.r.covDays) + ' วัน'}</td><td class="num">${x.r.lt} วัน</td><td class="num"><b>${fmt(x.r.suggestQty)}</b> ${esc(x.it.uom)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">ไม่มีรายการวิกฤต 🎉</td></tr>'}
     </tbody></table></div></div>
     <div style="display:grid;gap:14px">
       <div class="card"><h3>สถานะแยกตาม Class</h3><div class="chart-box" style="height:260px"><canvas id="chClass"></canvas></div>
@@ -668,7 +688,7 @@ const COLS = [
   { key: 'img', label: '', get: x => x.it.has_img ? 0 : 1, render: x => `<span class="row-icon" title="${esc(CATEGORY_LABEL[categoryOf(x.it.name, x.it.class)])}${x.it.has_img ? ' · มีรูปจริง' : ''}">${iconFor(x.it.name, x.it.class)}${x.it.has_img ? '<i class="has-img">📷</i>' : ''}</span>` },
   { key: 'co', label: 'บริษัท', get: x => x.it.company || 'SLC', render: x => `<span class="tag tag-co">${esc(COMPANY_LBL[x.it.company] || x.it.company || 'SLC')}</span>`, title: 'บริษัทเจ้าของสต็อกแถวนี้ — มาจาก Odoo (5 บริษัท) หรือจากไฟล์ Master ถ้านำเข้าด้วยไฟล์' },
   { key: 'whs', label: 'WHS', get: x => x.it.whs, render: x => `<span class="tag">${esc(x.it.whs)}</span>` },
-  { key: 'code', label: 'SKU / ชื่อ', get: x => x.it.code, render: x => `<b>${esc(x.it.code)}</b>${x.custom ? ' <span title="มีการตั้งค่าเฉพาะ SKU นี้">✎</span>' : ''}${x.it.has_img ? ' <span title="มีรูปสินค้า">📷</span>' : ''}${x.it.note ? ` <span title="ความคิดเห็น: ${esc(x.it.note).slice(0, 160)}">💬</span>` : ''}<br><span class="small muted" title="${esc(descOf(x.it))}">${esc(x.it.name)}</span>`, cls: 'name' },
+  { key: 'code', label: 'SKU / ชื่อ', get: x => x.it.code, render: x => `<b>${esc(x.it.code)}</b>${x.custom ? ' <span title="มีการตั้งค่าเฉพาะ SKU นี้">✎</span>' : ''}${x.it.has_img ? ' <span title="มีรูปสินค้า">📷</span>' : ''}${x.it.note ? ` <span title="ความคิดเห็น: ${esc(x.it.note).slice(0, 160)}">💬</span>` : ''}${x.it.nt ? ` <span title="หมายเหตุทีมล่าสุด (${esc(x.it.nt.author)} · ${fmtDate(x.it.nt.at)}): ${esc(x.it.nt.text).slice(0, 160)}">📝</span>` : ''}<br><span class="small muted" title="${esc(descOf(x.it))}">${esc(x.it.name)}</span>`, cls: 'name' },
   { key: 'class', mHide: true, label: 'Class', get: x => x.it.class, render: x => `${esc(x.it.class)}${isAutoPO(x.it) ? ' <span class="tag tag-po" title="Auto PO — Odoo สั่งเองตาม reordering rule">auto</span>' : ''}` },
   { key: 'trend', label: '12 เดือน', get: x => x.r.stats.trendPct, render: x => `${sparkline(x.it.u)}<span class="small tr-${x.r.stats.trend}">${TREND_ICON[x.r.stats.trend]} ${x.r.stats.trendPct > 0 ? '+' : ''}${fmt(x.r.stats.trendPct)}%${x.r.stats.spike === 'spike' ? ' ⚡' : x.r.stats.spike === 'drop' ? ' ▽' : ''}</span>` },
   { key: 'avg', label: 'AVG/ด.', num: true, get: x => x.r.avg, render: x => { const g = usageGap(x.r); return fmt(x.r.avg, 1) + (g.avgGap ? ` <span class="tr-down" title="ของในคลังหลัก (SOH WHS ไม่นับสาขา/PHM) = ${fmt(g.soh)} น้อยกว่าการใช้เฉลี่ยต่อเดือน ${fmt(x.r.avg, 1)} — ไม่พอใช้ 1 เดือน">📦</span>` : g.maxGap ? ` <span class="muted" title="ของในคลังหลัก (SOH WHS) = ${fmt(g.soh)} พอสำหรับเดือนปกติ แต่ไม่พอถ้าเจอเดือนที่ใช้เยอะสุด (MAX ${fmt(x.r.stats.max)})">📦</span>` : ''); }, title: 'ค่าเฉลี่ยการใช้ต่อเดือน · 📦 = ของในคลังหลักน้อยกว่าการใช้ (แดง = ไม่พอแม้แต่เดือนปกติ)' },
@@ -1262,6 +1282,7 @@ function openDrawer(key) {
   <div class="card" style="margin-top:12px" id="drSubs"></div>
   </div>
   <div class="dcol">
+  <div class="card note-card" style="margin-top:12px" id="drNotes"><h3>📝 หมายเหตุทีม <span class="small muted">(ใส่วันที่ + ชื่อผู้ใส่ · เลือกเปลี่ยน status ได้)</span></h3><div class="small muted">กำลังโหลด…</div></div>
   ${masterCard(it)}
   <form id="drForm">
   <div class="card comment-card" style="margin-top:12px"><h3>💬 ความคิดเห็น / เหตุผลพิเศษ</h3>
@@ -1310,6 +1331,7 @@ function openDrawer(key) {
   const preview = () => {
     const cfg = mergeSettings(S.global, readForm());
     const r = evaluate(it, it.u, cfg, S.asOf ? new Date(S.asOf) : new Date());
+    applyTeamOvr(it, r, form.manual_status.value || null);
     renderSummary(it, r, form.manual_status.value);
     drawProjection(it, r, cfg, +form.whatif.value || 0);
     $('#drAuto').textContent = STATUS_LABEL[r.status] || r.status;
@@ -1327,6 +1349,7 @@ function openDrawer(key) {
   loadMedia(it);
   renderSubs(row);
   renderLots(it, coPath, whs, code);
+  renderNotes(it, coPath, whs, code, key);
   renderBranchCard(it, coPath, whs, code);
   renderCompCard(it);
   api(`/api/items/${coPath}/${whs}/${code}/logs`).then(logs => { $('#drLogs').innerHTML = logs.length ? logs.map(l => `<div>${fmtDate(l.ts)} ${new Date(l.ts).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} · <b>${esc(l.team)}</b> · ${esc(l.action)} · <code>${esc(l.detail).slice(0, 160)}</code></div>`).join('') : 'ยังไม่เคยแก้ไข'; }).catch(() => {});
@@ -1464,51 +1487,185 @@ async function loadSkuPrices(it) {
 /** ราคาที่ใช้คูณ: เฉลี่ยจาก PO ถ้ามี → ไม่มีใช้ต้นทุนในระบบ → ไม่มีเลย = null (บอกที่มาเสมอ) */
 function avgPxOf(it) {
   const px = S.px[`${it.company || 'SLC'}|${it.code}`];
-  if (px && px.st) return { px: px.st.avg, src: 'po', st: px.st, meta: px.meta };
+  if (px && px.st) return { px: px.st.avg, src: 'po', st: px.st, meta: px.meta, lines: px.lines };
   if (+it.cost > 0) return { px: +it.cost, src: 'cost', st: null, loaded: !!px };
   return { px: null, src: null, st: null, loaded: !!px };
 }
 function fillPxFacts(it, r) {
   const a = $('#drPxAvg'), b = $('#drPxVal'); if (!a || !b) return;
+  const cMax = $('#drPxMax'), cMin = $('#drPxMin'), cMode = $('#drPxMode');
   const p = avgPxOf(it); const q = r ? r.suggestQty : 0;
+  const poRef = l => l ? `<b>${esc(l.po || '–')}</b> · ${fmtDate(l.d)}${l.partner ? ` · ${esc(l.partner)}` : ''}` : '';
+  // 💵 สถิติราคา 4 การ์ด (2 ต.ค. 2569 เจ้าของขอ: Mean / Max / Min / Mode + เลข PO อ้างอิง) — กดการ์ดไหนก็ได้เพื่อดูประวัติรายใบ
   if (p.src === 'po') {
     const st = p.st, t = PX_TREND[st.trend.k] || PX_TREND.one;
-    a.innerHTML = `<div class="l">ราคาซื้อเฉลี่ย/หน่วย <span class="small muted">(PO)</span></div><div class="v">${fmtPx(st.avg)}</div><div class="s">${fmt(st.n)} ใบ · ${fmtDate(st.firstD)}–${fmtDate(st.lastD)} · ล่าสุด ${fmtPx(st.last)} <span class="${t[1]}">${t[0]}${st.trend.pct !== null ? ` ${st.trend.pct > 0 ? '+' : ''}${fmt(st.trend.pct * 100, 1)}%` : ''}</span>${+it.cost > 0 && Math.abs(st.avg / +it.cost - 1) >= 0.05 ? ` · <span class="${st.avg > +it.cost ? 'tr-down' : 'tr-up'}">${st.avg > +it.cost ? '+' : ''}${fmt((st.avg / +it.cost - 1) * 100, 0)}% vs ต้นทุนในระบบ</span>` : ''}</div>`;
-    a.title = `เฉลี่ยธรรมดาต่อใบจากบรรทัด PO ที่ยืนยันแล้ว (ต่อ 1 ${it.uom || 'หน่วย'} ไม่รวม VAT) · มัธยฐาน ${fmtPx(st.median)} · สูงสุด ${fmtPx(st.max)} · ต่ำสุด ${fmtPx(st.min)} · ดูรายใบได้ที่แท็บผู้ขาย`;
-  } else if (p.src === 'cost') {
-    a.innerHTML = `<div class="l">ราคาซื้อเฉลี่ย/หน่วย</div><div class="v">${fmtPx(p.px)}</div><div class="s">${p.loaded ? 'ไม่มีบรรทัด PO 12 เดือน' : 'กำลังโหลด PO…'} · ใช้ต้นทุนในระบบ ${costSrcTag(it)}</div>`;
-    a.title = 'ยังไม่มีราคาจาก PO ของสินค้านี้ในรอบ 12 เดือน จึงแสดงต้นทุนต่อหน่วยที่ระบบใช้ (items.cost) แทน';
+    a.innerHTML = `<div class="l">ราคาเฉลี่ย (Mean)/หน่วย <span class="small muted">PO</span></div><div class="v">${fmtPx(st.avg)}</div><div class="s">${fmt(st.n)} ใบ · ${fmtDate(st.firstD)}–${fmtDate(st.lastD)} · ล่าสุด ${fmtPx(st.last)} (${esc(st.lastPo || '–')}) <span class="${t[1]}">${t[0]}${st.trend.pct !== null ? ` ${st.trend.pct > 0 ? '+' : ''}${fmt(st.trend.pct * 100, 1)}%` : ''}</span>${+it.cost > 0 && Math.abs(st.avg / +it.cost - 1) >= 0.05 ? ` · <span class="${st.avg > +it.cost ? 'tr-down' : 'tr-up'}">${st.avg > +it.cost ? '+' : ''}${fmt((st.avg / +it.cost - 1) * 100, 0)}% vs ต้นทุนในระบบ</span>` : ''}</div>`;
+    a.title = `เฉลี่ยธรรมดาต่อใบจากบรรทัด PO ที่ยืนยันแล้ว (ต่อ 1 ${it.uom || 'หน่วย'} ไม่รวม VAT) · มัธยฐาน ${fmtPx(st.median)} · คลิกเพื่อดูทุกใบ`;
+    if (cMax) cMax.innerHTML = `<div class="l">ราคาสูงสุด (Max)</div><div class="v">${fmtPx(st.max)}</div><div class="s">${poRef(st.maxL)}${st.avg > 0 ? ` · ${st.max >= st.avg ? '+' : ''}${fmt((st.max / st.avg - 1) * 100, 0)}% จากเฉลี่ย` : ''}</div>`;
+    if (cMin) cMin.innerHTML = `<div class="l">ราคาต่ำสุด (Min)</div><div class="v">${fmtPx(st.min)}</div><div class="s">${poRef(st.minL)}${st.avg > 0 ? ` · ${fmt((st.min / st.avg - 1) * 100, 0)}% จากเฉลี่ย` : ''}</div>`;
+    if (cMode) cMode.innerHTML = st.mode
+      ? `<div class="l">ราคาที่ซื้อบ่อยสุด (Mode)</div><div class="v">${fmtPx(st.mode.v)}</div><div class="s">ซ้ำ ${fmt(st.mode.n)} จาก ${fmt(st.n)} ใบ · ${st.mode.pos.slice(0, 4).map(x => `<b>${esc(x)}</b>`).join(', ')}${st.mode.pos.length > 4 ? ` +${st.mode.pos.length - 4}` : ''}</div>`
+      : `<div class="l">ราคาที่ซื้อบ่อยสุด (Mode)</div><div class="v muted">–</div><div class="s">${st.n > 1 ? `ราคาไม่ซ้ำกันเลยทั้ง ${fmt(st.n)} ใบ` : 'มี PO ใบเดียว'} · ใบล่าสุด <b>${esc(st.lastPo || '–')}</b></div>`;
+    const sp = { mine: p.lines || [], others: [], use: p.lines || [], foreign: false };
+    for (const el of [a, cMax, cMin, cMode]) if (el) { el.style.cursor = 'pointer'; el.onclick = () => priceHistoryDialog(it, sp, it.supplier || ''); }
   } else {
-    a.innerHTML = `<div class="l">ราคาซื้อเฉลี่ย/หน่วย</div><div class="v muted">–</div><div class="s">${p.loaded ? 'ไม่มี PO และไม่มีต้นทุนในระบบ' : 'กำลังโหลด…'}</div>`;
-    a.title = '';
+    const msg = p.loaded ? 'ไม่มีบรรทัด PO ใน 12 เดือน' : 'กำลังโหลด PO…';
+    if (p.src === 'cost') {
+      a.innerHTML = `<div class="l">ราคาเฉลี่ย (Mean)/หน่วย</div><div class="v">${fmtPx(p.px)}</div><div class="s">${msg} · ใช้ต้นทุนในระบบ ${costSrcTag(it)}</div>`;
+      a.title = 'ยังไม่มีราคาจาก PO ของสินค้านี้ในรอบ 12 เดือน จึงแสดงต้นทุนต่อหน่วยที่ระบบใช้ (items.cost) แทน';
+    } else {
+      a.innerHTML = `<div class="l">ราคาเฉลี่ย (Mean)/หน่วย</div><div class="v muted">–</div><div class="s">${p.loaded ? 'ไม่มี PO และไม่มีต้นทุนในระบบ' : 'กำลังโหลด…'}</div>`;
+      a.title = '';
+    }
+    for (const [el, l] of [[cMax, 'ราคาสูงสุด (Max)'], [cMin, 'ราคาต่ำสุด (Min)'], [cMode, 'ราคาที่ซื้อบ่อยสุด (Mode)']]) if (el) { el.innerHTML = `<div class="l">${l}</div><div class="v muted">–</div><div class="s">${msg}</div>`; el.onclick = null; el.style.cursor = ''; }
   }
   const val = p.px !== null && q > 0 ? q * p.px : null;
   let aiLine = '';
-  if (it.fc_next !== null && it.fc_next !== undefined && p.px !== null) { try { const ai = aiEval(it); if (ai && ai.suggestQty > 0 && ai.suggestQty !== q) aiLine = ` · AI แนะนำ ${fmt(ai.suggestQty)} → <b>${fmtBaht(ai.suggestQty * p.px)}</b>`; } catch { /* ไม่มีค่าพยากรณ์ */ } }
-  b.innerHTML = `<div class="l">มูลค่าที่แนะนำสั่ง</div><div class="v" style="color:${val ? 'var(--critical)' : 'inherit'}">${val === null ? (q > 0 ? '–' : '฿0') : fmtBaht(val)}</div><div class="s">${q > 0 ? `${fmt(q)} ${esc(it.uom || '')} × ${p.px !== null ? fmtPx(p.px) : '?'}${p.src === 'po' ? ' (เฉลี่ย PO)' : p.src === 'cost' ? ' (ต้นทุนในระบบ)' : ''}` : 'ยังไม่ถึงจุดสั่ง'}${aiLine}</div>`;
-  b.title = 'จำนวนแนะนำสั่ง (ช่องซ้าย — จาก evaluate() ปัด MOQ/ทวีคูณแล้ว) × ราคาซื้อเฉลี่ยต่อหน่วย';
+  if (it.fc_next !== null && it.fc_next !== undefined && p.px !== null && !(r && r.ovr)) { try { const ai = aiEval(it); if (ai && ai.suggestQty > 0 && ai.suggestQty !== q) aiLine = ` · AI แนะนำ ${fmt(ai.suggestQty)} → <b>${fmtBaht(ai.suggestQty * p.px)}</b>`; } catch { /* ไม่มีค่าพยากรณ์ */ } }
+  b.innerHTML = `<div class="l">มูลค่าที่แนะนำสั่ง</div><div class="v" style="color:${val ? 'var(--critical)' : 'inherit'}">${val === null ? (q > 0 ? '–' : '฿0') : fmtBaht(val)}</div><div class="s">${q > 0 ? `${fmt(q)} ${esc(it.uom || '')} × ${p.px !== null ? fmtPx(p.px) : '?'}${p.src === 'po' ? ' (เฉลี่ย PO)' : p.src === 'cost' ? ' (ต้นทุนในระบบ)' : ''}` : (r && r.ovr ? 'ทีมยกเว้นด้วยหมายเหตุ' : 'ยังไม่ถึงจุดสั่ง')}${aiLine}</div>`;
+  b.title = 'จำนวนแนะนำสั่ง (จาก evaluate() ปัด MOQ/ทวีคูณแล้ว) × ราคาซื้อเฉลี่ยต่อหน่วย';
 }
 function renderSummary(it, r, manual) {
   S.drLastR = r;
   const eff = manual || r.status;
-  const reason = r.avg <= 0 ? 'ไม่มีการใช้ในช่วงที่ดู' : r.level === 'red' ? `คงเหลือใช้ได้ ${r.covDays} วัน น้อยกว่า Lead time ${r.lt} วัน — ถ้าสั่งวันนี้ของก็มาไม่ทัน` : r.level === 'orange' ? `คงเหลือใช้ได้ ${r.covDays} วัน ต่ำกว่า LT ${r.lt} + safety ${r.safetyDays} = ${r.orangeDays} วัน` : r.level === 'yellow' ? `ใกล้ถึงจุดสั่ง — เหลือ ${r.covDays} วัน (เกณฑ์เขียว ${r.yellowDays} วัน)` : r.level === 'blue' ? `สต็อกเกินเพดาน ${S.global.maxMonths} เดือน — ชะลอการสั่ง` : `พอใช้ ${r.covDays} วัน ครอบคลุม LT + safety + รอบสั่ง (${r.yellowDays} วัน)`;
+  const lvlTxt = lv => esc(LEVELS[lv]?.label || lv);
+  const why = lv => r.avg <= 0 ? 'ไม่มีการใช้ในช่วงที่ดู' : lv === 'red' ? `คงเหลือใช้ได้ ${r.covDays} วัน น้อยกว่า Lead time ${r.lt} วัน — ถ้าสั่งวันนี้ของก็มาไม่ทัน` : lv === 'orange' ? `คงเหลือใช้ได้ ${r.covDays} วัน ต่ำกว่า LT ${r.lt} + safety ${r.safetyDays} = ${r.orangeDays} วัน` : lv === 'yellow' ? `ใกล้ถึงจุดสั่ง — เหลือ ${r.covDays} วัน (เกณฑ์เขียว ${r.yellowDays} วัน)` : lv === 'blue' ? `สต็อกเกินเพดาน ${S.global.maxMonths} เดือน — ชะลอการสั่ง` : `พอใช้ ${r.covDays} วัน ครอบคลุม LT + safety + รอบสั่ง (${r.yellowDays} วัน)`;
+  // 📝 ทีมยกเว้นด้วยหมายเหตุ → บอกทั้งสิ่งที่ทีมตัดสินใจ และสิ่งที่ระบบคำนวณได้ (ห้ามซ่อนตัวเลขระบบ)
+  const reason = r.ovr
+    ? `ทีมตัดสินใจแล้วจากหมายเหตุ — “${esc(r.ovr.text)}” · <b>${esc(r.ovr.author)}</b> ${fmtDate(r.ovr.at)}<br><span class="small">ระบบคำนวณได้ ${chip(r.ovrFrom)} ${esc(why(r.ovrFrom))}${r.ovrQty ? ` · ระบบแนะนำสั่ง ${fmt(r.ovrQty)} ${esc(it.uom || '')}` : ''}</span>`
+    : esc(why(r.level));
+  // พร้อมใช้: แยกคลัง (EKW/TLH) กับสาขา (Branch + TLH-Branch + PHM) — ตัวเดียวกับ calc.js (sohMain / sohBranch)
+  const cfgNow = mergeSettings(S.global, it.s);
+  const mainLbl = it.whs === 'TLH' ? 'คลัง TLH' : it.whs === 'EKW' ? 'คลัง EKW' : 'คลัง';
+  const st = r.stats || {};
+  const sdLo = Math.max(0, (st.mean ?? r.avg) - (st.std ?? 0)), sdHi = (st.mean ?? r.avg) + (st.std ?? 0);
+  const moqV = num0(it.moq);
   $('#drSummary').innerHTML = `
-    <div class="callout ${r.level === 'green' ? 'ok' : r.level === 'red' ? 'crit' : r.level === 'orange' || r.level === 'yellow' ? 'warn' : ''}">${chip(r.level)} &nbsp;<b>${esc(STATUS_LABEL[eff] || eff)}</b>${manual ? ' <span class="small">(ทีมกำหนดเอง)</span>' : ''} — ${esc(reason)}
+    <div class="callout ${r.ovr ? 'ok' : r.level === 'green' ? 'ok' : r.level === 'red' ? 'crit' : r.level === 'orange' || r.level === 'yellow' ? 'warn' : ''}">${chip(r.level, r.ovr ? 'ปกติ (ทีมยกเว้น)' : undefined)} &nbsp;<b>${esc(STATUS_LABEL[eff] || eff)}</b>${manual ? ' <span class="small">(ทีมกำหนดเอง)</span>' : ''} — ${reason}
       ${r.po > 0 ? `<br>มี PO ค้าง ${fmt(r.po)} → เมื่อของมาจะใช้ได้ ${fmt(r.covDaysPO)} วัน ${chip(r.levelPO)}` : ''}
 </div>
     <div class="facts">
-      <div class="fact"><div class="l">ใช้เฉลี่ย/เดือน</div><div class="v">${fmt(r.avg, 1)}</div><div class="s">${fmt(r.daily, 2)}/วัน · ${mergeSettings(S.global, it.s).avgWindow} เดือนล่าสุด</div></div>
-      <div class="fact"><div class="l">พร้อมใช้ (+PO)</div><div class="v">${fmt(r.available)} <span class="small muted">+${fmt(r.po)}</span></div><div class="s">มูลค่า ${fmtBaht(r.value)}</div></div>
+      <div class="fact"><div class="l">ใช้เฉลี่ย/เดือน</div><div class="v">${fmt(r.avg, 1)}</div><div class="s">${fmt(r.daily, 2)}/วัน · ${cfgNow.avgWindow} เดือนล่าสุด</div></div>
+      <div class="fact" id="drAvail"><div class="l">พร้อมใช้ (+PO)</div><div class="v">${fmt(r.available)} <span class="small muted">+${fmt(r.po)}</span></div><div class="s"><span title="${esc(mainLbl)} = SOH คลังหลัก (Odoo)">🏭 ${esc(mainLbl)} <b>${fmt(r.sohMain)}</b></span> · <span title="สาขา = Branch + TLH-Branch + PHM${cfgNow.includeBranch ? '' : ' — ตอนนี้ตั้งค่าไม่นับเป็นของพร้อมใช้'}">🏬 สาขา <b style="${r.sohBranch > 0 ? 'color:var(--critical)' : ''}">${fmt(r.sohBranch)}</b>${cfgNow.includeBranch ? '' : ' (ไม่นับ)'}</span><br>มูลค่า ${fmtBaht(r.value)}</div></div>
       <div class="fact"><div class="l">เหลือใช้</div><div class="v">${r.covDays === null ? '∞' : fmt(r.covDays) + ' วัน'}</div><div class="s">≈ ${fmt(r.covMonths, 1)} เดือน · หมด ${fmtDate(r.runOut)}</div></div>
-      <div class="fact"><div class="l">ควรสั่งภายใน</div><div class="v">${r.daysToROP === null ? '–' : r.daysToROP <= 0 ? 'วันนี้!' : fmt(r.daysToROP) + ' วัน'}</div><div class="s">${fmtDate(r.orderBy)}</div></div>
+      <div class="fact"><div class="l">ควรสั่งภายใน</div><div class="v">${r.ovr ? '–' : r.daysToROP === null ? '–' : r.daysToROP <= 0 ? 'วันนี้!' : fmt(r.daysToROP) + ' วัน'}</div><div class="s">${r.ovr ? 'ทีมยกเว้นด้วยหมายเหตุ' : fmtDate(r.orderBy)}</div></div>
       <div class="fact"><div class="l">ROP (จุดสั่ง)</div><div class="v">${fmt(r.rop)}</div><div class="s">= ${fmt(r.daily, 2)} × LT ${r.lt} + SS ${fmt(r.safety)}</div></div>
       <div class="fact"><div class="l">Order-up-to</div><div class="v">${fmt(r.orderUpTo)}</div><div class="s">LT + รอบสั่ง + safety</div></div>
-      <div class="fact"><div class="l">แนะนำสั่ง</div><div class="v" style="color:${r.suggestQty ? 'var(--critical)' : 'inherit'}">${fmt(r.suggestQty)} ${esc(it.uom)}</div><div class="s">${packText(it, r.suggestQty) ? `<b>${packText(it, r.suggestQty)}</b> · ` : ''}${r.suggestValue ? fmtBaht(r.suggestValue) : ''} ${r.capped ? '· ติดเพดาน' : ''} ${r.minToGreen && r.minToGreen !== r.suggestQty ? `· ขั้นต่ำให้เขียว ${fmt(r.minToGreen)}` : ''}</div></div>
+      <div class="fact"><div class="l">แนะนำสั่ง</div><div class="v" style="color:${r.suggestQty ? 'var(--critical)' : 'inherit'}">${fmt(r.suggestQty)} ${esc(it.uom)}</div><div class="s">${r.ovr ? `ทีมยกเว้น (ระบบว่า ${fmt(r.ovrQty)})` : `${packText(it, r.suggestQty) ? `<b>${packText(it, r.suggestQty)}</b> · ` : ''}${r.suggestValue ? fmtBaht(r.suggestValue) : ''} ${r.capped ? '· ติดเพดาน' : ''} ${r.minToGreen && r.minToGreen !== r.suggestQty ? `· ขั้นต่ำให้เขียว ${fmt(r.minToGreen)}` : ''}`}</div></div>
       <div class="fact"><div class="l">รูปแบบการใช้</div><div class="v small" style="font-size:13px">${esc(PATTERN_LABEL[r.stats.pattern])}</div><div class="s">CV ${fmt(r.stats.cv, 2)} · ${TREND_ICON[r.stats.trend]} ${r.stats.trendPct > 0 ? '+' : ''}${r.stats.trendPct}% ${SPIKE_LABEL[r.stats.spike]}</div></div>
-      <div class="fact" id="drPxAvg"></div>
+      <div class="fact" title="ส่วนเบี่ยงเบนมาตรฐานของยอดใช้รายเดือน (ช่วงเดียวกับที่คิด AVG) — ยิ่งสูงยิ่งแกว่ง · ตัวเดียวกับที่ใช้คิด Safety แบบสถิติ (z × σ × √LT)"><div class="l">Standard deviation (SD)</div><div class="v">${fmt(st.std, 1)} <span class="small muted">/เดือน</span></div><div class="s">ปกติใช้ราว ${fmt(sdLo, 1)}–${fmt(sdHi, 1)}/เดือน (AVG ± 1 SD) · CV ${fmt(st.cv, 2)}</div></div>
+      <div class="fact" id="drAiAcc"><div class="l">🎯 ความแม่นของ AI</div><div class="v muted">…</div><div class="s">กำลังโหลดผลทดสอบย้อนหลัง</div></div>
+      <div class="fact" id="drMoq" title="MOQ = จำนวนสั่งซื้อขั้นต่ำต่อครั้ง · จำนวนแนะนำสั่งจะถูกปัดขึ้นให้ไม่ต่ำกว่านี้ (ค่าเดียวกับช่อง MOQ ในการ์ดข้อมูลหลัก)"><div class="l">MOQ (สั่งขั้นต่ำ)</div>
+        ${isPlanner() ? `<div class="v" style="display:flex;gap:6px;align-items:center"><input type="number" min="0" id="drMoqIn" value="${moqV || ''}" placeholder="–" style="width:90px;font-size:18px;font-weight:700;padding:2px 6px"><button type="button" class="btn btn-sm btn-primary" id="drMoqSave">บันทึก</button></div>` : `<div class="v">${moqV ? fmt(moqV) : '–'}</div>`}
+        <div class="s">${moqV ? `${esc(it.uom || '')} · แนะนำสั่งปัดขึ้นเป็นอย่างน้อย ${fmt(moqV)}` : 'ยังไม่ได้ตั้ง — ใส่ตัวเลขแล้วกดบันทึก'}${num0(it.mult) > 1 ? ` · ทวีคูณ ${fmt(it.mult)}` : ''}</div></div>
       <div class="fact" id="drPxVal"></div>
+      <div class="fact px-fact" id="drPxAvg"></div>
+      <div class="fact px-fact" id="drPxMax"></div>
+      <div class="fact px-fact" id="drPxMin"></div>
+      <div class="fact px-fact" id="drPxMode"></div>
     </div>`;
   fillPxFacts(it, r);
+  fillAiAcc(it);
+  bindMoqFact(it);
+}
+// MOQ บนการ์ดสรุป → PUT /fields {moq} ตัวเดียวกับการ์ด "ข้อมูลหลัก" (TEAM_FIELDS) · บันทึกแล้วเปิด drawer ใหม่ให้ทุกตัวเลขคิดใหม่
+function bindMoqFact(it) {
+  const btn = $('#drMoqSave'), inp = $('#drMoqIn'); if (!btn || !inp) return;
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); btn.click(); } };
+  btn.onclick = async () => {
+    const raw = inp.value.trim(); const v = raw === '' ? null : +raw;
+    if (v !== null && (!isFinite(v) || v < 0)) return toast('MOQ ต้องเป็นตัวเลข 0 ขึ้นไป');
+    if ((v || 0) === num0(it.moq)) return toast('MOQ เท่าเดิม');
+    btn.disabled = true;
+    try {
+      await api(`/api/items/${encodeURIComponent(it.company || 'SLC')}/${it.whs}/${it.code}/fields`, { method: 'PUT', body: { fields: { moq: v } } });
+      it.moq = v; recompute(); toast(`บันทึก MOQ ${v === null ? '(ล้าง)' : fmt(v)} แล้ว ✓ — คำนวณใหม่แล้ว`);
+      const k = S.drKey; route(); if (k) openDrawer(k);
+    } catch (e) { toast('บันทึก MOQ ไม่สำเร็จ: ' + e.message); btn.disabled = false; }
+  };
+}
+// 📝 หมายเหตุทีม (2 ต.ค. 2569) — ประวัติรายการ (ไม่ทับกัน) · วันที่ = เวลาที่บันทึก · ผู้ใส่เลือกจากรายชื่อ (ตั้งค่า → noteAuthors)
+//   เลือก status มากับหมายเหตุได้ → เซิร์ฟเวอร์เขียน manual_status ให้ · OK/HOLD = ปรับสีเป็นปกติ (applyTeamOvr)
+async function renderNotes(it, coPath, whs, code, key) {
+  const box = $('#drNotes'); if (!box) return;
+  const head = '<h3>📝 หมายเหตุทีม <span class="small muted">(ใส่วันที่ + ชื่อผู้ใส่ · เลือกเปลี่ยน status ได้)</span></h3>';
+  let rows = [];
+  try { rows = await api(`/api/items/${coPath}/${whs}/${code}/notes`); } catch (e) { box.innerHTML = head + `<div class="small muted">โหลดหมายเหตุไม่ได้: ${esc(e.message)}</div>`; return; }
+  if (S.drKey !== key || !$('#drNotes')) return;
+  let lastAuthor = ''; try { lastAuthor = localStorage.getItem('dp-note-author') || ''; } catch {}
+  const authors = noteAuthors();
+  const ovr = teamOvrOf(it);
+  const stTag = st => st ? `<span class="tag ${NOTE_OVR.includes(st) ? 'tag-po' : st === 'AUTO' ? '' : 'tag-warn'}">${esc(NOTE_ST[st] || st)}</span>` : '';
+  const list = rows.length ? rows.map((n, i) => `<div class="note-row${i === 0 ? ' latest' : ''}">
+      <div class="note-meta"><b>${esc(n.author)}</b> · ${fmtDate(n.created_at)} ${new Date(n.created_at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} ${stTag(n.status)}${i === 0 ? ' <span class="small muted">ล่าสุด</span>' : ''}
+        ${isPlanner() ? `<button type="button" class="btn btn-sm btn-ghost note-del" data-id="${n.id}" title="ลบหมายเหตุนี้ (ข้อความเดิมยังอยู่ใน log)" style="float:right;padding:0 6px">✕</button>` : ''}</div>
+      <div class="note-text">${esc(n.text)}</div></div>`).join('') : '<div class="small muted">ยังไม่มีหมายเหตุ</div>';
+  box.innerHTML = head + `
+    ${ovr ? `<div class="callout ok" style="margin:0 0 8px">✎ ตอนนี้ SKU นี้ <b>${esc(NOTE_ST[ovr.status])}</b> ตามหมายเหตุของ <b>${esc(ovr.author)}</b> — สีที่ระบบคำนวณยังดูได้ที่กล่องด้านบน · จะยกเลิก เลือก “${esc(NOTE_ST.AUTO)}” แล้วบันทึกหมายเหตุใหม่</div>` : ''}
+    ${isPlanner() ? `<div class="note-form">
+      <div class="form" style="grid-template-columns:1fr 1.4fr">
+        <label><span>ผู้ใส่หมายเหตุ</span><select id="ntAuthor"><option value="">— เลือกชื่อ —</option>${authors.map(a => `<option ${a === lastAuthor ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
+        <label><span>เปลี่ยน Status เป็น</span><select id="ntStatus">${Object.entries(NOTE_ST).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label>
+      </div>
+      <div class="note-quick">${NOTE_QUICK.map(q => `<button type="button" class="chip-btn" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+      <textarea id="ntText" rows="2" maxlength="1000" style="width:100%;resize:vertical" placeholder="เช่น วิกฤต แต่ผู้บริหารไม่ให้สั่ง เพราะจะเปลี่ยนไปใช้ยี่ห้ออื่น"></textarea>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="small muted" style="margin-right:auto">วันที่ = เวลาที่กดบันทึก · ✅ ปกติ / ⛔ HOLD = เปลี่ยนสีเป็นปกติและไม่เสนอซื้อ</span><button type="button" class="btn btn-primary btn-sm" id="ntSave">💾 บันทึกหมายเหตุ</button></div>
+    </div>` : '<div class="viewer-note" style="margin-bottom:8px">ทีมของคุณดูได้อย่างเดียว</div>'}
+    <div class="note-list">${list}</div>`;
+  if (!isPlanner()) return;
+  box.querySelectorAll('.chip-btn').forEach(b => b.onclick = () => { const t = $('#ntText'); t.value = t.value ? `${t.value.trim()} · ${b.dataset.q}` : b.dataset.q; t.focus(); });
+  $('#ntSave').onclick = async () => {
+    const author = $('#ntAuthor').value, status = $('#ntStatus').value, text = $('#ntText').value.trim();
+    if (!author) return toast('เลือกชื่อผู้ใส่หมายเหตุก่อน');
+    if (!text) return toast('พิมพ์หมายเหตุก่อนบันทึก');
+    $('#ntSave').disabled = true;
+    try {
+      const res = await api(`/api/items/${coPath}/${whs}/${code}/notes`, { method: 'POST', body: { author, text, status } });
+      try { localStorage.setItem('dp-note-author', author); } catch {}
+      it.nt = { id: res.id, author, text, status, at: res.created_at, n: (it.nt?.n || 0) + 1 };
+      if (status) it.manual_status = res.manual_status ?? null;
+      recompute();
+      const r2 = S.rows.find(x => x.it === it)?.r;
+      toast(r2?.ovr ? `บันทึกแล้ว ✓ — สถานะเป็น “ปกติ (ทีมยกเว้น)” (ระบบคำนวณได้ ${LEVELS[r2.ovrFrom]?.label || r2.ovrFrom})` : 'บันทึกหมายเหตุแล้ว ✓');
+      route(); openDrawer(key);
+    } catch (e) { toast('บันทึกไม่สำเร็จ: ' + e.message); $('#ntSave').disabled = false; }
+  };
+  box.querySelectorAll('.note-del').forEach(b => b.onclick = async () => {
+    if (!confirm('ลบหมายเหตุนี้? (ข้อความเดิมยังเก็บอยู่ใน log)')) return;
+    try {
+      await api(`/api/items/${coPath}/${whs}/${code}/notes/${b.dataset.id}`, { method: 'DELETE' });
+      const left = rows.filter(x => String(x.id) !== b.dataset.id);
+      it.nt = left.length ? { id: left[0].id, author: left[0].author, text: left[0].text, status: left[0].status || '', at: left[0].created_at, n: left.length } : undefined;
+      recompute(); toast('ลบหมายเหตุแล้ว'); route(); openDrawer(key);
+    } catch (e) { toast('ลบไม่สำเร็จ: ' + e.message); }
+  });
+}
+// 🎯 ความแม่นของ AI ราย SKU = ผล backtest 7 เดือนของสินค้านี้ (backtest_detail.json · สูตร WAPE ตัวเดียวกับ btSkuAcc/การ์ดโมเดล)
+//   + ระดับความมั่นใจ (confOf — ตัวเดียวกับหน้าเสนอซื้อ) · ไม่มีผลทดสอบ = บอกตรงๆ ไม่เดา
+function fillAiAcc(it) {
+  const el = $('#drAiAcc'); if (!el) return;
+  const key = S.drKey;
+  const paint = d => {
+    if (S.drKey !== key || !$('#drAiAcc')) return;
+    const cf = confOf(it);
+    const conf = cf.k === 'none' ? '' : `<span class="chip conf-${cf.k}">มั่นใจ${CONF_LBL[cf.k]}</span>`;
+    const metaCo = d?._meta?.company || 'SLC';
+    const rows = d && (it.company || 'SLC') === metaCo ? (BT.byCode?.[it.code] || []) : [];
+    const s = rows.find(x => x.w === it.whs) || rows[0];
+    const M = d?.months?.length || 0;
+    const acc = s ? btSkuAcc(s, 'p', M) : null;
+    const pct = v => v === null ? '–' : `${fmt(v * 100, 0)}%`;
+    if (acc === null) {
+      $('#drAiAcc').innerHTML = `<div class="l">🎯 ความแม่นของ AI</div><div class="v" style="font-size:16px">${conf || '<span class="muted">–</span>'}</div><div class="s">${s ? 'ช่วงทดสอบไม่มีการใช้เลย วัดความแม่นไม่ได้' : (it.company || 'SLC') !== metaCo ? `ยังไม่มีผลทดสอบย้อนหลังของ ${esc(it.company)}` : 'SKU นี้ไม่อยู่ในชุดทดสอบย้อนหลัง'}${cf.k !== 'none' ? ` · ${esc(cf.why)}` : ''}</div>`;
+      $('#drAiAcc').title = '';
+      return;
+    }
+    const a12 = btSkuAcc(s, 'a', M), nv = btSkuAcc(s, 'n', M);
+    const col = acc >= 0.7 ? 'var(--good, #12a36b)' : acc >= 0.4 ? 'inherit' : 'var(--critical)';
+    $('#drAiAcc').innerHTML = `<div class="l">🎯 ความแม่นของ AI <span class="small muted">(SKU นี้)</span></div><div class="v" style="color:${col}">${acc < 0 ? '&lt; 0%' : pct(acc)} ${conf}</div><div class="s">ทดสอบย้อนหลัง ${M} เดือน · สูตรเดิม (เฉลี่ย 12 ด.) ${a12 !== null && a12 < 0 ? '&lt; 0%' : pct(a12)} · เดาเท่าเดือนก่อน ${nv !== null && nv < 0 ? '&lt; 0%' : pct(nv)}</div>`;
+    $('#drAiAcc').title = `ความแม่น = 1 − Σ|จริง − ทาย| ÷ Σจริง ของสินค้านี้ ${M} เดือน (${d.months[0]}–${d.months[M - 1]}) · ตัวเลขจริง ${fmt(acc * 100, 1)}%${acc < 0 ? ' (ติดลบ = ทายพลาดรวมกันมากกว่ายอดใช้จริง)' : ''} · ระดับความมั่นใจ: ${cf.why}`;
+  };
+  if (BT.data !== undefined && !BT.loading) paint(BT.data); else loadBtDetail().then(() => paint(BT.data)).catch(() => paint(null));
 }
 function drawChart(it, r) {
   const ctx = $('#drChart'); if (!ctx || !window.Chart) return;
@@ -2314,8 +2471,15 @@ function priceStats(lines) {
     const pct = base > 0 ? last.unit / base - 1 : 0;
     trend = { k: pct > PX_FLAT ? 'up' : pct < -PX_FLAT ? 'down' : 'flat', pct, base, nPrev: prev.length };
   }
+  // ใบที่เป็นราคาสูงสุด/ต่ำสุด (เท่ากันหลายใบ = เอาใบล่าสุด) + Mode = ราคาที่ซ้ำมากที่สุด (ปัด 2 ตำแหน่ง · ไม่มีซ้ำ = null · เสมอกัน = ราคาที่ซื้อล่าสุด)
+  let maxL = L[0], minL = L[0];
+  for (const l of L) { if (l.unit >= maxL.unit) maxL = l; if (l.unit <= minL.unit) minL = l; }
+  const grp = new Map();
+  L.forEach((l, i) => { const k = Math.round(l.unit * 100) / 100; const g = grp.get(k) || { v: k, n: 0, pos: [], lastI: -1 }; g.n++; if (l.po && !g.pos.includes(l.po)) g.pos.unshift(l.po); g.lastI = i; grp.set(k, g); });
+  let mode = null;
+  for (const g of grp.values()) if (g.n > 1 && (!mode || g.n > mode.n || (g.n === mode.n && g.lastI > mode.lastI))) mode = g;
   return { n, lines: L, last: last.unit, lastD: last.d, lastPo: last.po, first: first.unit, firstD: first.d,
-    avg: u.reduce((a, b) => a + b, 0) / n, median, max: srt[n - 1], min: srt[0], qty: L.reduce((a, l) => a + (+l.qty || 0), 0), trend };
+    avg: u.reduce((a, b) => a + b, 0) / n, median, max: srt[n - 1], min: srt[0], maxL, minL, mode, qty: L.reduce((a, l) => a + (+l.qty || 0), 0), trend };
 }
 const PX_TREND = { up: ['▲ ขึ้น', 'tr-down'], down: ['▼ ลง', 'tr-up'], flat: ['→ คงที่', 'muted'], one: ['ซื้อครั้งเดียว', 'muted'] };   // ราคาขึ้น = ไม่ดี (แดง) · ลง = ดี (เขียว)
 function pxSpark(lines, w = 84, h = 22) {
@@ -2730,6 +2894,7 @@ function proposeRows() {
   for (const it of S.items) {
     if (co !== 'ALL' && (it.company || 'SLC') !== co) continue;
     if (it.active === 'INACTIVE') continue;
+    if (teamOvrOf(it)) continue;   // 📝 ทีมใส่หมายเหตุว่า ปกติ/HOLD แล้ว — ไม่เสนอซื้อ
     const cf = confOf(it);
     if (cf.k === 'none') continue;
     if (PR.conf === 'good' && cf.k === 'low') continue;
@@ -5706,6 +5871,7 @@ function viewSettings(el) {
       <label class="full"><span>🤖 คิด Safety stock จากความคลาดเคลื่อนจริงของโมเดล <span class="small muted">(แทนการตั้งเป็นจำนวนวันเท่ากันทุกตัว)</span></span>
         <select name="useForecastSafety">${opt(false, g.useForecastSafety, 'ยังไม่ใช้ — เผื่อตามจำนวนวันด้านบน')}${opt(true, g.useForecastSafety, 'ใช้ตัวคูณของโมเดล (ของนิ่งเผื่อน้อย ของแกว่งเผื่อมาก)')}</select></label>
       <label><span>เพดาน Safety จากโมเดล (วัน)</span><input type="number" name="forecastSafetyCap" value="${g.forecastSafetyCap ?? 60}"></label>
+      <label class="full"><span>📝 รายชื่อผู้ใส่หมายเหตุทีม <span class="small muted">(คั่นด้วยจุลภาค ,)</span></span><input name="noteAuthors" value="${esc(noteAuthors().join(', '))}"></label>
     </form><div class="form-actions">${ro ? '' : '<button class="btn btn-primary" id="gSave">💾 บันทึกค่ากลาง</button>'}</div></div>
     <div class="card"><h3>เกณฑ์สี (อิง Lead time)</h3>
       <div class="list">
@@ -5766,6 +5932,7 @@ Order-up-to   = ใช้/วัน × (LT + รอบสั่ง) + Safety sto
   if (!ro) $('#gSave', el).onclick = async () => {
     const fd = new FormData($('#gForm', el)); const body = {};
     for (const [k, v] of fd.entries()) body[k] = v === 'true' ? true : v === 'false' ? false : isNaN(+v) ? v : +v;
+    if ('noteAuthors' in body) { body.noteAuthors = String(body.noteAuthors).split(',').map(x => x.trim()).filter(Boolean).slice(0, 30); if (!body.noteAuthors.length) delete body.noteAuthors; }
     try { const r = await api('/api/settings', { method: 'PUT', body }); S.global = r.global; recompute(); toast('บันทึกค่ากลางแล้ว ✓ คำนวณใหม่ทั้งหมด'); } catch (e) { toast(e.message); }
   };
 }
@@ -5774,7 +5941,7 @@ Order-up-to   = ใช้/วัน × (LT + รอบสั่ง) + Safety sto
 //  VIEW: Logs
 // ============================================================
 async function viewLogs(el) {
-  el.innerHTML = `<div class="page-head"><div><h2>Log การใช้งาน</h2><p class="muted">ใครเข้า ใครแก้อะไร เมื่อไร</p></div><div class="toolbar" style="margin:0"><input type="search" id="lq" placeholder="กรอง…"><select id="lAct"><option value="">ทุก action</option>${['LOGIN', 'LOGIN_FAIL', 'LOGOUT', 'SKU_UPDATE', 'SKU_RESET', 'SETTINGS_UPDATE', 'IMPORT', 'IMPORT_FAIL'].map(a => `<option>${a}</option>`).join('')}</select></div></div><div class="tbl-wrap" id="lTbl"><div class="muted" style="padding:12px">กำลังโหลด…</div></div>`;
+  el.innerHTML = `<div class="page-head"><div><h2>Log การใช้งาน</h2><p class="muted">ใครเข้า ใครแก้อะไร เมื่อไร</p></div><div class="toolbar" style="margin:0"><input type="search" id="lq" placeholder="กรอง…"><select id="lAct"><option value="">ทุก action</option>${['LOGIN', 'LOGIN_FAIL', 'LOGOUT', 'SKU_UPDATE', 'SKU_RESET', 'SKU_NOTE', 'SKU_NOTE_DEL', 'SKU_FIELDS', 'SETTINGS_UPDATE', 'IMPORT', 'IMPORT_FAIL'].map(a => `<option>${a}</option>`).join('')}</select></div></div><div class="tbl-wrap" id="lTbl"><div class="muted" style="padding:12px">กำลังโหลด…</div></div>`;
   const logs = await api('/api/logs?limit=500');
   const render = () => {
     const q = $('#lq', el).value.toLowerCase(); const act = $('#lAct', el).value;
@@ -5892,12 +6059,25 @@ function drawProjection(it, r, cfg, whatIf = 0) {
     c.beginPath(); c.moveTo(xPix, a.top); c.lineTo(xPix, a.bottom); c.stroke();
     c.setLineDash([]); c.fillStyle = '#e0475b'; c.font = 'bold 11px inherit'; c.textAlign = 'center';
     c.fillText(todayD === 0 ? 'วันนี้' : `วันนี้ (+${todayD})`, xPix, a.top - 4);
+    // 📍 จุด "วันนี้อยู่ตรงไหนบนเส้น" (2 ต.ค. 2569) — วงกลมบนเส้นสต็อก + ป้ายบอกเทียบ ROP
+    const vNow = base[Math.min(todayD, base.length - 1)] ?? 0;
+    const yPix = ch.scales.y.getPixelForValue(vNow);
+    const col = vNow < r.safety ? '#e0475b' : vNow < r.rop ? '#f07b4f' : vNow > r.orderUpTo ? '#7b5fd8' : '#12a36b';
+    c.beginPath(); c.arc(xPix, yPix, 7, 0, Math.PI * 2); c.fillStyle = col; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#fff'; c.stroke();
+    const gap = vNow - r.rop;
+    const txt = `วันนี้ ${fmt(vNow)} · ${gap < 0 ? `ต่ำกว่า ROP ${fmt(-gap)}` : gap === 0 ? 'เท่ากับ ROP' : `เหนือ ROP ${fmt(gap)}`}`;
+    c.font = 'bold 12px sans-serif'; const tw = c.measureText(txt).width + 12;
+    let bx = xPix + 12; if (bx + tw > a.right) bx = xPix - 12 - tw;
+    let by = yPix - 26; if (by < a.top + 2) by = yPix + 10;
+    c.fillStyle = 'rgba(255,255,255,.92)'; c.strokeStyle = col; c.lineWidth = 1.5;
+    if (c.roundRect) { c.beginPath(); c.roundRect(bx, by, tw, 20, 6); c.fill(); c.stroke(); } else { c.fillRect(bx, by, tw, 20); c.strokeRect(bx, by, tw, 20); }
+    c.fillStyle = col; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(txt, bx + 6, by + 10);
     c.restore();
   } };
   S.charts.proj = new Chart(ctx, { data: { labels, datasets: ds }, plugins: [zones, todayLine],
     options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip: { callbacks: { title: i => `อีก ${i[0].label} วัน (${fmtDate(new Date(asOf.getTime() + (+i[0].label) * 86400000))})` } } },
       scales: { x: { title: { display: true, text: 'วันนับจากวันที่ข้อมูล', color: '#7f959c', font: { size: 11 } }, ticks: { color: '#7f959c', autoSkip: false, maxRotation: 0, callback: (v, i) => i % 30 === 0 ? (window.innerWidth < 600 ? `${i}d` : `${i} วัน · ${fmtDate(new Date(asOf.getTime() + i * 86400000))}`) : null }, grid: { display: false } }, y: { beginAtZero: true, grid: { color: '#e1edf0' }, border: { display: false }, ticks: { color: '#7f959c' } } } } });
-  $('#drProjLegend').innerHTML = `<span style="--c:#155f70">สต็อกถ้าไม่สั่ง</span>${(whatIf || r.suggestQty) ? `<span style="--c:#7b5fd8">ถ้าสั่ง ${fmt(whatIf || r.suggestQty)} วันนี้</span>` : ''}<span style="--c:#7b5fd8">Max ${fmt(r.orderUpTo)}</span><span style="--c:#f07b4f">ROP ${fmt(r.rop)}</span><span style="--c:#e0475b">Safety ${fmt(r.safety)}</span>${num0(it.moq) ? `<span style="--c:#8fa4aa">MOQ ${fmt(it.moq)}</span>` : ''}${poEta !== null ? `<span style="--c:#2eaeca">PO ${fmt(r.po)} คาดถึงวันที่ ${poEta}</span>` : ''}${todayD >= 0 && todayD <= H ? `<span style="--c:#e0475b">เส้นประ = วันนี้${todayD > 0 ? ` (ข้อมูลอายุ ${todayD} วัน)` : ''}</span>` : ''}`;
+  $('#drProjLegend').innerHTML = `<span style="--c:#155f70">สต็อกถ้าไม่สั่ง</span>${(whatIf || r.suggestQty) ? `<span style="--c:#7b5fd8">ถ้าสั่ง ${fmt(whatIf || r.suggestQty)} วันนี้</span>` : ''}<span style="--c:#7b5fd8">Max ${fmt(r.orderUpTo)}</span><span style="--c:#f07b4f">ROP ${fmt(r.rop)}</span><span style="--c:#e0475b">Safety ${fmt(r.safety)}</span>${num0(it.moq) ? `<span style="--c:#8fa4aa">MOQ ${fmt(it.moq)}</span>` : ''}${poEta !== null ? `<span style="--c:#2eaeca">PO ${fmt(r.po)} คาดถึงวันที่ ${poEta}</span>` : ''}${todayD >= 0 && todayD <= H ? `<span style="--c:#e0475b">เส้นประ + จุด = วันนี้${todayD > 0 ? ` (ข้อมูลอายุ ${todayD} วัน)` : ''}</span>` : ''}`;
 }
 const num0 = v => (v === null || v === undefined || isNaN(+v)) ? 0 : +v;
 
@@ -6015,7 +6195,7 @@ function viewGuide(el) {
   const ex = { avg: 150, lt: 12, sd: 30, rd: 30 }; const daily = ex.avg / 30; const ss = daily * ex.sd; const rop = daily * ex.lt + ss; const max = daily * (ex.lt + ex.rd) + ss;
   el.innerHTML = `
   <div class="page-head"><div><h2>คู่มือ · คัมภีร์ Demand Planning</h2><p class="muted">ทุกตัวเลขในระบบมาจากไหน อ่านยังไง ตัดสินใจยังไง</p></div></div>
-  <div class="guide-nav">${['คำศัพท์', 'สูตร + ตัวอย่าง', 'สีสถานะ', 'Status', 'รูปแบบการใช้', 'ABC × XYZ', 'Seasonality', 'กราฟคาดการณ์', 'วิธีทำงานประจำวัน', 'หน่วยนับ', 'ผู้ขาย', 'พยากรณ์ ML', 'นำเข้าจากไฟล์'].map((t, i) => `<a href="#g${i}">${t}</a>`).join('')}<a href="#gai">🛒 เสนอซื้อด้วย AI</a><a href="#gev">🎪 งานพิเศษ</a><a href="#gcp">🔗 ของพ่วง</a><a href="#gbr">🏬 เบิกรายสาขา</a><a href="#gml">🔬 โมเดล AI ทำงานยังไง</a><a href="#gdaily">🗓 อัปเดตข้อมูลประจำวัน</a></div>
+  <div class="guide-nav">${['คำศัพท์', 'สูตร + ตัวอย่าง', 'สีสถานะ', 'Status', 'รูปแบบการใช้', 'ABC × XYZ', 'Seasonality', 'กราฟคาดการณ์', 'วิธีทำงานประจำวัน', 'หน่วยนับ', 'ผู้ขาย', 'พยากรณ์ ML', 'นำเข้าจากไฟล์'].map((t, i) => `<a href="#g${i}">${t}</a>`).join('')}<a href="#gai">🛒 เสนอซื้อด้วย AI</a><a href="#gev">🎪 งานพิเศษ</a><a href="#gcp">🔗 ของพ่วง</a><a href="#gbr">🏬 เบิกรายสาขา</a><a href="#gml">🔬 โมเดล AI ทำงานยังไง</a><a href="#gdaily">🗓 อัปเดตข้อมูลประจำวัน</a><a href="#gnote">📝 หมายเหตุทีม</a></div>
 
   <div class="card" id="gdaily" style="border-left:3px solid var(--brand)"><h3>🗓 อัปเดตข้อมูลประจำวัน (PowerShell)</h3>
     <p class="muted small">ตั้งแต่ 30 ก.ย. 2569 ทุกอย่างรันในเครื่องนี้ ไม่มีข้อมูลออกนอกเครื่อง · เปิด PowerShell แล้ว <b>วางทีละบรรทัด</b> (ไม่มีคอมเมนต์ท้ายบรรทัด — PowerShell จะตีความผิด) · <code>&lt;PIN&gt;</code> = PIN ทีม Demand Planning (planner) ที่ใช้เข้าหน้านี้</p>
@@ -6119,6 +6299,12 @@ Order-up-to   = ${daily.toFixed(2)} × (${ex.lt}+${ex.rd}) + ${ss.toFixed(0)}   
     <div><b>Export CSV</b> จากหน้ารายการ SKU เพื่อทำใบสรุปสั่งซื้อ / ส่งหัวหน้า</div>
   </div></div>
 
+  <div class="card" id="gnote" style="margin-top:14px"><h3>📝 หมายเหตุทีม — เปลี่ยน Status ได้ (2 ต.ค. 2569)</h3>
+    <p>ในหน้า SKU (คอลัมน์ขวาบนสุด) มีการ์ด <b>📝 หมายเหตุทีม</b> ใช้จดเหตุผลที่ระบบไม่รู้ เช่น <i>"ทีม Operation ไม่ให้สั่ง"</i> หรือ <i>"ใช้ของทดแทนตัวอื่น"</i> — เลือก<b>ชื่อผู้ใส่</b> (รายชื่อแก้ได้ที่หน้า ตั้งค่า) พิมพ์ข้อความ แล้วกด 💾 ระบบใส่<b>วันที่และเวลา</b>ให้เอง หมายเหตุเก็บเป็นประวัติ ไม่ทับของเดิม</p>
+    <p><b>เปลี่ยน Status เป็น</b>: ✅ <b>ปกติ — ไม่ต้องสั่ง</b> หรือ ⛔ <b>HOLD — ห้ามสั่ง</b> → สีแดง/ส้ม/เหลืองของ SKU นั้นจะกลายเป็น <span class="chip lv-green">ปกติ (ทีมยกเว้น)</span> ทุกหน้า จำนวนแนะนำสั่ง = 0 และไม่ขึ้นในหน้าเสนอซื้อ (AI) · สีที่ระบบคำนวณยังโชว์คู่กันในกล่องสรุปเสมอ
+      · 🛒 PLAN / ⏳ WAIT_PO = เปลี่ยนป้าย Status อย่างเดียว ไม่เปลี่ยนสี · ↩ <b>กลับไปใช้ status ตามระบบ</b> = ยกเลิกการยกเว้น · ถ้าเปลี่ยนช่อง "Status ที่ทีมตัดสินใจ" เป็นค่าอื่นทีหลัง การยกเว้นจากหมายเหตุจะหยุดเอง</p>
+    <p>SKU ที่มีหมายเหตุจะมีไอคอน <b>📝</b> ต่อท้ายชื่อในตาราง (ชี้เมาส์ดูข้อความล่าสุด)</p>
+    <p class="small muted">การ์ดสรุปหน้า SKU รอบนี้: <b>MOQ</b> แก้ได้บนการ์ดเลย · <b>พร้อมใช้</b> แยก 🏭 คลัง / 🏬 สาขา · <b>SD</b> = ส่วนเบี่ยงเบนมาตรฐานของยอดใช้ต่อเดือน (ปกติใช้ราว AVG ± SD) · <b>🎯 ความแม่นของ AI</b> = ผลทดสอบย้อนหลังของ SKU นั้นตัวเดียว (สูตรเดียวกับการ์ดโมเดล) + ระดับความมั่นใจ · <b>ราคา PO</b> 4 ใบ Mean / Max / Min / Mode พร้อมเลข PO (กดเพื่อดูทุกใบ) · กราฟคาดการณ์มี <b>จุดวันนี้</b> บนเส้นสต็อก บอกว่าต่ำ/เหนือ ROP เท่าไร</p></div>
   <div class="card" style="margin-top:14px"><h3>💬 ความคิดเห็น / เหตุผลพิเศษ</h3><p>ใน drawer ของแต่ละ SKU (คลิกแถวเพื่อเปิด) มีกล่องข้อความ "ความคิดเห็น / เหตุผลพิเศษ" อยู่ด้านบน ใช้บันทึกเหตุผลที่ไม่ได้มาจากตัวเลขในระบบ เช่น SKU นี้ขึ้นวิกฤตแต่จริงๆ supplier แจ้งว่าของกำลังมา หรือกำลังรอ QC ล็อตใหม่ — กด <b>💾 บันทึก</b> เพื่อบันทึก ระบบจะเก็บว่า<b>ใครบันทึกและเมื่อไร</b>ไว้ให้อัตโนมัติ (ขึ้นใต้กล่องข้อความ และดูประวัติทั้งหมดได้ที่การ์ด "ประวัติการแก้ไข SKU นี้" ด้านล่างของ drawer) · SKU ที่มีความคิดเห็นจะมีไอคอน <b>💬</b> ต่อท้ายชื่อในตาราง "รายการ SKU" ให้เห็นโดยไม่ต้องเปิด drawer</p></div>
   <div class="card" style="margin-top:14px"><h3>🔁 สินค้าทดแทน (Substitute group)</h3><p>สินค้าบางตัวใช้แทนกันได้ (เช่น Botox 50U / 100U, ก๊อซต่างยี่ห้อ) ถ้าดูทีละ SKU ตัวหนึ่งอาจ "วิกฤต" ทั้งที่อีกตัวมีของเต็มคลัง — ใน drawer ของ SKU กดค้นหาแล้วเพิ่มตัวที่ใช้แทนกันได้เข้า <b>กลุ่มทดแทน</b> (ระบบแนะนำตัวชื่อคล้ายกันให้ก่อน) ระบบจะรวม <b>Σ การใช้ต่อเดือน</b> และ <b>Σ สต็อก (+PO)</b> ของทั้งกลุ่ม แล้วคิดเหลือใช้/สีใหม่ · ถ้ารวมกลุ่มแล้วพอ SKU นั้นจะกลายเป็นเขียว/OK พร้อมป้าย <span class="tag tag-po">⇄</span> (ดูค่าตัวเดี่ยวได้ใน tooltip) · ปิดพฤติกรรมนี้ได้ที่ ตั้งค่า → "สินค้าทดแทน" · กลุ่มเป็นสองทางอัตโนมัติ (เพิ่ม B ใน A = A อยู่ในกลุ่ม B ด้วย)</p></div>
   <div class="card" style="margin-top:14px"><h3>🤖 Auto PO (Class AR*)</h3><p>SKU ที่ Class ขึ้นต้นด้วย <b>AR</b> (AR-B1, AR-C …) คือของที่ Odoo สั่งเองตาม reordering rule — มีป้าย <span class="tag tag-po">auto</span> ในตาราง และตัวกรอง "เฉพาะ non-Auto PO" ทั้งหน้าภาพรวมและรายการ SKU เพื่อให้ทีมโฟกัสเฉพาะตัวที่ต้องตัดสินใจเอง</p></div>
