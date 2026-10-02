@@ -8,7 +8,7 @@ import { SC_MODELS, SC_LBL, SC_SHORT, SC_WINDOW, SC_MARGIN, SC_SKU_MARGIN, SC_SK
 
 // เวอร์ชันของโค้ดหน้าเว็บ — โชว์ที่แถบซ้ายล่างและหน้า "ตั้งค่า" เพื่อเช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหนอยู่
 // (8 ก.ย. 2569: เคยเจอเบราว์เซอร์แคช app.js เก่าไว้ ทำให้ดูเหมือนโค้ดใหม่ไม่ทำงาน)
-const APP_BUILD = '2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
+const APP_BUILD = '2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -1320,7 +1320,6 @@ function openDrawer(key) {
   <div class="card" style="margin-top:12px" id="drLots"><h3>⏳ Lot / วันหมดอายุ <span class="small muted">(จาก Odoo Stock on hand)</span></h3><div class="small muted">กำลังโหลด…</div></div>
   <div class="card" style="margin-top:12px" id="drComp"></div>
   <div class="card" style="margin-top:12px" id="drHoard"><h3>⚖️ ของอยู่ที่สาขาไหน</h3><div class="small muted">กำลังโหลด…</div></div>
-  <div class="card" style="margin-top:12px" id="drBranch"><h3>🏬 การเบิกรายสาขา</h3><div class="small muted">กำลังโหลด…</div></div>
   <div class="card" style="margin-top:12px" id="drSubs"></div>
   </div>
   <div class="dcol">
@@ -1357,6 +1356,7 @@ function openDrawer(key) {
   <div id="drWhatIf"></div>
   <div class="form-actions"><span class="small muted" style="margin-right:auto">${it.k_updated_by ? `แก้ล่าสุดโดย ${esc(it.k_updated_by)} · ${fmtDate(it.k_updated_at)}` : ''}</span>
     ${isPlanner() ? `<button class="btn btn-ghost btn-danger" id="drReset">รีเซ็ตเป็นค่ากลาง</button><button class="btn btn-primary" id="drSave">💾 บันทึก</button>` : ''}</div>
+  <div class="card" style="margin-top:12px" id="drBranch"><h3>🏬 การเบิกรายสาขา</h3><div class="small muted">กำลังโหลด…</div></div>
   <div class="card" style="margin-top:12px"><h3>ประวัติการแก้ไข SKU นี้</h3><div id="drLogs" class="small muted">กำลังโหลด…</div></div>
   </div></div></div>`;
 
@@ -1845,14 +1845,15 @@ async function renderBranchCard(it, coPath, whs, code) {
       ${mismatch ? `<span class="bad">· ⚠ ไม่เท่ายอดใช้รวม ${fmt(usageTot, 1)} — ข้อมูลรายสาขาอาจเป็นคนละรอบกับยอดรวม (เปิด RUN.bat ส่งใหม่)</span>` : ''}</div>
     <div class="tbl-wrap"><table class="small"><thead><tr><th>สาขา</th><th class="num">${esc(lbl[0] || '')}</th><th class="num">${esc(lbl[1] || '')}</th><th class="num">${esc(lbl[2] || '')}</th>
       <th class="num" title="รวมทุกเดือนที่มีข้อมูล">รวม</th><th class="num">สัดส่วน</th><th class="num" title="3 เดือนล่าสุด เทียบ 3 เดือนก่อนหน้า">แนวโน้ม</th></tr></thead><tbody>
-      ${rows.slice(0, 12).map(r => { const p = brParse(r.n); const l3 = brLastN(r.a, 3); while (l3.length < 3) l3.unshift(null);
-        return `<tr><td><b>${esc(p.branch)}</b> <span class="muted">${esc(p.kindLbl)}</span><div class="muted" style="font-size:11px"><code>${esc(r.n)}</code></div></td>
+      ${rows.map((r, i) => { const p = brParse(r.n); const l3 = brLastN(r.a, 3); while (l3.length < 3) l3.unshift(null);
+        return `<tr class="${i >= DR_TOP ? 'more-row hidden' : ''}"><td><b>${esc(p.branch)}</b> <span class="muted">${esc(p.kindLbl)}</span><div class="muted" style="font-size:11px"><code>${esc(r.n)}</code></div></td>
           <td class="num">${fmt(l3[0], 1)}</td><td class="num">${fmt(l3[1], 1)}</td><td class="num">${fmt(l3[2], 1)}</td>
           <td class="num"><b>${fmt(r.tot, 1)}</b></td><td class="num">${fmt(r.tot / total * 100)}%</td>
           <td class="num ${r.tr === null ? 'muted' : r.tr > 0.2 ? 'bad' : ''}">${r.tr === null ? '–' : (r.tr > 0 ? '+' : '') + fmt(r.tr * 100) + '%'}</td></tr>`; }).join('')}
-      ${rows.length > 12 ? `<tr><td colspan="7" class="muted">…และอีก ${fmt(rows.length - 12)} สาขา (ดูครบได้ที่เมนู 🏬 เบิกรายสาขา)</td></tr>` : ''}
     </tbody></table></div>
+    ${moreBtn(rows.length, 'สาขา')}
     <p class="small muted" style="margin:6px 0 0">สาขาที่กินสัดส่วนมากและแนวโน้มขึ้นแรง = จุดที่ควรเผื่อสต็อกไว้ที่สาขานั้น (ของอยู่คลังกลางแต่ต้องไปให้ถึงสาขาทัน)</p>`;
+  bindMoreRows(box);
 }
 
 /* ==========================================================================
@@ -1872,6 +1873,27 @@ async function loadBrStock(co) {
 }
 /** แตกรายสาขา: stock {loc: qty} + เบิกเฉลี่ย {loc: /เดือน} → แถวเรียงตามของเกินมากสุด
  *  เกินต่อสาขา = มีของ − เบิก/เดือนของสาขานั้น × hoardMonths (สาขาที่ไม่เบิกเลย = ของทั้งหมดเกิน) */
+/** ปุ่ม "แสดงทั้งหมด" ของการ์ดใน drawer — แถวที่เกิน Top N ใส่ class `more-row hidden` (ใช้ class ไม่ใช่ attribute) */
+const DR_TOP = 5;
+const moreBtn = (n, unit) => n > DR_TOP ? `<div class="dr-more-wrap"><button type="button" class="btn btn-sm btn-ghost dr-more" data-n="${n}" data-u="${esc(unit)}">▾ แสดงทั้งหมด (${fmt(n)} ${esc(unit)})</button></div>` : '';
+function bindMoreRows(box) {
+  $$('.dr-more', box).forEach(b => b.onclick = () => {
+    const rows = $$('tr.more-row', b.closest('.card')); if (!rows.length) return;
+    const hide = !rows[0].classList.contains('hidden');
+    rows.forEach(r => r.classList.toggle('hidden', hide));
+    b.textContent = hide ? `▾ แสดงทั้งหมด (${fmt(b.dataset.n)} ${b.dataset.u})` : `▴ ย่อเหลือ Top ${DR_TOP}`;
+  });
+}
+/** 🔍 ขยายรูปสินค้า (กดรูปใน drawer) — กดที่ไหนก็ได้/Esc เพื่อปิด · Esc ปิดแค่รูป ไม่ปิด drawer */
+function openLightbox(src) {
+  if (!src) return;
+  const ov = document.createElement('div'); ov.className = 'lightbox';
+  ov.innerHTML = `<img src="${esc(src)}" alt=""><button type="button" class="lb-x" aria-label="ปิด">✕</button>`;
+  const off = () => { document.removeEventListener('keydown', onKey, true); ov.remove(); };
+  const onKey = e => { if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); off(); } };
+  ov.onclick = off; document.addEventListener('keydown', onKey, true);
+  document.body.appendChild(ov);
+}
 function hoardBranches(stock, use, cost) {
   const keep = hoardKeepM();
   return Object.entries(stock || {}).map(([loc, q]) => {
@@ -1910,13 +1932,14 @@ function renderHoardCard(it, r, stock, br) {
   box.innerHTML = head + `
     <div class="small muted" style="margin:4px 0 6px">${fmt(rows.length)} location · รวม ${fmt(tot)} ${uom} · เกิน ${fmt(keep)} เดือนของการเบิกของสาขานั้นเอง รวม <b>${fmt(totEx)}</b> ${uom} (${fmtBaht(totEx * (+it.cost || 0))})</div>
     <div class="tbl-wrap"><table class="small"><thead><tr><th>สาขา</th><th class="num">มีของ</th><th class="num" title="เฉลี่ย 3 เดือนล่าสุดของ location นี้">เบิก/เดือน</th><th class="num">พอใช้</th><th class="num" title="มีของ − เบิก/เดือน × ${fmt(keep)} เดือน">ดึงคืนได้</th><th class="num">มูลค่า</th></tr></thead><tbody>
-      ${rows.slice(0, 15).map(b => `<tr><td><b>${esc(b.p.branch)}</b> <span class="muted">${esc(b.p.kindLbl)}</span><div class="muted" style="font-size:11px"><code>${esc(b.loc)}</code></div></td>
+      ${rows.map((b, i) => `<tr class="${i >= DR_TOP ? 'more-row hidden' : ''}"><td><b>${esc(b.p.branch)}</b> <span class="muted">${esc(b.p.kindLbl)}</span><div class="muted" style="font-size:11px"><code>${esc(b.loc)}</code></div></td>
         <td class="num">${fmt(b.q)}</td><td class="num">${b.u ? fmt(b.u, 1) : '<span class="muted">ไม่เบิก</span>'}</td>
         <td class="num ${b.months === null || b.months > keep ? 'bad' : ''}">${b.months === null ? '∞' : fmt(b.months, 1) + ' ด.'}</td>
         <td class="num">${b.ex ? `<b>${fmt(b.ex)}</b>` : '–'}</td><td class="num">${b.exV ? fmtBaht(b.exV) : '–'}</td></tr>`).join('')}
-      ${rows.length > 15 ? `<tr><td colspan="6" class="muted">…และอีก ${fmt(rows.length - 15)} location</td></tr>` : ''}
     </tbody></table></div>
+    ${moreBtn(rows.length, 'location')}
     <p class="small muted" style="margin:6px 0 0">"ดึงคืนได้" คิดจากการเบิกของ<b>สาขานั้นเอง</b> (ตัวเลขรวมจึงอาจไม่เท่ากับ "เกิน" ในกล่องด้านบน ซึ่งคิดจากการใช้ของทั้ง SKU) · สาขาที่มีของแต่ไม่เบิกเลย = ดึงคืนได้ทั้งหมด</p>`;
+  bindMoreRows(box);
 }
 /** หน้า ⚖️ สาขาตุน · คลังขาด */
 function viewHoard(el) {
@@ -6389,6 +6412,7 @@ async function loadMedia(it) {
         <button class="btn btn-sm" id="drDims">📏 ขนาด</button>${m.image ? '<button class="btn btn-sm btn-ghost btn-danger" id="drImgDel">ลบรูป</button>' : ''}</div>
         <div class="small muted" style="text-align:center">ลากรูป/วางรูป (Ctrl+V) ลงกล่องนี้ได้</div>
         <div id="drCandidates" class="cands"></div>` : ''}`;
+    const im = $('#drImg'); if (im) { im.title = 'กดเพื่อขยายรูป'; im.onclick = () => openLightbox(im.src); }
     if (!isPlanner()) return;
     const save = async (dataUrl, srcNote) => { await api(`/api/items/${encodeURIComponent(it.company || 'SLC')}/${it.whs}/${it.code}/media`, { method: 'PUT', body: { image: dataUrl, dims: m.dims } }); m.image = dataUrl; it.has_img = 1; toast('บันทึกรูปแล้ว ✓' + (srcNote ? ' · ' + srcNote : '')); render(); };
     $('#drImgFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { await save(await shrinkImage(f, 360)); } catch (err) { toast('อัปโหลดไม่สำเร็จ: ' + err.message); } };

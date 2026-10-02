@@ -2089,3 +2089,12 @@ dp: `public/js/calc.js` · `src/index.js` · `public/js/app.js` · `public/index
 - เทสต์ (local-server พอร์ต 8799, DB ว่าง): บันทึก/บันทึกซ้ำ(unchanged)/แก้/ลบข้อความ → log 3 รายการ from→to ถูกต้อง · `node --check` app.js index.js ผ่าน
 - ไฟล์ที่แก้: `src/index.js` · `public/js/app.js` · `public/sw.js` · CLAUDE.md · SKILL.md
 - **ลำดับใช้งาน**: ปิดหน้าต่าง Start-Dashboard → เปิดใหม่ (แก้ src/) → Ctrl+F5
+
+## 🔍 รอบ 6 ต.ค. 2569 (บ่าย) — ซูมรูปสินค้า · การ์ดสาขาใน drawer แสดง Top 5 พับได้ — `APP_BUILD 2026-10-06b` · `sw dp-v52`
+
+เจ้าของ: *"รูปกด Zoom ไม่ได้ · ของอยู่สาขาไหน/การเบิกสาขา โชว์แค่ Top5 ที่เหลือหุบไว้ กดเปิดหมดได้ · ย้ายการเบิกสาขาไปขวามือ มันว่างอยู่"*
+- **ซูมรูป**: CSS มี `cursor:zoom-in` อยู่แล้วแต่ **ไม่เคยมีโค้ดรับคลิก** → เพิ่ม `openLightbox(src)` (overlay `.lightbox` z-index 100000 เหนือ drawer) ผูกใน `loadMedia()` กับ `#drImg` (ทุกบทบาท รวม viewer) · กดตรงไหน/ปุ่ม ✕/**Esc** = ปิดรูป (Esc ใช้ capture + `stopImmediatePropagation` จึง**ไม่ปิด drawer ตาม**) · รูปที่เก็บย่อไว้ ≤360px จึงขยายแล้วไม่คมเท่ารูปต้นฉบับ
+- **Top 5 + แสดงทั้งหมด**: ค่าคงที่ `DR_TOP = 5` · แถวเกิน 5 ใส่ `<tr class="more-row hidden">` (ใช้ class ไม่ใช่ attribute) · `moreBtn(n, unit)` สร้างปุ่ม "▾ แสดงทั้งหมด (N location/สาขา)" ↔ "▴ ย่อเหลือ Top 5" · `bindMoreRows(box)` ผูกปุ่ม (เรียกท้าย `renderHoardCard` และ `renderBranchCard`) · เดิมตัดที่ 15/12 แถว + ข้อความ "…และอีก N" — เอาออก ตอนกางแล้วเห็นครบทุกแถว
+- **ย้ายการ์ด 🏬 การเบิกรายสาขา (`#drBranch`) ไปคอลัมน์ขวา** (`.dcol` ที่ 2) เหนือการ์ด "ประวัติการแก้ไข SKU นี้" · การ์ด ⚖️ ของอยู่ที่สาขาไหน (`#drHoard`) อยู่คอลัมน์ซ้ายเหมือนเดิม · เพิ่มการ์ดใหม่ใน drawer ต้องเลือกคอลัมน์ให้สมดุล
+- เทสต์ (Playwright · local-server พอร์ต 8798 · DB จาก backup · mock `/branches` 12 สาขา): กดรูป → เปิด · Esc → ปิดรูป drawer ยังอยู่ · การ์ดทั้งสองเห็น 5 แถว/รวม 12 → กดปุ่ม → 12 แถว → กดอีก → กลับ · `#drBranch` อยู่ `.dcol` ที่ 2 · ไม่มี JS error
+- ไฟล์ที่แก้: `public/js/app.js` · `public/css/app.css` (`.lightbox` `.dr-more-wrap`) · `public/sw.js` · CLAUDE.md · SKILL.md
