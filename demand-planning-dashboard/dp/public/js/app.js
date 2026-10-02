@@ -8,7 +8,7 @@ import { SC_MODELS, SC_LBL, SC_SHORT, SC_WINDOW, SC_MARGIN, SC_SKU_MARGIN, SC_SK
 
 // เวอร์ชันของโค้ดหน้าเว็บ — โชว์ที่แถบซ้ายล่างและหน้า "ตั้งค่า" เพื่อเช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหนอยู่
 // (8 ก.ย. 2569: เคยเจอเบราว์เซอร์แคช app.js เก่าไว้ ทำให้ดูเหมือนโค้ดใหม่ไม่ทำงาน)
-const APP_BUILD = '2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
+const APP_BUILD = '2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -3156,7 +3156,7 @@ function rowOfLot(l) {
 //   → เปิด PR เป็น **ร่าง (draft)** ใน Odoo → ส่งเลขที่ PR กลับมา
 //   = โครงเดียวกับ Auto Approve PR/PO ที่ใช้อยู่ ทุกการเขียนเข้า Odoo ต้องมีคนกด
 // หน้านี้ **ใช้ค่าพยากรณ์ AI เสมอ** แม้สวิตช์ "DP-Forecast" ในหน้าตั้งค่าจะยังปิดอยู่ (ตั้งใจ — ให้ลองดูก่อนเปิดใช้ทั้งระบบ)
-const PR = { q: '', co: null, conf: 'good', lvl: '', sel: new Set(), qty: new Map(), tab: 'propose', queue: null, loading: false, sort: 'urgent', dir: -1 };
+const PR = { q: '', co: null, conf: 'good', auto: '', lvl: '', sel: new Set(), qty: new Map(), tab: 'propose', queue: null, loading: false, sort: 'urgent', dir: -1 };
 const FC_OK_SEG = /^(Smooth|Intermittent)/i;
 const CONF_LBL = { high: 'สูง', mid: 'ปานกลาง', low: 'ต่ำ', none: 'ไม่มีค่าพยากรณ์' };
 const PRQ_LBL = { queued: 'รอบอทหยิบ', sent: 'บอทหยิบไปแล้ว', done: 'เปิด PR แล้ว', failed: 'ล้มเหลว', cancelled: 'ยกเลิก' };
@@ -3203,6 +3203,8 @@ function proposeRows() {
     const r = aiEval(it);
     if (!(r.suggestQty > 0)) continue;
     if (PR.lvl && r.level !== PR.lvl) continue;
+    if (PR.auto === 'auto' && !isAutoPO(it)) continue;      // Class AR* = Auto PO (Odoo สั่งเองตาม reordering rule)
+    if (PR.auto === 'manual' && isAutoPO(it)) continue;
     if (q && !(`${it.code} ${it.inv_id || ''} ${it.name} ${it.supplier || ''}`.toLowerCase().includes(q))) continue;
     const old = evalOf(S.rows.find(x => x.it === it) || { r: {} });
     out.push({ it, r, cf, old, key: selKey(it), value: (+it.cost || 0) * r.suggestQty });
@@ -5837,6 +5839,11 @@ function viewPropose(el) {
       <option value="good"${PR.conf === 'good' ? ' selected' : ''}>มั่นใจสูง + ปานกลาง (แนะนำ)</option>
       <option value="all"${PR.conf === 'all' ? ' selected' : ''}>ทั้งหมด (รวมที่ไม่ควรเชื่อ)</option>
     </select>
+    <select id="prAuto" title="Auto PO = Class ขึ้นต้นด้วย AR (Odoo สั่งเองตาม reordering rule)">
+      <option value="">Auto PO + ทั่วไป</option>
+      <option value="manual"${PR.auto === 'manual' ? ' selected' : ''}>เฉพาะ non-Auto PO (ไม่ใช่ AR*)</option>
+      <option value="auto"${PR.auto === 'auto' ? ' selected' : ''}>เฉพาะ Auto PO (Class AR*)</option>
+    </select>
     <input type="search" id="prq" placeholder="ค้นหารหัส / ชื่อ / ผู้ขาย…" value="${esc(PR.q)}">
     <button class="btn btn-sm${PR.sort === 'urgent' && PR.dir === -1 ? ' btn-primary' : ''}" id="prSortReset"
       title="กลับไปเรียงแบบแนะนำ: วิกฤตก่อน แล้วค่อยมูลค่ามากไปน้อย">↺ เรียงแบบแนะนำ</button>
@@ -5856,6 +5863,7 @@ function viewPropose(el) {
   bindCoSeg(el, () => viewPropose(el));
   $$('.prtile', el).forEach(b => b.onclick = () => { PR.lvl = b.dataset.lvl; viewPropose(el); });
   $('#prConf', el).onchange = e => { PR.conf = e.target.value; viewPropose(el); };
+  $('#prAuto', el).onchange = e => { PR.auto = e.target.value; viewPropose(el); };
   $('#prSortReset', el).onclick = () => { PR.sort = 'urgent'; PR.dir = -1; viewPropose(el); };
   bindSortTh($('#prBody', el), PR, () => viewPropose(el));
   let t; $('#prq', el).oninput = e => { PR.q = e.target.value; clearTimeout(t); t = setTimeout(() => { viewPropose(el); $('#prq', el).focus(); }, 250); };
@@ -5890,7 +5898,7 @@ function prRow(x) {
   const pk = packText(it, qty);
   return `<tr class="row ${on ? 'picked' : ''}" data-prkey="${esc(x.key)}" title="${esc(prReason(x))}">
     <td class="selcol"><input type="checkbox" data-prsel="${esc(x.key)}"${on ? ' checked' : ''}></td>
-    <td class="lnk"><div class="sku-cell"><b>${esc(it.name || it.code)}</b><span class="small muted">${esc(it.code)}${it.whs ? ' · ' + esc(it.whs) : ''}${it.class ? ' · ' + esc(it.class) : ''}</span>${prCompLine(x, qty)}${r.hoard ? `<span class="small hoard-ico" title="สาขาถือของเกิน ${fmt(r.hoard.keepDays / 30)} เดือน — ดูรายสาขาในหน้ารายละเอียด SKU">⚖️ สาขาถือของเกิน ${fmt(r.hoard.excess)} — โอนแทนการสั่งได้ ${fmt(Math.min(r.hoard.excess, qty))}</span>` : ''}</div></td>
+    <td class="lnk"><div class="sku-cell"><b>${esc(it.name || it.code)}</b><span class="small muted">${esc(it.code)}${it.whs ? ' · ' + esc(it.whs) : ''}${it.class ? ' · ' + esc(it.class) : ''}${isAutoPO(it) ? ' <span class="tag tag-po" title="Auto PO — Odoo สั่งเองตาม reordering rule">auto</span>' : ''}</span>${prCompLine(x, qty)}${r.hoard ? `<span class="small hoard-ico" title="สาขาถือของเกิน ${fmt(r.hoard.keepDays / 30)} เดือน — ดูรายสาขาในหน้ารายละเอียด SKU">⚖️ สาขาถือของเกิน ${fmt(r.hoard.excess)} — โอนแทนการสั่งได้ ${fmt(Math.min(r.hoard.excess, qty))}</span>` : ''}</div></td>
     <td>${chip(r.level)}</td>
     <td><span class="chip conf-${cf.k}" title="${esc(cf.why)}">${CONF_LBL[cf.k]}</span><div class="small muted">${esc(String(it.fc_seg || '').split(' ')[0])}</div></td>
     <td class="num">${fmt(r.available)}${r.po > 0 ? ` <span class="small muted">+${fmt(r.po)}</span>` : ''}</td>
