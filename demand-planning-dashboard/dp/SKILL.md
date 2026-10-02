@@ -539,3 +539,8 @@ Max     = ใช้/วัน × (LT + reviewDays 30) + Safety   (order-up-to)
 
 ## 🛒 ตัวกรอง Auto PO ในหน้าเสนอซื้อ (AI) (6 ต.ค. 2569 — ทำแล้ว อย่าเขียนซ้ำ)
 dropdown `#prAuto` "Auto PO + ทั่วไป / เฉพาะ non-Auto PO / เฉพาะ Auto PO (Class AR*)" ในหน้า `#/propose` ใช้ `isAutoPO()` ตัวเดียวกับหน้าอื่น · ไทล์/ยอดรวมตามตัวกรอง · ค่าเริ่มต้น = ทั้งหมด · เจ้าของจะโฟกัสกลุ่ม AR* เรื่อง Capacity/คลังทีหลัง (ดู CLAUDE.md รอบ 6 ต.ค. เย็น)
+
+## 7 ต.ค. 2569 — สถานะ PO_LATE (PO ค้าง)
+- เพิ่ม manual status `PO_LATE` ("⏰ PO ค้าง ของไม่เข้าตามกำหนด") ไว้คู่กับ PLAN/WAIT_PO/OK/HOLD — ป้ายแดง **ไม่เปลี่ยนสี level/suggestQty** (ตั้งใจไม่ใช้คำว่า "วิกฤต" เพราะวิกฤต = สต็อกใกล้หมด คนละความหมายกับของไม่เข้า)
+- แก้ 4 ที่: `NOTE_ST`/ลิสต์ status (app.js ทุกจุดที่มี `'WAIT_PO'` ใน array) · `statusTag` cls · `src/index.js NOTE_STATUS` · `calc.js STATUS_LABEL` · ต้อง restart Start-Dashboard เพราะแตะ src/
+- bump `APP_BUILD` + `sw.js VERSION` (dp-v54) ตามเดิม

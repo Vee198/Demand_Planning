@@ -43,6 +43,7 @@ export const LEVELS = {
 export const STATUS_LABEL = {
   PLAN: 'PLAN — ต้องสั่ง',
   WAIT_PO: 'รอส่ง — PO อยู่ระหว่างทาง',
+  PO_LATE: 'PO_LATE — PO ค้าง ของไม่เข้าตามกำหนด',
   OK: 'OK',
   OVER: 'OVER — สต็อกเกิน',
   DEAD: 'DEAD — มีของแต่ไม่ใช้',

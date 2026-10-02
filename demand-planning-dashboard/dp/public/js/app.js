@@ -8,7 +8,7 @@ import { SC_MODELS, SC_LBL, SC_SHORT, SC_WINDOW, SC_MARGIN, SC_SKU_MARGIN, SC_SK
 
 // เวอร์ชันของโค้ดหน้าเว็บ — โชว์ที่แถบซ้ายล่างและหน้า "ตั้งค่า" เพื่อเช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหนอยู่
 // (8 ก.ย. 2569: เคยเจอเบราว์เซอร์แคช app.js เก่าไว้ ทำให้ดูเหมือนโค้ดใหม่ไม่ทำงาน)
-const APP_BUILD = '2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
+const APP_BUILD = '2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -196,9 +196,9 @@ const isAutoPO = it => /^AR/i.test(String(it.class || ''));
    กติกา: หมายเหตุ**ล่าสุด**ของ SKU (it.nt จาก /api/items) เลือก status OK หรือ HOLD และ manual_status ตอนนี้ยังตรงกับค่านั้น
    → สีแดง/ส้ม/เหลือง ถูกปรับเป็นเขียว + จำนวนแนะนำสั่ง = 0 · สีที่ระบบคำนวณเก็บใน r.ovrFrom และโชว์คู่กันเสมอ (ไม่ซ่อน)
    ถ้าคนเปลี่ยนช่อง "Status ที่ทีมตัดสินใจ" เป็นค่าอื่นทีหลัง = manual_status ไม่ตรง → การยกเว้นหยุดเองทันที */
-const NOTE_ST = { '': 'ไม่เปลี่ยน status (จดไว้เฉยๆ)', OK: '✅ ปกติ — ไม่ต้องสั่ง', HOLD: '⛔ HOLD — ห้ามสั่ง / ชะลอ', PLAN: '🛒 PLAN — ต้องสั่ง', WAIT_PO: '⏳ WAIT_PO — รอของเข้า', AUTO: '↩ กลับไปใช้ status ตามระบบ' };
+const NOTE_ST = { '': 'ไม่เปลี่ยน status (จดไว้เฉยๆ)', OK: '✅ ปกติ — ไม่ต้องสั่ง', HOLD: '⛔ HOLD — ห้ามสั่ง / ชะลอ', PLAN: '🛒 PLAN — ต้องสั่ง', WAIT_PO: '⏳ WAIT_PO — รอของเข้า', PO_LATE: '⏰ PO_LATE — PO ค้าง ของไม่เข้าตามกำหนด', AUTO: '↩ กลับไปใช้ status ตามระบบ' };
 const NOTE_OVR = ['OK', 'HOLD'];
-const NOTE_QUICK = ['ผู้บริหารไม่ให้สั่ง', 'ทีม Operation ไม่ให้สั่ง', 'ใช้ของทดแทนตัวอื่น', 'รอเลิกขาย / เลิกใช้', 'Supplier แจ้งของขาดตลาด'];
+const NOTE_QUICK = ['ผู้บริหารไม่ให้สั่ง', 'ทีม Operation ไม่ให้สั่ง', 'ใช้ของทดแทนตัวอื่น', 'รอเลิกขาย / เลิกใช้', 'Supplier แจ้งของขาดตลาด', 'Supplier เลื่อนส่ง / PO ค้าง'];
 // ⏰ วันหมดอายุของการยกเว้น (3 ต.ค. 2569) — ตั้งต้น "สิ้นเดือนนี้" · หมดแล้วกลับไปตามระบบเอง (เซิร์ฟเวอร์ล้าง manual_status + log SKU_NOTE_EXPIRED ตอนโหลด /api/items)
 const NOTE_UNTIL = { eom: 'สิ้นเดือนนี้', eom1: 'สิ้นเดือนหน้า', d7: '7 วัน', d30: '30 วัน', custom: 'เลือกวันเอง…', none: 'ไม่หมดอายุ' };
 const NOTE_MIGRATE_AUTHOR = 'ชีทเดิม';
@@ -452,7 +452,7 @@ function bindSortTh(scope, state, cb, keyField = 'sort', dirField = 'dir') {
 function chip(level, label) { const L = LEVELS[level] || LEVELS.grey; return `<span class="chip lv-${L.key}">${esc(label || L.label)}</span>`; }
 function statusTag(row) {
   const st = row.eff; const auto = row.r.status;
-  const cls = st === 'PLAN' ? 'tag-crit' : st === 'WAIT_PO' ? 'tag-po' : st === 'OVER' ? 'tag-po' : st === 'DEAD' ? 'tag-warn' : '';
+  const cls = st === 'PLAN' || st === 'PO_LATE' ? 'tag-crit' : st === 'WAIT_PO' ? 'tag-po' : st === 'OVER' ? 'tag-po' : st === 'DEAD' ? 'tag-warn' : '';
   const manual = row.it.manual_status ? ' title="กำหนดเองโดยทีม (ระบบแนะนำ: ' + esc(STATUS_LABEL[auto] || auto) + ')"' : '';
   return `<span class="tag ${cls}"${manual}>${esc(st === 'NONE' ? '—' : st)}${row.it.manual_status ? ' ✎' : ''}</span>`;
 }
@@ -618,7 +618,7 @@ function viewDashboard(el) {
       <button class="btn btn-sm btn-ghost" id="fClear">ล้าง</button></div></div>
   <div class="toolbar adv-filters${advOpen('dashboard', dashAdvCount()) ? '' : ' hidden'}" id="advF">
       ${msDropdown('dCls', uniq(S.rows.map(x => x.it.class)), S.f.cls, 'ทุก Class')}
-      ${msDropdown('dStatus', ['PLAN', 'WAIT_PO', 'OK', 'OVER', 'DEAD'], S.f.status, 'ทุก Status')}
+      ${msDropdown('dStatus', ['PLAN', 'WAIT_PO', 'PO_LATE', 'OK', 'OVER', 'DEAD'], S.f.status, 'ทุก Status')}
       ${msDropdown('dSup', uniq(S.rows.map(x => x.it.supplier)), S.f.supplier, 'ทุก Supplier')}
       <select id="fAutoD"><option value="">Auto PO + ทั่วไป</option><option value="manual" ${S.f.auto === 'manual' ? 'selected' : ''}>เฉพาะ non-Auto PO</option><option value="auto" ${S.f.auto === 'auto' ? 'selected' : ''}>เฉพาะ Auto PO</option></select>
       <select id="fActive"><option value="0" ${!S.showAll ? 'selected' : ''}>เฉพาะ ACTIVE</option><option value="1" ${S.showAll ? 'selected' : ''}>รวม INACTIVE</option></select>
@@ -666,7 +666,7 @@ function viewDashboard(el) {
   bindAdvToggle(el, 'dashboard');
   bindMsf(el, 'dCls', S.f, 'cls', 'ทุก Class', uniq(S.rows.map(x => x.it.class)), dRerender);
   bindMsf(el, 'dLevel', S.f, 'level', 'ทุกสี', LEVEL_KEYS.map(k => ({ value: k, label: LEVELS[k].label })), dRerender);
-  bindMsf(el, 'dStatus', S.f, 'status', 'ทุก Status', ['PLAN', 'WAIT_PO', 'OK', 'OVER', 'DEAD'], dRerender);
+  bindMsf(el, 'dStatus', S.f, 'status', 'ทุก Status', ['PLAN', 'WAIT_PO', 'PO_LATE', 'OK', 'OVER', 'DEAD'], dRerender);
   bindMsf(el, 'dSup', S.f, 'supplier', 'ทุก Supplier', uniq(S.rows.map(x => x.it.supplier)), dRerender);
   $('#fAutoD', el).onchange = e => { S.f.auto = e.target.value; viewDashboard(el); };
   $('#fActive', el).onchange = async e => { S.showAll = e.target.value === '1'; await loadData(); viewDashboard(el); };
@@ -759,7 +759,7 @@ function viewSkus(el) {
     <input type="search" id="fq" placeholder="ค้นหา รหัส / ชื่อ / supplier…" value="${esc(f.q)}">
     ${coSeg()}${whsSeg()}
     ${msDropdown('sLevel', LEVEL_KEYS.map(k => ({ value: k, label: LEVELS[k].label })), f.level, 'ทุกสี')}
-    ${msDropdown('sStatus', ['PLAN', 'WAIT_PO', 'OK', 'OVER', 'DEAD'], f.status, 'ทุก Status')}
+    ${msDropdown('sStatus', ['PLAN', 'WAIT_PO', 'PO_LATE', 'OK', 'OVER', 'DEAD'], f.status, 'ทุก Status')}
     ${msDropdown('sCls', uniq(S.rows.map(x => x.it.class)), f.cls, 'ทุก Class')}
     ${advToggle('skus', skuAdvCount(f))}
     <button class="btn btn-sm btn-ghost" id="fClear">ล้างตัวกรอง</button>
@@ -783,7 +783,7 @@ function viewSkus(el) {
   $('#fq', el).oninput = e => { f.q = e.target.value; rerender(); };
   bindWhsSeg(el, () => viewSkus(el)); bindCoSeg(el, () => viewSkus(el));
   bindMsf(el, 'sLevel', f, 'level', 'ทุกสี', LEVEL_KEYS.map(k => ({ value: k, label: LEVELS[k].label })), rerender);
-  bindMsf(el, 'sStatus', f, 'status', 'ทุก Status', ['PLAN', 'WAIT_PO', 'OK', 'OVER', 'DEAD'], rerender);
+  bindMsf(el, 'sStatus', f, 'status', 'ทุก Status', ['PLAN', 'WAIT_PO', 'PO_LATE', 'OK', 'OVER', 'DEAD'], rerender);
   bindMsf(el, 'sCls', f, 'cls', 'ทุก Class', uniq(S.rows.map(x => x.it.class)), rerender);
   bindMsf(el, 'sSup', f, 'supplier', 'ทุก Supplier', uniq(S.rows.map(x => x.it.supplier)), rerender);
   for (const [id, key] of [['fPattern', 'pattern'], ['fTrend', 'trend']]) $('#' + id, el).onchange = e => { f[key] = e.target.value; rerender(); };
@@ -1348,7 +1348,7 @@ function openDrawer(key) {
       <label><span>Max qty (เพดานสั่งถึง)</span><input type="number" name="maxQty" value="${s.maxQty ?? ''}" placeholder="–"></label>
       <label><span>นับสต็อกสาขาเป็นของพร้อมใช้</span><select name="includeBranch">${opt('', s.includeBranch ?? '', `ค่ากลาง (${g.includeBranch ? 'นับ' : 'ไม่นับ'})`)}${opt('true', s.includeBranch, 'นับ')}${opt('false', s.includeBranch, 'ไม่นับ')}</select></label>
       <label><span>ไม่นับเดือนที่ใช้ 0 ตอนเฉลี่ย</span><select name="excludeZeroMonths">${opt('', s.excludeZeroMonths ?? '', `ค่ากลาง (${g.excludeZeroMonths ? 'ใช่' : 'ไม่'})`)}${opt('true', s.excludeZeroMonths, 'ใช่ (สินค้าใช้เป็นช่วงๆ)')}${opt('false', s.excludeZeroMonths, 'ไม่')}</select></label>
-      <label><span>Status ที่ทีมตัดสินใจ <b>ระบบแนะนำ: <span id="drAuto"></span></b></span><select name="manual_status">${opt('', it.manual_status ?? '', 'ตามระบบ (auto)')}${['PLAN', 'WAIT_PO', 'OK', 'HOLD'].map(v => opt(v, it.manual_status, v)).join('')}</select></label>
+      <label><span>Status ที่ทีมตัดสินใจ <b>ระบบแนะนำ: <span id="drAuto"></span></b></span><select name="manual_status">${opt('', it.manual_status ?? '', 'ตามระบบ (auto)')}${['PLAN', 'WAIT_PO', 'PO_LATE', 'OK', 'HOLD'].map(v => opt(v, it.manual_status, v)).join('')}</select></label>
       <label><span>What-if: ถ้าสั่งเพิ่ม (จำนวน)</span><input type="number" name="whatif" placeholder="เช่น ${fmt(row.r.suggestQty) || 100}"></label>
     </div>
   </div>
@@ -6706,6 +6706,7 @@ Order-up-to   = ${daily.toFixed(2)} × (${ex.lt}+${ex.rd}) + ${ss.toFixed(0)}   
   <div class="card" id="g3" style="margin-top:14px"><h3>🏷 Status ที่ระบบแนะนำ</h3><dl class="dl">
     <dt>PLAN</dt><dd>ต้องเปิด PR/PO — สีแดง/ส้ม และ PO ที่ค้างอยู่ (ถ้ามี) ยังไม่พอ</dd>
     <dt>WAIT_PO (รอส่ง)</dt><dd>สีแดง/ส้ม/เหลือง แต่มี PO ค้างเพียงพอ — ตามของ ไม่ต้องสั่งเพิ่ม</dd>
+    <dt>PO_LATE (PO ค้าง)</dt><dd>ทีมกำหนดเองจากหมายเหตุ: PO เลยกำหนดแล้วของยังไม่เข้า — ป้ายแดงให้เห็นว่าต้องตาม vendor · <b>ไม่เปลี่ยนสี</b> (สีบอกความเสี่ยงของขาดตามสต็อกจริง)</dd>
     <dt>OK</dt><dd>พอใช้</dd>
     <dt>OVER</dt><dd>สต็อกเกินเพดาน</dd>
     <dt>DEAD</dt><dd>มีของแต่ไม่ใช้เลย</dd>
