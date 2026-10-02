@@ -4,10 +4,11 @@
 import { evaluate, mergeSettings, DEFAULT_SETTINGS, LEVELS, STATUS_LABEL, PATTERN_LABEL, seasonalIndex, abcClassify, xyzOf, analyzeSeries, Z_TABLE } from './calc.js';
 import { parseMaster, parseLumieMaster, parseCostSheet, parseVendorSheet, applyCosts, pickMasterSheet, pickLumieSheet, parsePoDates, parseLots } from './parser.js';
 import { iconFor, categoryOf, CATEGORY_LABEL } from './icons.js';
+import { SC_MODELS, SC_LBL, SC_SHORT, SC_WINDOW, SC_MARGIN, SC_SKU_MARGIN, SC_SKU_MIN_Y, liveRows, btRows, buildScore } from './score.js';
 
 // เวอร์ชันของโค้ดหน้าเว็บ — โชว์ที่แถบซ้ายล่างและหน้า "ตั้งค่า" เพื่อเช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหนอยู่
 // (8 ก.ย. 2569: เคยเจอเบราว์เซอร์แคช app.js เก่าไว้ ทำให้ดูเหมือนโค้ดใหม่ไม่ทำงาน)
-const APP_BUILD = '2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
+const APP_BUILD = '2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -86,6 +87,7 @@ async function boot() {
 async function loadData() {
   const d = await api('/api/items' + (S.showAll ? '?all=1' : ''));
   S.global = d.global; S.monthsBy = d.monthsBy || {}; S.asOf = d.asOf; S.items = d.items;
+  try { HD.data = {}; } catch {}   // ⚖️ สต็อกรายสาขา — โหลดใหม่ตามข้อมูลรอบใหม่
   S.lots = {}; S.lotsMeta = d.lotsMeta || null; S.fcMeta = d.fcMeta || null; S.companions = d.companions || []; S.odooLast = d.odooLast || null; S.fcAny = !!Object.keys(d.fcMeta || {}).length; S.lotsAny = !!Object.keys(d.lotsMeta || {}).length;
   for (const l of d.lots || []) { if (l.code) S.lots[`${l.company}|${l.code}`] = l; if (l.product_code) S.lots[`${l.company}|inv:${l.product_code}`] = l; }
   // "ใกล้หมดอายุ" เดิมมาจากคอลัมน์ AI ของไฟล์ Master — พอเลิกอัปโหลด Excel ค่านั้นจะค้างของเก่าไว้ตลอดกาล
@@ -267,7 +269,7 @@ const NAV_KEY = 'dp.navOpen';
   });
 })();
 // ---------- routing ----------
-const VIEWS = { dashboard: viewDashboard, skus: viewSkus, branches: viewBranches, propose: viewPropose, promo: viewPromo, events: viewEvents, kpi: viewKpi, stats: viewStats, clearance: viewClearance, findings: viewFindings, feedback: viewFeedback, expiry: viewExpiry, vendors: viewVendors, import: viewImport, settings: viewSettings, logs: viewLogs, guide: viewGuide };
+const VIEWS = { dashboard: viewDashboard, skus: viewSkus, branches: viewBranches, propose: viewPropose, promo: viewPromo, events: viewEvents, kpi: viewKpi, stats: viewStats, score: viewScore, hoard: viewHoard, clearance: viewClearance, findings: viewFindings, feedback: viewFeedback, expiry: viewExpiry, vendors: viewVendors, import: viewImport, settings: viewSettings, logs: viewLogs, guide: viewGuide };
 function route() {
   const name = (location.hash.replace('#/', '') || 'dashboard').split('?')[0];
   const fn = VIEWS[name] || viewDashboard;
@@ -293,7 +295,7 @@ function route() {
    Email = draftMailDialog ชุดเดียวกับโปรพิเศษ/งานพิเศษ (dp ส่งเองไม่ได้ → คัดลอก / เปิดโปรแกรมอีเมล · mailto แนบไฟล์ไม่ได้ จึงบอกให้แนบไฟล์ที่ export)
      เนื้อหา = หัวเรื่อง + ไทล์ + ตาราง (ไม่เกิน 40 แถว/ตาราง) · ผู้รับตั้งต้น FOCUS_TO แก้ได้ · log POST /api/notify kind PAGE_REPORT
    ไม่แสดงที่หน้า อัปเดตข้อมูล / ตั้งค่า / คู่มือ (ไม่ใช่รายงาน) · ไม่ยิง API ตอน export (ไม่กินโควตา D1) */
-const PAGE_LABEL = { dashboard: 'ภาพรวม', skus: 'รายการ SKU', branches: 'การเบิกรายสาขา', propose: 'เสนอซื้อ (AI)', promo: 'โปรพิเศษ', events: 'งานพิเศษ', kpi: 'KPI', stats: 'ความแม่นของ AI',
+const PAGE_LABEL = { dashboard: 'ภาพรวม', skus: 'รายการ SKU', branches: 'การเบิกรายสาขา', propose: 'เสนอซื้อ (AI)', promo: 'โปรพิเศษ', events: 'งานพิเศษ', kpi: 'KPI', stats: 'ความแม่นของ AI', score: 'กระดานคะแนน AI', hoard: 'สาขาตุน · คลังขาด',
   clearance: 'ระบายของใกล้หมดอายุ', findings: 'บันทึกสิ่งที่พบ', feedback: 'เสียงจากหน้างาน', expiry: 'วันหมดอายุ', vendors: 'ผู้ขาย', logs: 'Log การใช้งาน' };
 const PAGE_TOOLS_HIDE = new Set(['import', 'settings', 'guide']);
 function mountPageTools(name) {
@@ -405,7 +407,7 @@ function staleBanner(name) {
   if (age === null) miss.push('ข้อมูลจาก Odoo ยังไม่เคยเข้ามาในเครื่องนี้ — ตัวเลขทั้งหมดยังเป็น <b>backup 10 ก.ย. 2569</b>');
   else if (age > 2) miss.push(`ข้อมูลจาก Odoo เข้ามาล่าสุด <b>${fmtDate(S.odooLast)}</b> (${fmt(age)} วันก่อน)`);
   if (!S.lotsAny && ['expiry', 'clearance', 'dashboard', 'skus'].includes(name)) miss.push('ยังไม่มีข้อมูล lot / วันหมดอายุ → แท็บ ⏳ วันหมดอายุ และ 🏷️ ระบายของ ยังว่าง');
-  if (!S.fcAny && ['propose', 'stats', 'dashboard', 'kpi'].includes(name)) miss.push('ยังไม่มีค่าพยากรณ์จากโมเดล AI → แท็บ 🛒 เสนอซื้อ (AI) ยังว่าง (ต้องรัน <code>push_to_dp.py</code>)');
+  if (!S.fcAny && ['propose', 'stats', 'dashboard', 'kpi', 'score'].includes(name)) miss.push('ยังไม่มีค่าพยากรณ์จากโมเดล AI → แท็บ 🛒 เสนอซื้อ (AI) ยังว่าง (ต้องรัน <code>push_to_dp.py</code>)');
   if (!miss.length) return '';
   return `<div class="callout warn" id="staleBanner" style="margin-bottom:14px"><b>⚠ ข้อมูลยังไม่ครบ</b><ul style="margin:6px 0 6px 18px;padding:0">${miss.map(m => `<li>${m}</li>`).join('')}</ul>
     <span class="small">วิธีแก้: เปิด <b>RUN.bat</b> ของ Auto_Approve_Odoo (บอทจะเปิดหน้าเว็บนี้ให้เองแล้วส่งข้อมูลเข้า) · คำสั่ง PowerShell ทั้งหมดอยู่ที่ <a href="#/guide" onclick="setTimeout(()=>document.getElementById('gdaily')?.scrollIntoView(),300)">คู่มือ → 🗓 อัปเดตข้อมูลประจำวัน</a></span></div>`;
@@ -454,6 +456,11 @@ function statusTag(row) {
   const manual = row.it.manual_status ? ' title="กำหนดเองโดยทีม (ระบบแนะนำ: ' + esc(STATUS_LABEL[auto] || auto) + ')"' : '';
   return `<span class="tag ${cls}"${manual}>${esc(st === 'NONE' ? '—' : st)}${row.it.manual_status ? ' ✎' : ''}</span>`;
 }
+/** ⚖️ ไอคอนในตาราง — สาขาตุน · คลังขาด (r.hoard จาก calc.js) */
+function hoardIcon(r) {
+  const h = r?.hoard; if (!h) return '';
+  return ` <span class="hoard-ico" title="⚖️ สาขาตุน · คลังขาด — คลังหลักใช้ได้ ${fmt(h.mainDays)} วัน (ไม่ถึง LT) แต่สาขาถือของพอใช้ ${fmt(h.branchDays)} วัน · เกิน ${fmt(h.keepDays / 30)} เดือน = ${fmt(h.excess)} (${fmtBaht(h.excessValue)}) · ควรดึงเข้าคลัง ${fmt(h.move)}${h.poDup ? ` · มี PO ค้างซ้อน ${fmt(h.poDup)}` : ''}">⚖️</span>`;
+}
 function sparkline(vals, w = 96, h = 26, color = '#2eaeca') {
   if (!vals?.length) return '';
   const max = Math.max(...vals, 1); const n = vals.length; const bw = w / n;
@@ -479,6 +486,7 @@ function filteredRows() {
     if (f.branchOnly && !(r.sohMain === 0 && r.sohBranch > 0)) return false;
     if (f.poLate && !poDueInfo(it, r)?.late) return false;
     if (f.teamOvr && !teamOvrOf(it)) return false;
+    if (f.hoard && !r.hoard) return false;
     if (f.usageGap && !usageGap(r).any) return false;
     if (f.auto === 'auto' && !isAutoPO(it)) return false;
     if (f.auto === 'manual' && isAutoPO(it)) return false;
@@ -556,8 +564,8 @@ function bindMsf(el, id, f, key, allLabel, opts, onChange) {
 // เจ้าของ: "UI มันดู complicate ไปหน่อย" → แถวบนเหลือแค่ตัวกรองที่ใช้บ่อย (บริษัท · คลัง · สี · Class/Status/ค้นหา)
 // ที่เหลือพับไว้ใต้ปุ่ม "ตัวกรองเพิ่มเติม (N)" · N = จำนวนตัวกรองที่ตั้งอยู่ในแถวที่พับ · มีค่าติดอยู่ = เปิดให้เองเสมอ (กันกรองอยู่แล้วมองไม่เห็น)
 // ไม่ได้ตัดตัวกรองไหนทิ้ง (กฎ: อย่าเอาของออกโดยไม่ถามเจ้าของ) · จำสถานะเปิด/ปิดไว้ใน S.adv ระหว่างที่เปิดหน้าอยู่
-const skuAdvCount = f => [f.pattern, f.trend, f.supplier.length, f.auto, f.branchOnly, f.poLate, f.usageGap, f.abc, f.teamOvr].filter(Boolean).length;
-const dashAdvCount = () => [S.f.cls.length, S.f.status.length, S.f.supplier.length, S.f.auto, S.showAll, S.f.abc, S.f.usageGap, S.f.poLate, S.f.teamOvr].filter(Boolean).length;
+const skuAdvCount = f => [f.pattern, f.trend, f.supplier.length, f.auto, f.branchOnly, f.poLate, f.usageGap, f.abc, f.teamOvr, f.hoard].filter(Boolean).length;
+const dashAdvCount = () => [S.f.cls.length, S.f.status.length, S.f.supplier.length, S.f.auto, S.showAll, S.f.abc, S.f.usageGap, S.f.poLate, S.f.teamOvr, S.f.hoard].filter(Boolean).length;
 const advOpen = (page, n) => n > 0 || !!(S.adv && S.adv[page]);
 const advToggle = (page, n) => `<button class="btn btn-sm adv-btn${advOpen(page, n) ? ' on' : ''}" id="advBtn" title="แสดง/ซ่อนตัวกรองที่ใช้ไม่บ่อย">⚙ ตัวกรองเพิ่มเติม<span class="adv-n${n ? '' : ' hidden'}">${n}</span> <span class="caret">${advOpen(page, n) ? '▴' : '▾'}</span></button>`;
 function bindAdvToggle(el, page) {
@@ -589,6 +597,11 @@ function viewDashboard(el) {
   const ovrRisk = ovrRows.filter(x => x.r.ovr).length;
   const ovrSoon = ovrRows.filter(x => x.it.nt.until && noteDaysLeft(x.it.nt.until) <= 7).length;
   const ovrNoEnd = ovrRows.filter(x => !x.it.nt.until).length;
+  // ⚖️ สาขาตุน · คลังขาด (5 ต.ค. 2569) — r.hoard จาก calc.js evaluate (ตัวเดียวกับทั้งเว็บ)
+  const hoardRows = rows.filter(x => x.r.hoard);
+  const hoardVal = hoardRows.reduce((a, x) => a + x.r.hoard.excessValue, 0);
+  const hoardPo = hoardRows.filter(x => x.r.hoard.poDup > 0);
+  const hoardPoVal = hoardPo.reduce((a, x) => a + x.r.hoard.poDupValue, 0);
   const gaps = rows.map(x => usageGap(x.r));
   const gapAvgN = gaps.filter(g => g.avgGap).length;
   const gapMaxN = gaps.filter(g => g.maxGap).length;
@@ -613,6 +626,7 @@ function viewDashboard(el) {
       ${S.f.usageGap ? '<span class="tag tag-po">📦 คลังน้อยกว่าการใช้ <a href="#" id="fGapClearD">×</a></span>' : ''}
       ${S.f.poLate ? '<span class="tag tag-po">⏰ PO เกินกำหนดส่ง <a href="#" id="fPoClearD">×</a></span>' : ''}
       ${S.f.teamOvr ? '<span class="tag tag-po">✎ ทีมยกเว้นอยู่ <a href="#" id="fOvrClearD">×</a></span>' : ''}
+      ${S.f.hoard ? '<span class="tag tag-po">⚖️ สาขาตุน · คลังขาด <a href="#" id="fHoardClearD">×</a></span>' : ''}
   </div>
   ${dq}${S.rows.length || S.dataError ? '' : '<div class="callout warn">ยังไม่มีข้อมูลในระบบ — เปิดโปรแกรม <b>Auto_Approve_Odoo</b> บนเครื่องที่ล็อกอิน Odoo ไว้ ข้อมูลจะถูกส่งเข้ามาเองภายในไม่กี่วินาที (ถ้าจำเป็นจริงๆ ยังนำเข้าจากไฟล์ได้ที่หน้า "ตั้งค่า")</div>'}
   <div class="tiles">
@@ -620,6 +634,7 @@ function viewDashboard(el) {
   </div>
   <div class="kpis">
     <div class="kpi" data-go="teamOvr=1" title="SKU ที่ทีมใส่หมายเหตุให้เป็น ✅ ปกติ หรือ ⛔ HOLD และการยกเว้นยังไม่หมดอายุ — กดเพื่อดูรายการในหน้ารายการ SKU"><div class="n">${ovrRows.length} <small class="muted">SKU</small></div><div class="l">✎ ทีมยกเว้นอยู่ · ระบบว่าวิกฤต/ใกล้หมด <b>${ovrRisk}</b> · หมดอายุใน 7 วัน <b>${ovrSoon}</b>${ovrNoEnd ? ` · ไม่มีวันหมดอายุ <b>${ovrNoEnd}</b>` : ''}</div></div>
+    <div class="kpi" data-go="hoard=1" title="คลังหลักเหลือใช้ไม่ถึง Lead time แต่สาขาถือของไว้เกิน ${fmt(S.global.hoardMonths ?? 2)} เดือนของการใช้ — ควรดึงของคืน/โอนระหว่างสาขาก่อนสั่งซื้อ · กดเพื่อดูรายการ"><div class="n">${hoardRows.length} <small class="muted">SKU</small></div><div class="l">⚖️ สาขาตุน · คลังขาด · ของเกินที่สาขา ≈ <b>${fmtBaht(hoardVal)}</b>${hoardPo.length ? ` · มี PO ค้างซ้อน <b>${hoardPo.length}</b> ตัว (${fmtBaht(hoardPoVal)})` : ''}</div></div>
     <div class="kpi" data-go="status=PLAN"><div class="n">${plan.length} <small class="muted">SKU</small></div><div class="l">ต้อง PLAN สั่งซื้อ · มูลค่าที่แนะนำ ≈ <b>${fmtBaht(planValue)}</b></div></div>
     <div class="kpi" data-go="status=WAIT_PO"><div class="n">${waitPO.length} <small class="muted">SKU</small></div><div class="l">รอส่ง (มี PO ค้าง) · หมดภายใน 30 วัน: <b>${runOutSoon}</b> SKU</div></div>
     <div class="kpi" data-go="status=DEAD"><div class="n">${fmtBaht(deadValue + overValue)}</div><div class="l">เงินจมใน Dead stock (${dead.length}) + สต็อกเกิน (${over.length}) · สต็อกรวม ${fmtBaht(invValue)}</div></div>
@@ -628,7 +643,7 @@ function viewDashboard(el) {
   </div>
   <div class="grid grid-2">
     <div class="card"><h3>🔥 ต้องจัดการก่อน (15 อันดับ) <span class="small muted">เรียงตามมูลค่าการใช้</span></h3><div class="tbl-wrap"><table><thead><tr><th>สถานะ</th><th>SKU</th><th class="num">AVG/ด.</th><th class="num">คงเหลือ</th><th class="num">เหลือใช้</th><th class="num">LT</th><th class="num">แนะนำสั่ง</th></tr></thead><tbody>
-      ${critical.map(x => `<tr class="row" data-key="${x.it.company || 'SLC'}|${x.it.whs}|${x.it.code}"><td>${chip(x.r.level)}</td><td class="name" title="${esc(x.it.name)}"><b>${esc(x.it.code)}</b> <span class="tag">${esc(x.it.whs)}</span>${x.it.note ? ` <span title="ความคิดเห็น: ${esc(x.it.note).slice(0, 160)}">💬</span>` : ''}${x.it.nt ? ` <span title="หมายเหตุทีมล่าสุด (${esc(x.it.nt.author)} · ${fmtDate(x.it.nt.at)}): ${esc(x.it.nt.text).slice(0, 160)}">📝</span>` : ''}<br><span class="small muted">${esc(x.it.name)}</span></td><td class="num">${fmt(x.r.avg)}</td><td class="num">${fmt(x.r.available)}${x.r.po ? `<br><span class="small tag-po tag">+PO ${fmt(x.r.po)}</span>` : ''}</td><td class="num">${x.r.covDays === null ? '∞' : fmt(x.r.covDays) + ' วัน'}</td><td class="num">${x.r.lt} วัน</td><td class="num"><b>${fmt(x.r.suggestQty)}</b> ${esc(x.it.uom)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">ไม่มีรายการวิกฤต 🎉</td></tr>'}
+      ${critical.map(x => `<tr class="row" data-key="${x.it.company || 'SLC'}|${x.it.whs}|${x.it.code}"><td>${chip(x.r.level)}</td><td class="name" title="${esc(x.it.name)}"><b>${esc(x.it.code)}</b> <span class="tag">${esc(x.it.whs)}</span>${x.it.note ? ` <span title="ความคิดเห็น: ${esc(x.it.note).slice(0, 160)}">💬</span>` : ''}${x.it.nt ? ` <span title="หมายเหตุทีมล่าสุด (${esc(x.it.nt.author)} · ${fmtDate(x.it.nt.at)}): ${esc(x.it.nt.text).slice(0, 160)}">📝</span>` : ''}${hoardIcon(x.r)}<br><span class="small muted">${esc(x.it.name)}</span></td><td class="num">${fmt(x.r.avg)}</td><td class="num">${fmt(x.r.available)}${x.r.po ? `<br><span class="small tag-po tag">+PO ${fmt(x.r.po)}</span>` : ''}</td><td class="num">${x.r.covDays === null ? '∞' : fmt(x.r.covDays) + ' วัน'}</td><td class="num">${x.r.lt} วัน</td><td class="num"><b>${fmt(x.r.suggestQty)}</b> ${esc(x.it.uom)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">ไม่มีรายการวิกฤต 🎉</td></tr>'}
     </tbody></table></div></div>
     <div style="display:grid;gap:14px">
       <div class="card"><h3>สถานะแยกตาม Class</h3><div class="chart-box" style="height:260px"><canvas id="chClass"></canvas></div>
@@ -644,7 +659,7 @@ function viewDashboard(el) {
     </tbody></table></div></div>`;
 
   bindWhsSeg(el, () => viewDashboard(el)); bindCoSeg(el, () => viewDashboard(el));
-  for (const [id, key] of [['fAbcClearD', 'abc'], ['fGapClearD', 'usageGap'], ['fPoClearD', 'poLate'], ['fOvrClearD', 'teamOvr']]) {
+  for (const [id, key] of [['fAbcClearD', 'abc'], ['fGapClearD', 'usageGap'], ['fPoClearD', 'poLate'], ['fOvrClearD', 'teamOvr'], ['fHoardClearD', 'hoard']]) {
     const a = $('#' + id, el); if (a) a.onclick = e => { e.preventDefault(); S.f[key] = key === 'abc' ? '' : false; viewDashboard(el); };
   }
   const dRerender = () => viewDashboard(el);
@@ -657,7 +672,7 @@ function viewDashboard(el) {
   $('#fActive', el).onchange = async e => { S.showAll = e.target.value === '1'; await loadData(); viewDashboard(el); };
   $('#fClear', el).onclick = () => { S.f = { co: S.f.co, whs: 'ALL', q: '', cls: [], level: [], status: [], pattern: '', supplier: [], branchOnly: false, poLate: false, usageGap: false, trend: '', auto: '', abc: '' }; viewDashboard(el); };
   $$('.tile', el).forEach(t => t.onclick = () => { S.f.level = [t.dataset.level]; S.f.status = []; location.hash = '#/skus'; });
-  $$('.kpi', el).forEach(k => k.onclick = () => { const [a, b] = k.dataset.go.split('='); S.f.level = []; S.f.status = []; S.f.poLate = false; S.f.usageGap = false; S.f.teamOvr = false; if (a === 'status') S.f.status = [b]; if (a === 'teamOvr') S.f.teamOvr = true; if (a === 'poLate') S.f.poLate = true; if (a === 'usageGap') S.f.usageGap = true; location.hash = '#/skus'; });
+  $$('.kpi', el).forEach(k => k.onclick = () => { const [a, b] = k.dataset.go.split('='); S.f.level = []; S.f.status = []; S.f.poLate = false; S.f.usageGap = false; S.f.teamOvr = false; S.f.hoard = false; if (a === 'status') S.f.status = [b]; if (a === 'teamOvr') S.f.teamOvr = true; if (a === 'hoard') { location.hash = '#/hoard'; return; } if (a === 'poLate') S.f.poLate = true; if (a === 'usageGap') S.f.usageGap = true; location.hash = '#/skus'; });
   $$('[data-key]', el).forEach(r => r.onclick = () => openDrawer(r.dataset.key));
   $('[data-nostock]', el)?.addEventListener('click', () => { S.f = { ...S.f, level: ['red'], status: [], q: '' }; });
 
@@ -711,7 +726,7 @@ const COLS = [
   { key: 'img', label: '', get: x => x.it.has_img ? 0 : 1, render: x => `<span class="row-icon" title="${esc(CATEGORY_LABEL[categoryOf(x.it.name, x.it.class)])}${x.it.has_img ? ' · มีรูปจริง' : ''}">${iconFor(x.it.name, x.it.class)}${x.it.has_img ? '<i class="has-img">📷</i>' : ''}</span>` },
   { key: 'co', label: 'บริษัท', get: x => x.it.company || 'SLC', render: x => `<span class="tag tag-co">${esc(COMPANY_LBL[x.it.company] || x.it.company || 'SLC')}</span>`, title: 'บริษัทเจ้าของสต็อกแถวนี้ — มาจาก Odoo (5 บริษัท) หรือจากไฟล์ Master ถ้านำเข้าด้วยไฟล์' },
   { key: 'whs', label: 'WHS', get: x => x.it.whs, render: x => `<span class="tag">${esc(x.it.whs)}</span>` },
-  { key: 'code', label: 'SKU / ชื่อ', get: x => x.it.code, render: x => `<b>${esc(x.it.code)}</b>${x.custom ? ' <span title="มีการตั้งค่าเฉพาะ SKU นี้">✎</span>' : ''}${x.it.has_img ? ' <span title="มีรูปสินค้า">📷</span>' : ''}${x.it.note ? ` <span title="ความคิดเห็น: ${esc(x.it.note).slice(0, 160)}">💬</span>` : ''}${x.it.nt ? ` <span title="หมายเหตุทีมล่าสุด (${esc(x.it.nt.author)} · ${fmtDate(x.it.nt.at)}): ${esc(x.it.nt.text).slice(0, 160)}">📝</span>` : ''}<br><span class="small muted" title="${esc(descOf(x.it))}">${esc(x.it.name)}</span>`, cls: 'name' },
+  { key: 'code', label: 'SKU / ชื่อ', get: x => x.it.code, render: x => `<b>${esc(x.it.code)}</b>${x.custom ? ' <span title="มีการตั้งค่าเฉพาะ SKU นี้">✎</span>' : ''}${x.it.has_img ? ' <span title="มีรูปสินค้า">📷</span>' : ''}${x.it.note ? ` <span title="ความคิดเห็น: ${esc(x.it.note).slice(0, 160)}">💬</span>` : ''}${x.it.nt ? ` <span title="หมายเหตุทีมล่าสุด (${esc(x.it.nt.author)} · ${fmtDate(x.it.nt.at)}): ${esc(x.it.nt.text).slice(0, 160)}">📝</span>` : ''}${hoardIcon(x.r)}<br><span class="small muted" title="${esc(descOf(x.it))}">${esc(x.it.name)}</span>`, cls: 'name' },
   { key: 'class', mHide: true, label: 'Class', get: x => x.it.class, render: x => `${esc(x.it.class)}${isAutoPO(x.it) ? ' <span class="tag tag-po" title="Auto PO — Odoo สั่งเองตาม reordering rule">auto</span>' : ''}` },
   { key: 'trend', label: '12 เดือน', get: x => x.r.stats.trendPct, render: x => `${sparkline(x.it.u)}<span class="small tr-${x.r.stats.trend}">${TREND_ICON[x.r.stats.trend]} ${x.r.stats.trendPct > 0 ? '+' : ''}${fmt(x.r.stats.trendPct)}%${x.r.stats.spike === 'spike' ? ' ⚡' : x.r.stats.spike === 'drop' ? ' ▽' : ''}</span>` },
   { key: 'avg', label: 'AVG/ด.', num: true, get: x => x.r.avg, render: x => { const g = usageGap(x.r); return fmt(x.r.avg, 1) + (g.avgGap ? ` <span class="tr-down" title="ของในคลังหลัก (SOH WHS ไม่นับสาขา/PHM) = ${fmt(g.soh)} น้อยกว่าการใช้เฉลี่ยต่อเดือน ${fmt(x.r.avg, 1)} — ไม่พอใช้ 1 เดือน">📦</span>` : g.maxGap ? ` <span class="muted" title="ของในคลังหลัก (SOH WHS) = ${fmt(g.soh)} พอสำหรับเดือนปกติ แต่ไม่พอถ้าเจอเดือนที่ใช้เยอะสุด (MAX ${fmt(x.r.stats.max)})">📦</span>` : ''); }, title: 'ค่าเฉลี่ยการใช้ต่อเดือน · 📦 = ของในคลังหลักน้อยกว่าการใช้ (แดง = ไม่พอแม้แต่เดือนปกติ)' },
@@ -758,6 +773,7 @@ function viewSkus(el) {
     <label class="chk small" title="คลังหลัก (WHS) ไม่มีของเลย ของทั้งหมดอยู่ที่สาขาเท่านั้น"><input type="checkbox" id="fBranch" ${f.branchOnly ? 'checked' : ''}> ⚠ อยู่ที่สาขาเท่านั้น</label>
     <label class="chk small" title="มี PO ค้างส่งจริง และวันที่สั่ง + Lead time เลยวันนี้ไปแล้ว — ควรตาม vendor"><input type="checkbox" id="fPoLate" ${f.poLate ? 'checked' : ''}> ⏰ PO เกินกำหนดส่ง</label>
     <label class="chk small" title="ทีมใส่หมายเหตุให้เป็น ✅ ปกติ / ⛔ HOLD และยังไม่หมดอายุ"><input type="checkbox" id="fTeamOvr" ${f.teamOvr ? 'checked' : ''}> ✎ ทีมยกเว้นอยู่</label>
+    <label class="chk small" title="คลังหลักเหลือใช้ไม่ถึง Lead time แต่สาขาถือของไว้เกิน ${fmt(S.global.hoardMonths ?? 2)} เดือน — ควรดึงคืน/โอนก่อนสั่งซื้อ"><input type="checkbox" id="fHoard" ${f.hoard ? 'checked' : ''}> ⚖️ สาขาตุน · คลังขาด</label>
     <label class="chk small" title="ของในคลังหลัก (SOH WHS = EKW+TLH) น้อยกว่าการใช้เฉลี่ยต่อเดือน (AVG) หรือน้อยกว่าเดือนที่ใช้เยอะสุด (MAX)"><input type="checkbox" id="fGap" ${f.usageGap ? 'checked' : ''}> 📦 คลังน้อยกว่าการใช้</label>
   </div>
   <div id="selBar" class="selbar hidden"></div>
@@ -774,6 +790,7 @@ function viewSkus(el) {
   $('#fBranch', el).onchange = e => { f.branchOnly = e.target.checked; rerender(); };
   $('#fPoLate', el).onchange = e => { f.poLate = e.target.checked; rerender(); };
   $('#fTeamOvr', el).onchange = e => { f.teamOvr = e.target.checked; rerender(); };
+  $('#fHoard', el).onchange = e => { f.hoard = e.target.checked; rerender(); };
   $('#fGap', el).onchange = e => { f.usageGap = e.target.checked; rerender(); };
   $('#fAuto', el).onchange = e => { f.auto = e.target.value; rerender(); };
   $('#fAbcClear', el) && ($('#fAbcClear', el).onclick = e => { e.preventDefault(); f.abc = ''; viewSkus(el); });
@@ -947,9 +964,11 @@ function openBulkEdit(el) {
 }
 function exportCsv(rows) {
   const head = ['Company', 'WHS', 'Code', 'Inventory ID', 'Name', 'Class', 'UoM', 'Supplier', 'Level', 'Status', 'Manual status', 'Sheet status', 'AVG/month', 'Available', 'Branch', 'PO outstanding', 'Coverage days', 'Coverage months', 'Run-out date', 'LT days', 'Safety days', 'ROP', 'Order-up-to', 'Suggest qty', 'Suggest value', 'Cost', 'Trend %', 'Pattern', 'CV', 'Note',
-    'MOQ', 'Mult', 'WHS max', 'Capacity', 'Active', 'Team note (latest)', 'Team note by/date', 'Team exemption until'];
+    'MOQ', 'Mult', 'WHS max', 'Capacity', 'Active', 'Team note (latest)', 'Team note by/date', 'Team exemption until',
+    'Hoard: branch excess qty', 'Hoard: branch excess value', 'Hoard: move to WHS', 'Hoard: PO overlap qty'];
   const lines = [head.join(',')].concat(rows.map(({ it, r, eff }) => [it.company || 'SLC', it.whs, it.code, it.inv_id, it.name, it.class, it.uom, it.supplier, LEVELS[r.level].label, eff, it.manual_status || '', it.sheet_status, r.avg, r.available, r.sohBranch, r.po, r.covDays ?? '', r.covMonths ?? '', r.runOut || '', r.lt, r.safetyDays, r.rop, r.orderUpTo, r.suggestQty, r.suggestValue, it.cost || '', r.stats.trendPct, r.stats.pattern, r.stats.cv, it.note || '',
-      it.moq ?? '', it.mult ?? '', it.whs_max ?? '', it.capacity ?? '', it.active || '', it.nt?.text || '', it.nt ? `${it.nt.author} ${String(it.nt.at || '').slice(0, 10)}` : '', teamOvrOf(it) ? (it.nt.until || 'ไม่หมดอายุ') : ''].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')));
+      it.moq ?? '', it.mult ?? '', it.whs_max ?? '', it.capacity ?? '', it.active || '', it.nt?.text || '', it.nt ? `${it.nt.author} ${String(it.nt.at || '').slice(0, 10)}` : '', teamOvrOf(it) ? (it.nt.until || 'ไม่หมดอายุ') : '',
+      r.hoard?.excess ?? '', r.hoard?.excessValue ?? '', r.hoard?.move ?? '', r.hoard?.poDup ?? ''].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')));
   const blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `demand-plan-${S.asOf || 'export'}.csv`; a.click();
 }
@@ -1300,6 +1319,7 @@ function openDrawer(key) {
   </div>${poEtaNote(it, row.r)}</div>
   <div class="card" style="margin-top:12px" id="drLots"><h3>⏳ Lot / วันหมดอายุ <span class="small muted">(จาก Odoo Stock on hand)</span></h3><div class="small muted">กำลังโหลด…</div></div>
   <div class="card" style="margin-top:12px" id="drComp"></div>
+  <div class="card" style="margin-top:12px" id="drHoard"><h3>⚖️ ของอยู่ที่สาขาไหน</h3><div class="small muted">กำลังโหลด…</div></div>
   <div class="card" style="margin-top:12px" id="drBranch"><h3>🏬 การเบิกรายสาขา</h3><div class="small muted">กำลังโหลด…</div></div>
   <div class="card" style="margin-top:12px" id="drSubs"></div>
   </div>
@@ -1565,7 +1585,7 @@ function renderSummary(it, r, manual) {
   $('#drSummary').innerHTML = `
     <div class="callout ${r.ovr ? 'ok' : r.level === 'green' ? 'ok' : r.level === 'red' ? 'crit' : r.level === 'orange' || r.level === 'yellow' ? 'warn' : ''}">${chip(r.level, r.ovr ? 'ปกติ (ทีมยกเว้น)' : undefined)} &nbsp;<b>${esc(STATUS_LABEL[eff] || eff)}</b>${manual ? ' <span class="small">(ทีมกำหนดเอง)</span>' : ''} — ${reason}
       ${r.po > 0 ? `<br>มี PO ค้าง ${fmt(r.po)} → เมื่อของมาจะใช้ได้ ${fmt(r.covDaysPO)} วัน ${chip(r.levelPO)}` : ''}
-</div>
+</div>${hoardCallout(it, r)}
     <div class="facts">
       <div class="fact"><div class="l">ใช้เฉลี่ย/เดือน</div><div class="v">${fmt(r.avg, 1)}</div><div class="s">${fmt(r.daily, 2)}/วัน · ${cfgNow.avgWindow} เดือนล่าสุด</div></div>
       <div class="fact" id="drAvail"><div class="l">พร้อมใช้ (+PO)</div><div class="v">${fmt(r.available)} <span class="small muted">+${fmt(r.po)}</span></div><div class="s"><span title="${esc(mainLbl)} = SOH คลังหลัก (Odoo)">🏭 ${esc(mainLbl)} <b>${fmt(r.sohMain)}</b></span> · <span title="สาขา = Branch + TLH-Branch + PHM${cfgNow.includeBranch ? '' : ' — ตอนนี้ตั้งค่าไม่นับเป็นของพร้อมใช้'}">🏬 สาขา <b style="${r.sohBranch > 0 ? 'color:var(--critical)' : ''}">${fmt(r.sohBranch)}</b>${cfgNow.includeBranch ? '' : ' (ไม่นับ)'}</span><br>มูลค่า ${fmtBaht(r.value)}</div></div>
@@ -1716,8 +1736,17 @@ function fillAiAcc(it) {
     const a12 = btSkuAcc(s, 'a', M), nv = btSkuAcc(s, 'n', M);
     const col = acc >= 0.7 ? 'var(--good, #12a36b)' : acc >= 0.4 ? 'inherit' : 'var(--critical)';
     const shortHist = co !== 'SLC' ? ` · <span class="tr-down" title="ประวัติของบริษัทนี้ยังสั้น ผลทดสอบเชื่อได้น้อยกว่า SLC">ประวัติสั้น</span>` : '';
-    $('#drAiAcc').innerHTML = `<div class="l">🎯 ความแม่นของ AI <span class="small muted">(SKU นี้${co !== 'SLC' ? ` · ${esc(co)}` : ''})</span></div><div class="v" style="color:${col}">${pct(acc)} ${conf}</div><div class="s">ทดสอบย้อนหลัง ${M} เดือน${shortHist} · สูตรเดิม (เฉลี่ย 12 ด.) ${pct(a12)} · เดาเท่าเดือนก่อน ${pct(nv)}</div>`;
-    $('#drAiAcc').title = `ความแม่น = 1 − Σ|จริง − ทาย| ÷ Σจริง ของสินค้านี้ ${M} เดือน (${d.months[0]}–${d.months[M - 1]}) · ตัวเลขจริง ${fmt(acc * 100, 1)}%${acc < 0 ? ' (ติดลบ = ทายพลาดรวมกันมากกว่ายอดใช้จริง)' : ''} · ระดับความมั่นใจ: ${cf.why}`;
+    // 4 ต.ค. 2569: ชิป "มั่นใจ…" (confOf) วัดความกว้างของช่วงเผื่อของ "กลุ่ม" ไม่ใช่ความแม่นของ SKU นี้
+    // เจ้าของเจอ AI 44% < สูตรเดิม 48% แต่ชิปขึ้น "มั่นใจสูง" → เพิ่มชิปผลแข่ง · กติการายตัวเดียวกับกระดานคะแนน (score.js skuChampion:
+    // ชนะ AI ≥ 10 จุด + ใช้จริง ≥ 6 หน่วย + ชนะรายเดือนมากกว่า) คิดจาก M เดือนที่โชว์บนการ์ดนี้
+    const one = buildScore(btRows({ months: d.months.slice(0, M), skus: [s] }), { window: M }).bySku[0];
+    const champ = one && one.enough ? one.champ : 'ai';
+    const vs = champ === 'ai'
+      ? (acc >= (a12 ?? -9) && acc >= (nv ?? -9) ? '<span class="chip sc-win" title="AI แม่นที่สุดในสามวิธีของ SKU นี้">🏆 AI แม่นสุด</span>' : `<span class="chip sc-tie" title="วิธีอื่นแม่นกว่า AI แต่ยังไม่ขาดพอ (ต้องชนะ ≥ ${fmt(SC_SKU_MARGIN * 100)} จุด · ใช้จริง ≥ ${SC_SKU_MIN_Y} หน่วย · ชนะรายเดือนมากกว่า) — ใช้ AI ต่อได้">≈ สูสีกับวิธีอื่น</span>`)
+      : `<span class="chip sc-lose" title="${esc(SC_LBL[champ])} แม่นกว่า AI ≥ ${fmt(SC_SKU_MARGIN * 100)} จุด และชนะรายเดือนมากกว่าในช่วงทดสอบ — ดูหน้า 🏆 กระดานคะแนน AI">แนะนำ: ${esc(SC_SHORT[champ])}แม่นกว่า</span>`;
+    const confG = cf.k === 'none' ? '' : `<span class="chip conf-${cf.k}" title="ความมั่นใจของ “กลุ่มรูปแบบการใช้” (ความกว้างของช่วงเผื่อ) — ไม่ใช่ความแม่นของ SKU นี้ · ${esc(cf.why)}">กลุ่มมั่นใจ${CONF_LBL[cf.k]}</span>`;
+    $('#drAiAcc').innerHTML = `<div class="l">🎯 ความแม่นของ AI <span class="small muted">(SKU นี้${co !== 'SLC' ? ` · ${esc(co)}` : ''})</span></div><div class="v" style="color:${col}">${pct(acc)} ${vs}</div><div class="s">ทดสอบย้อนหลัง ${M} เดือน${shortHist} · สูตรเดิม (เฉลี่ย 12 ด.) ${pct(a12)} · เดาเท่าเดือนก่อน ${pct(nv)} ${confG}</div>`;
+    $('#drAiAcc').title = `ความแม่น = 1 − Σ|จริง − ทาย| ÷ Σจริง ของสินค้านี้ ${M} เดือน (${d.months[0]}–${d.months[M - 1]}) · ตัวเลขจริง ${fmt(acc * 100, 1)}%${acc < 0 ? ' (ติดลบ = ทายพลาดรวมกันมากกว่ายอดใช้จริง)' : ''} · ระดับความมั่นใจของกลุ่ม: ${cf.why}`;
   };
   loadBtCo(co).then(paint).catch(() => paint(null));
 }
@@ -1771,9 +1800,10 @@ function brTrend(a) {
 async function renderBranchCard(it, coPath, whs, code) {
   const box = $('#drBranch'); if (!box) return;
   const head = `<h3>🏬 การเบิกรายสาขา <span class="small muted">(location ต้นทางของของที่ออกไปหาลูกค้า · จาก Odoo)</span></h3>`;
-  let br = {};
-  try { br = (await api(`/api/items/${coPath}/${whs}/${code}/branches`)).branches || {}; } catch { br = {}; }
+  let br = {}, stock = null;
+  try { const d = await api(`/api/items/${coPath}/${whs}/${code}/branches`); br = d.branches || {}; stock = d.stock ?? null; } catch { br = {}; }
   if (!$('#drBranch')) return;
+  renderHoardCard(it, S.drLastR, stock, br);
   const months = monthsOf(it.company || 'SLC');
   const rows = Object.entries(br).map(([n, a]) => ({ n, a, tot: brSum(a), l3: brSum(brLastN(a, 3)), last: +(a[a.length - 1] || 0), tr: brTrend(a) }))
     .filter(r => r.tot > 0).sort((a, b) => b.tot - a.tot);
@@ -1802,6 +1832,169 @@ async function renderBranchCard(it, coPath, whs, code) {
     <p class="small muted" style="margin:6px 0 0">สาขาที่กินสัดส่วนมากและแนวโน้มขึ้นแรง = จุดที่ควรเผื่อสต็อกไว้ที่สาขานั้น (ของอยู่คลังกลางแต่ต้องไปให้ถึงสาขาทัน)</p>`;
 }
 
+/* ==========================================================================
+   ⚖️ สาขาตุน · คลังขาด (5 ต.ค. 2569)
+   เจ้าของ: "สาขาเอาของไปตุน ของในคลังไม่มี ทำให้ต้องสั่งของเข้ามาติดคลัง เสียตัง"
+   ตัดสินใน calc.js evaluate() → r.hoard (ตัวเดียวทั้งเว็บ) · ที่นี่แค่แสดงผล + แตกรายสาขาจาก brstock_json
+   ไม่เปลี่ยนสี/status/แนะนำสั่ง (เจ้าของเลือก "ป้ายแยก + แนะนำโอน")
+   ========================================================================== */
+const HD = { co: null, data: {}, loading: {}, sort: 'excessValue', dir: -1, q: '', po: false };
+const HD_BR = { sort: 'v', dir: -1, pick: null };  // branch hoard sorting + filter by branch
+const hoardKeepM = () => num0(S.global.hoardMonths ?? 2);
+/** สต็อก/การเบิกรายสาขาทั้งบริษัท (โหลดครั้งเดียวต่อบริษัท ต่อการโหลดข้อมูล) */
+async function loadBrStock(co) {
+  if (HD.data[co]) return HD.data[co];
+  if (!HD.loading[co]) HD.loading[co] = api(`/api/brstock?company=${encodeURIComponent(co)}`).then(d => (HD.data[co] = d)).finally(() => { delete HD.loading[co]; });
+  return HD.loading[co];
+}
+/** แตกรายสาขา: stock {loc: qty} + เบิกเฉลี่ย {loc: /เดือน} → แถวเรียงตามของเกินมากสุด
+ *  เกินต่อสาขา = มีของ − เบิก/เดือนของสาขานั้น × hoardMonths (สาขาที่ไม่เบิกเลย = ของทั้งหมดเกิน) */
+function hoardBranches(stock, use, cost) {
+  const keep = hoardKeepM();
+  return Object.entries(stock || {}).map(([loc, q]) => {
+    q = +q || 0; const u = +((use || {})[loc] || 0);
+    const months = u > 0 ? q / u : null;
+    const ex = Math.max(0, Math.floor(q - u * keep));
+    return { loc, p: brParse(loc), q, u, months, ex, exV: ex * (+cost || 0) };
+  }).filter(b => b.q > 0).sort((a, b) => b.ex - a.ex || b.q - a.q);
+}
+/** แบ่งการเบิกจาก branch_json (12 เดือน) → เฉลี่ย 3 เดือนล่าสุดต่อ location (แบบเดียวกับ /api/brstock) */
+const brUse3 = br => Object.fromEntries(Object.entries(br || {}).map(([loc, a]) => { const l = (a || []).slice(-3); return [loc, l.length ? brSum(l) / l.length : 0]; }).filter(([, v]) => v > 0));
+/** กล่องใต้สถานะใน drawer */
+function hoardCallout(it, r) {
+  const h = r.hoard; if (!h) return '';
+  const uom = esc(it.uom || '');
+  return `<div class="callout hoard" style="margin-top:8px">⚖️ <b>สาขาตุน · คลังขาด</b> — 🏭 คลังหลักมี ${fmt(r.sohMain)} ใช้ได้ <b>${fmt(h.mainDays)} วัน</b> (ไม่ถึง LT ${fmt(r.lt)} วัน) แต่ 🏬 สาขาถือไว้ ${fmt(r.sohBranch)} = พอใช้ <b>${fmt(h.branchDays)} วัน</b>
+    <br>เกินกว่าที่สาขาควรมี (${fmt(h.keepDays / 30)} เดือน) <b>${fmt(h.excess)} ${uom}</b> ≈ <b>${fmtBaht(h.excessValue)}</b>
+    · 👉 <b>ดึงคืน/โอนเข้าคลัง ${fmt(h.move)} ${uom}</b>${h.move ? ` (${fmtBaht(h.moveValue)})` : ''} ก่อนเปิด PR
+    ${h.poDup ? `<br>⚠ มี PO ค้าง ${fmt(r.po)} — ในนั้น <b>${fmt(h.poDup)}</b> (${fmtBaht(h.poDupValue)}) ซ้อนกับของเกินที่สาขา ตรวจว่ายังต้องรับจริงไหม` : ''}
+    ${h.buyDup ? `<br>⚠ จำนวนแนะนำสั่ง ${fmt(r.suggestQty)} — <b>${fmt(h.buyDup)}</b> (${fmtBaht(h.buyDupValue)}) โอนจากสาขาแทนได้` : ''}
+    <div class="small muted" style="margin-top:4px">สี/Status/แนะนำสั่งยังคิดตามสูตรเดิม · ป้ายนี้บอกว่าควรโอนก่อนซื้อ · สาขาไหนถือของ ดูการ์ด "⚖️ ของอยู่ที่สาขาไหน" ด้านล่าง · ปรับเกณฑ์ได้ที่ ตั้งค่า → สาขาถือของเกิน (เดือน)</div></div>`;
+}
+/** การ์ด "⚖️ ของอยู่ที่สาขาไหน" ใน drawer */
+function renderHoardCard(it, r, stock, br) {
+  const box = $('#drHoard'); if (!box) return;
+  const h = r?.hoard;
+  const head = `<h3>⚖️ ของอยู่ที่สาขาไหน ${h ? '<span class="tag tag-warn">สาขาตุน · คลังขาด</span>' : ''} <span class="small muted">(Available ต่อ location จาก Odoo)</span></h3>`;
+  if (!stock) {
+    box.innerHTML = head + `<p class="small muted" style="margin:6px 0 0">${r?.sohBranch > 0 ? `สาขารวมมี ${fmt(r.sohBranch)} ${esc(it.uom || '')} แต่ยังไม่รู้ว่าอยู่สาขาไหน — ` : ''}ข้อมูลสต็อกรายสาขาเริ่มเก็บ 5 ต.ค. 2569 · ต้องเปิด <b>RUN.bat</b> (Auto_Approve_Odoo รุ่นใหม่) ให้ส่งข้อมูลรอบใหม่ 1 ครั้ง</p>`;
+    return;
+  }
+  const rows = hoardBranches(stock, brUse3(br), it.cost);
+  if (!rows.length) { box.innerHTML = head + '<p class="small muted" style="margin:6px 0 0">ไม่มีของค้างที่สาขาไหนเลย — ของทั้งหมดอยู่คลังหลัก</p>'; return; }
+  const keep = hoardKeepM(); const uom = esc(it.uom || '');
+  const tot = rows.reduce((a, b) => a + b.q, 0), totEx = rows.reduce((a, b) => a + b.ex, 0);
+  box.innerHTML = head + `
+    <div class="small muted" style="margin:4px 0 6px">${fmt(rows.length)} location · รวม ${fmt(tot)} ${uom} · เกิน ${fmt(keep)} เดือนของการเบิกของสาขานั้นเอง รวม <b>${fmt(totEx)}</b> ${uom} (${fmtBaht(totEx * (+it.cost || 0))})</div>
+    <div class="tbl-wrap"><table class="small"><thead><tr><th>สาขา</th><th class="num">มีของ</th><th class="num" title="เฉลี่ย 3 เดือนล่าสุดของ location นี้">เบิก/เดือน</th><th class="num">พอใช้</th><th class="num" title="มีของ − เบิก/เดือน × ${fmt(keep)} เดือน">ดึงคืนได้</th><th class="num">มูลค่า</th></tr></thead><tbody>
+      ${rows.slice(0, 15).map(b => `<tr><td><b>${esc(b.p.branch)}</b> <span class="muted">${esc(b.p.kindLbl)}</span><div class="muted" style="font-size:11px"><code>${esc(b.loc)}</code></div></td>
+        <td class="num">${fmt(b.q)}</td><td class="num">${b.u ? fmt(b.u, 1) : '<span class="muted">ไม่เบิก</span>'}</td>
+        <td class="num ${b.months === null || b.months > keep ? 'bad' : ''}">${b.months === null ? '∞' : fmt(b.months, 1) + ' ด.'}</td>
+        <td class="num">${b.ex ? `<b>${fmt(b.ex)}</b>` : '–'}</td><td class="num">${b.exV ? fmtBaht(b.exV) : '–'}</td></tr>`).join('')}
+      ${rows.length > 15 ? `<tr><td colspan="6" class="muted">…และอีก ${fmt(rows.length - 15)} location</td></tr>` : ''}
+    </tbody></table></div>
+    <p class="small muted" style="margin:6px 0 0">"ดึงคืนได้" คิดจากการเบิกของ<b>สาขานั้นเอง</b> (ตัวเลขรวมจึงอาจไม่เท่ากับ "เกิน" ในกล่องด้านบน ซึ่งคิดจากการใช้ของทั้ง SKU) · สาขาที่มีของแต่ไม่เบิกเลย = ดึงคืนได้ทั้งหมด</p>`;
+}
+/** หน้า ⚖️ สาขาตุน · คลังขาด */
+function viewHoard(el) {
+  if (!HD.co || !companies().includes(HD.co)) HD.co = S.f.co !== 'ALL' && companies().includes(S.f.co) ? S.f.co : (companies()[0] || 'SLC');
+  const keep = hoardKeepM();
+  const all = S.rows.filter(x => (x.it.company || 'SLC') === HD.co && x.r.hoard);
+  const q = HD.q.trim().toLowerCase();
+  const list = all.filter(x => (!HD.po || x.r.hoard.poDup > 0) && (!q || `${x.it.code} ${x.it.inv_id || ''} ${x.it.name} ${x.it.supplier || ''}`.toLowerCase().includes(q)));
+  const sumV = all.reduce((a, x) => a + x.r.hoard.excessValue, 0), moveV = all.reduce((a, x) => a + x.r.hoard.moveValue, 0);
+  const po = all.filter(x => x.r.hoard.poDup > 0), poV = po.reduce((a, x) => a + x.r.hoard.poDupValue, 0);
+  const red = all.filter(x => x.r.sohMain <= 0).length;
+  const cols = [
+    { k: 'code', label: 'SKU / ชื่อ', get: x => x.it.code },
+    { k: 'avg', label: 'ใช้/เดือน', num: true, get: x => x.r.avg },
+    { k: 'mainDays', label: '🏭 คลัง (วัน)', num: true, get: x => x.r.hoard.mainDays, title: 'ของในคลังหลักใช้ได้กี่วัน (เทียบ LT)' },
+    { k: 'branchDays', label: '🏬 สาขา (วัน)', num: true, get: x => x.r.hoard.branchDays, title: 'ของที่สาขารวมกันใช้ได้กี่วัน' },
+    { k: 'excess', label: 'เกินที่สาขา', num: true, get: x => x.r.hoard.excess },
+    { k: 'excessValue', label: 'มูลค่าเกิน', num: true, get: x => x.r.hoard.excessValue },
+    { k: 'move', label: '👉 ดึงเข้าคลัง', num: true, get: x => x.r.hoard.move, title: 'ให้คลังพอถึง LT + safety (ไม่เกินของที่เกินที่สาขา)' },
+    { k: 'poDupValue', label: 'PO ค้างซ้อน', num: true, get: x => x.r.hoard.poDupValue },
+    { k: 'top', label: 'สาขาที่ถือมากสุด', get: x => x.top?.ex || 0 },
+  ];
+  const data = HD.data[HD.co];
+  for (const x of list) {
+    const d = data?.rows?.[x.it.code];
+    x.top = d ? hoardBranches(d.s, d.u, x.it.cost)[0] || null : null;
+  }
+  const col = cols.find(c => c.k === HD.sort) || cols[5];
+  list.sort((a, b) => { const p = col.get(a), q2 = col.get(b); return (p > q2 ? 1 : p < q2 ? -1 : 0) * HD.dir; });
+
+  // ถ้ากรองตามสาขา → ระบุในช่องค้นหา
+  const filteredList = HD_BR.pick ? list.filter(x => {
+    const d = data?.rows?.[x.it.code]; if (!d) return false;
+    for (const b of hoardBranches(d.s, d.u, x.it.cost)) if (b.p.branch === HD_BR.pick) return true;
+    return false;
+  }) : list;
+
+  // สรุปรายสาขา: Σ ของที่ดึงคืนได้ (คิดจากการเบิกของสาขานั้นเอง) เฉพาะ SKU ที่ติดป้าย
+  const byBr = {};
+  if (data?.has) for (const x of all) {
+    const d = data.rows?.[x.it.code]; if (!d) continue;
+    for (const b of hoardBranches(d.s, d.u, x.it.cost)) {
+      if (!b.ex) continue;
+      const k = b.p.branch; const o = byBr[k] || (byBr[k] = { k, kind: new Set(), skus: 0, ex: 0, v: 0 });
+      o.kind.add(b.p.kindLbl); o.skus++; o.v += b.exV;
+    }
+  }
+  const brList = Object.values(byBr);
+  const brCol = HD_BR_COLS.find(c => c.k === HD_BR.sort) || HD_BR_COLS[3];
+  brList.sort((a, b) => { const x = brCol.get(a), y = brCol.get(b); return (x > y ? 1 : x < y ? -1 : 0) * HD_BR.dir; });
+
+  el.innerHTML = `
+  <div class="page-head"><div><h2>⚖️ สาขาตุน · คลังขาด</h2>
+    <p class="muted">คลังหลักเหลือใช้ไม่ถึง Lead time แต่สาขาถือของไว้เกิน <b>${fmt(keep)} เดือน</b> ของการใช้ → ถ้าสั่งซื้อเพิ่ม ของจะมากองที่คลัง ทั้งที่ของยังค้างที่สาขา · <b>ดึงคืน/โอนระหว่างสาขาก่อนเปิด PR</b></p></div>
+    <div class="seg" id="hdCo">${companies().map(k => `<button data-k="${k}" class="${HD.co === k ? 'on' : ''}">${esc(COMPANY_LBL[k] || k)}</button>`).join('')}</div></div>
+  <div class="kpis">
+    <div class="kpi"><div class="n">${fmt(all.length)} <small class="muted">SKU</small></div><div class="l">ติดป้าย · คลังหลักไม่มีของเลย <b>${fmt(red)}</b></div></div>
+    <div class="kpi"><div class="n">${fmtBaht(sumV)}</div><div class="l">ของที่สาขาถือเกิน ${fmt(keep)} เดือน (มูลค่าตามต้นทุน)</div></div>
+    <div class="kpi"><div class="n">${fmtBaht(moveV)}</div><div class="l">👉 ควรดึงเข้าคลัง (พอให้คลังถึง LT + safety)</div></div>
+    <div class="kpi" id="hdPoK" title="กดเพื่อดูเฉพาะตัวที่มี PO ค้างซ้อน"><div class="n">${fmt(po.length)} <small class="muted">SKU</small></div><div class="l">มี PO ค้างซ้อนกับของเกินที่สาขา ≈ <b>${fmtBaht(poV)}</b> — ตรวจว่ายังต้องรับจริงไหม</div></div>
+  </div>
+  ${data && !data.has ? `<div class="callout warn" style="margin:12px 0">ยังไม่มีสต็อก<b>รายสาขา</b>ของ ${esc(COMPANY_LBL[HD.co] || HD.co)} — รายการด้านล่างคิดจากยอดรวมสาขาได้แล้ว แต่ยังบอกไม่ได้ว่าสาขาไหนถือของ · เปิด <b>RUN.bat</b> (Auto_Approve_Odoo รุ่น 5 ต.ค. 2569) ให้ส่งข้อมูลรอบใหม่ 1 ครั้ง</div>` : ''}
+  ${brList.length ? `<div class="card" style="margin-top:12px"><h3>🏬 สาขาที่ถือของเกินมากที่สุด <span class="small muted">(เฉพาะ SKU ที่ติดป้าย · เกินกว่าการเบิก ${fmt(keep)} เดือนของสาขานั้นเอง) · กดสาขา/หัวคอลัมน์เพื่อกรองและเรียง</span></h3>
+    <div class="tbl-wrap" style="max-height:260px"><table class="small" id="hdBrTbl"><thead><tr>${HD_BR_COLS.map(c => sortTh(c.k, c.label, HD_BR.sort, HD_BR.dir, c.num)).join('')}</tr></thead><tbody>
+    ${brList.slice(0, 30).map(b => `<tr class="row ${HD_BR.pick === b.k ? 'sel' : ''}" data-br="${esc(b.k)}" style="cursor:pointer"><td><b>${esc(b.k)}</b></td><td class="muted">${esc([...b.kind].filter(Boolean).join(', '))}</td><td class="num">${fmt(b.skus)}</td><td class="num"><b>${fmtBaht(b.v)}</b></td></tr>`).join('')}
+    ${brList.length > 30 ? `<tr><td colspan="4" class="muted">…และอีก ${fmt(brList.length - 30)} สาขา</td></tr>` : ''}
+    </tbody></table></div></div>` : ''}
+  <div class="toolbar" style="margin-top:12px"><input id="hdQ" placeholder="ค้นหา SKU / ชื่อ / ผู้ขาย" value="${esc(HD.q)}" style="min-width:240px">
+    <label class="chk small"><input type="checkbox" id="hdPo" ${HD.po ? 'checked' : ''}> เฉพาะที่มี PO ค้างซ้อน</label>
+    ${HD_BR.pick ? `<span class="tag" id="hdBrTag">🏬 ${esc(HD_BR.pick)}</span><button class="btn btn-ghost btn-sm" id="hdClearBr">✕ ล้าง</button>` : ''}
+    <span class="small muted">${fmt(filteredList.length)} รายการ · กดสาขาเพื่อกรอง</span></div>
+  <div class="card"><div class="tbl-wrap"><table><thead><tr>${cols.map(c => `<th class="sortable${c.num ? ' num' : ''}" data-k="${c.k}"${c.title ? ` title="${esc(c.title)}"` : ''}>${esc(c.label)}${HD.sort === c.k ? (HD.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>
+    ${filteredList.slice(0, 400).map(x => { const h = x.r.hoard, uom = esc(x.it.uom || '');
+      return `<tr class="row" data-key="${x.it.company || 'SLC'}|${x.it.whs}|${x.it.code}">
+      <td class="name"><b>${esc(x.it.code)}</b> <span class="tag">${esc(x.it.whs)}</span> ${chip(x.r.level)}<br><span class="small muted">${esc(x.it.name)}</span></td>
+      <td class="num">${fmt(x.r.avg, 1)}</td>
+      <td class="num ${x.r.sohMain <= 0 ? 'bad' : ''}">${fmt(h.mainDays)} <span class="small muted">/ LT ${fmt(x.r.lt)}</span><br><span class="small muted">${fmt(x.r.sohMain)} ${uom}</span></td>
+      <td class="num">${fmt(h.branchDays)}<br><span class="small muted">${fmt(x.r.sohBranch)} ${uom}</span></td>
+      <td class="num"><b>${fmt(h.excess)}</b> ${uom}</td><td class="num">${fmtBaht(h.excessValue)}</td>
+      <td class="num"><b>${fmt(h.move)}</b> ${uom}</td>
+      <td class="num">${h.poDup ? `${fmt(h.poDup)}<br><span class="small">${fmtBaht(h.poDupValue)}</span>` : '–'}</td>
+      <td>${x.top ? `<b>${esc(x.top.p.branch)}</b> <span class="small muted">${esc(x.top.p.kindLbl)}</span><br><span class="small">${fmt(x.top.q)} · ${x.top.months === null ? 'ไม่เบิก' : fmt(x.top.months, 1) + ' ด.'}</span>` : `<span class="small muted">${data ? (data.has ? '–' : 'รอข้อมูลรายสาขา') : 'กำลังโหลด…'}</span>`}</td></tr>`; }).join('') || `<tr><td colspan="${cols.length}" class="muted">ไม่มี SKU ที่เข้าเงื่อนไข 🎉</td></tr>`}
+    ${filteredList.length > 400 ? `<tr><td colspan="${cols.length}" class="muted">แสดง 400 จาก ${fmt(filteredList.length)} — ค้นหาเพื่อกรอง</td></tr>` : ''}
+  </tbody></table></div></div>
+  <div class="callout" style="margin-top:12px"><b>วิธีคิด</b> (ตัวเดียวกับป้าย ⚖️ ทั้งเว็บ · <code>calc.js → r.hoard</code>): ติดป้ายเมื่อ <b>คลังหลัก ÷ ใช้ต่อวัน &lt; LT</b> และ <b>สาขารวม ÷ ใช้ต่อวัน &gt; ${fmt(keep)} เดือน</b>
+    · เกินที่สาขา = สาขารวม − ใช้ต่อวัน × ${fmt(keep * 30)} วัน · ดึงเข้าคลัง = ให้คลังพอถึง LT + safety (ไม่เกินของที่เกิน) · PO ค้างซ้อน = min(PO ค้าง, ของเกิน)
+    · <b>ไม่เปลี่ยนสี / Status / แนะนำสั่ง</b> · เกณฑ์ ${fmt(keep)} เดือนแก้ได้ที่ ตั้งค่า</div>`;
+  $('#hdCo', el).onclick = e => { const k = e.target.dataset.k; if (!k) return; HD.co = k; HD_BR.pick = null; viewHoard(el); };
+  $('#hdQ', el).oninput = e => { HD.q = e.target.value; const pos = e.target.selectionStart; viewHoard(el); const i = $('#hdQ', el); i.focus(); i.setSelectionRange(pos, pos); };
+  $('#hdPo', el).onchange = e => { HD.po = e.target.checked; viewHoard(el); };
+  $('#hdPoK', el).onclick = () => { HD.po = !HD.po; viewHoard(el); };
+  $('#hdClearBr', el).onclick = () => { HD_BR.pick = null; viewHoard(el); };
+  // branch summary table sorting + filtering
+  bindSortTh($('#hdBrTbl', el), HD_BR, () => viewHoard(el));
+  $$('tr[data-br]', el).forEach(r => r.onclick = () => { HD_BR.pick = r.dataset.br; viewHoard(el); });
+  // SKU table
+  bindSortTh(el, HD, () => viewHoard(el));
+  $$('tr[data-key]', el).forEach(r => r.onclick = () => openDrawer(r.dataset.key));
+  if (!data && all.length) loadBrStock(HD.co).then(() => { if (location.hash.startsWith('#/hoard') && $('#hdCo')) viewHoard(el); }).catch(() => {});
+}
+
 /** หน้า 🏬 เบิกรายสาขา */
 function viewBranches(el) {
   // ค่าเริ่มต้นตามบริษัทที่เลือกอยู่ในหน้าอื่น · แต่ถ้าผู้ใช้กดสลับในหน้านี้แล้ว ให้จำไว้ (อย่ารีเซ็ตทุกครั้งที่วาดใหม่)
@@ -1818,6 +2011,14 @@ function viewBranches(el) {
   $('#brCo', el).onclick = e => { const k = e.target.dataset.k; if (!k) return; BR.co = k; BR.pick = null; BR.detail = null; viewBranches(el); };
   renderBranches(el);
 }
+/** branch hoard (⚖️ สาขาตุน) table columns for sorting */
+const HD_BR_COLS = [
+  { k: 'k', label: 'สาขา', get: r => r.k.toLowerCase() },
+  { k: 'kind', label: 'ประเภท', get: r => [...r.kind].filter(Boolean).join(', ').toLowerCase() },
+  { k: 'skus', label: 'SKU', num: true, get: r => r.skus },
+  { k: 'v', label: 'มูลค่า', num: true, get: r => r.v },
+];
+
 const BR_COLS = [
   { k: 'name',  label: 'สาขา',            get: r => r.name.toLowerCase() },
   { k: 'kind',  label: 'ประเภท',          get: r => r.p.kind },
@@ -3244,6 +3445,134 @@ function drawKpiChart(snaps) {
    ========================================================================== */
 const ST = { sku: null, q: '' };
 const normPdf = (x, mu, sd) => sd > 0 ? Math.exp(-((x - mu) ** 2) / (2 * sd * sd)) / (sd * Math.sqrt(2 * Math.PI)) : 0;
+
+/* ==========================================================================
+   🏆 กระดานคะแนน AI  (4 ต.ค. 2569)
+   --------------------------------------------------------------------------
+   เจ้าของ: "Accuracy ไม่ถึง 50% พอไหม · ทำ Reinforcement ให้เรียนรู้ไปเรื่อยๆ และให้ score ได้ไหม"
+   คำตอบที่เลือก: ไม่ทำ RL (ข้อมูลรายเดือนสั้น · ผลตอบกลับช้าตาม LT · คนตัดสินใจปนอยู่) → ทำ "วงจรให้คะแนน + แชมป์/ผู้ท้าชิง" แทน
+   ทุกเดือนที่ปิด: เทียบค่าที่ AI ส่งไว้ล่วงหน้า (fc_history) กับยอดใช้จริง แล้วเทียบกับสูตรเดิม + เดาเท่าเดือนก่อน
+   ตรรกะทั้งหมดอยู่ใน score.js (ไม่มี DOM) — ตรงนี้แค่ดึงข้อมูลและวาด
+   2 แหล่งแยกกันเสมอ ห้ามรวม: "ของจริงที่ส่งไป" (live — ตัวจริง) กับ "ทดสอบย้อนหลัง" (bt — จำลองย้อนหลังจาก run_all)
+   ========================================================================== */
+const SC = { src: 'live', show: 'lose', hist: {} };
+async function loadFcHist(co, force) {
+  if (!force && SC.hist[co]) return SC.hist[co];
+  const j = await api(`/api/fc-history?company=${encodeURIComponent(co)}`);
+  SC.hist[co] = j; return j;
+}
+const scPct = v => v === null || v === undefined ? '–' : v < 0 ? '&lt; 0%' : `${fmt(v * 100, 1)}%`;
+const scPts = v => v === null || v === undefined ? '–' : `${v >= 0 ? '+' : ''}${fmt(v * 100, 1)} จุด`;
+const scBias = v => v === null || v === undefined ? '–' : `${v >= 0 ? '+' : ''}${fmt(v * 100, 0)}%${Math.abs(v) >= 0.05 ? (v > 0 ? ' (ทายสูงไป)' : ' (ทายต่ำไป)') : ''}`;
+const scChamp = m => m === 'ai' ? '<span class="chip sc-win">AI</span>' : `<span class="chip sc-lose">${esc(SC_SHORT[m] || m)}</span>`;
+function viewScore(el) {
+  const coSel = S.f.co === 'ALL' ? (companies()[0] || 'SLC') : S.f.co;
+  el.innerHTML = `
+  <div class="page-head"><div><h2>กระดานคะแนน AI 🏆</h2>
+    <p class="muted">ทุกเดือนที่ปิด ระบบให้คะแนนว่าใครทายยอดใช้ใกล้ของจริงที่สุด — AI · สูตรเดิม (เฉลี่ย 12 เดือน) · เดาเท่าเดือนก่อน · แล้วบอกว่ากลุ่มไหนควรเชื่อใคร</p></div>${coSeg()}</div>
+  ${S.f.co === 'ALL' ? `<div class="callout" style="margin-bottom:12px">กระดานคะแนนดูทีละบริษัท — ตอนนี้แสดง <b>${esc(coSel)}</b> (เลือกบริษัทด้านบนเพื่อเปลี่ยน)</div>` : ''}
+  <div class="toolbar" style="margin-bottom:12px"><div class="seg" id="scSrc">
+    <button data-s="live" class="${SC.src === 'live' ? 'on' : ''}" title="ค่าที่ AI ส่งเข้า dp ก่อนเดือนนั้นเริ่ม เทียบกับยอดใช้จริงหลังปิดเดือน — คะแนนตัวจริง">✅ ของจริงที่ส่งไป</button>
+    <button data-s="bt" class="${SC.src === 'bt' ? 'on' : ''}" title="ผลจำลองย้อนหลังจาก run_all.py (ทำเหมือนย้อนเวลากลับไปทาย) — มีข้อมูลทันทีแต่เป็นการจำลอง">🧪 ทดสอบย้อนหลัง</button></div>
+    <span class="small muted" style="margin-left:10px">คะแนนรวม/แชมป์ ดู <b>${SC_WINDOW} เดือนล่าสุด</b> · ผู้ท้าชิงต้องชนะ AI ≥ ${fmt(SC_MARGIN * 100)} จุด (รายกลุ่ม) / ≥ ${fmt(SC_SKU_MARGIN * 100)} จุด (รายตัว)</span></div>
+  <div id="scBody"><div class="card"><p class="muted">กำลังโหลด…</p></div></div>`;
+  bindCoSeg(el, () => viewScore(el));
+  $$('#scSrc button', el).forEach(b => b.onclick = () => { SC.src = b.dataset.s; viewScore(el); });
+  renderScore(el, coSel).catch(e => { $('#scBody', el).innerHTML = `<div class="callout warn">โหลดกระดานคะแนนไม่สำเร็จ: ${esc(e.message)}</div>`; });
+}
+async function renderScore(el, co) {
+  const body = $('#scBody', el);
+  const items = S.items.filter(it => (it.company || 'SLC') === co);
+  const months = monthsOf(co);
+  const abcByCode = {}; for (const it of items) if (it.fc_abc && !abcByCode[it.code]) abcByCode[it.code] = it.fc_abc;
+  const byKey = new Map(items.map(it => [`${it.whs}|${it.code}`, it]));
+  let rows = [], pending = {}, histMeta = [], srcNote = '';
+  if (SC.src === 'live') {
+    const h = await loadFcHist(co, true);
+    histMeta = h.months || [];
+    const r = liveRows((h.rows || []).map(([month, code, fc, abc]) => ({ month, code, fc, abc })), items, months);
+    rows = r.rows; pending = r.pending;
+    srcNote = `ค่าพยากรณ์ที่เก็บไว้: ${histMeta.length ? histMeta.map(m => `${fmtYM(m.month)} (${fmt(m.n)} SKU · ส่ง ${fmtDate(String(m.pushed_at || '').slice(0, 10))})`).join(' · ') : 'ยังไม่มี'} · ยอดใช้จริงถึง ${months.length ? fmtYM(months[months.length - 1]) : '–'}`;
+  } else {
+    const bt = await loadBtCo(co);
+    rows = btRows(bt?.data, abcByCode);
+    srcNote = bt?.data ? `ผลทดสอบย้อนหลังของ ${esc(co)} · ${bt.data.months.length} เดือน (${fmtYM(bt.data.months[0])}–${fmtYM(bt.data.months[bt.data.months.length - 1])}) · ${fmt(bt.data.skus.length)} SKU · จาก run_all.py รอบล่าสุด` : '';
+  }
+  if (!SC.hist[co] && SC.src === 'live') return;
+  if (!rows.length) {
+    const pend = Object.entries(pending);
+    body.innerHTML = `<div class="card">${SC.src === 'live'
+      ? `<h3>ยังไม่มีเดือนที่ให้คะแนนได้</h3>
+        <p>กระดานแบบ “ของจริง” ต้องมี 2 อย่าง: ① ค่าพยากรณ์ที่ AI <b>ส่งไว้ก่อน</b>เดือนนั้นเริ่ม (<code>push_to_dp.py</code> — ระบบเก็บสำเนาให้เองตั้งแต่ 4 ต.ค. 2569) ② เดือนนั้น<b>ปิดแล้ว</b> และบอทส่งยอดใช้จริงเข้ามา</p>
+        ${pend.length ? `<p>รอให้คะแนน: ${pend.map(([m, n]) => `<b>${fmtYM(m)}</b> (${fmt(n)} SKU)`).join(' · ')} — คะแนนจะขึ้นเองเมื่อเดือนนั้นปิดและบอทส่งยอดใช้เข้ามา (ประมาณวันที่ 2 ของเดือนถัดไป)</p>`
+          : '<p>ยังไม่มีค่าพยากรณ์ที่เก็บไว้เลย — รอบต่อไปที่รัน <code>push_to_dp.py</code> ระบบจะเริ่มเก็บ</p>'}
+        <p class="small muted">ระหว่างรอ ดูแท็บ <b>🧪 ทดสอบย้อนหลัง</b> ได้เลย — คิดแบบเดียวกันจากผลจำลองของ run_all.py</p>`
+      : `<p class="muted">ยังไม่มีผลทดสอบย้อนหลังของ ${esc(co)} — รัน <code>python run_all.py</code> ของบริษัทนี้ในโฟลเดอร์ ml (ดูคู่มือ 🗓)</p>`}</div>${scHowto()}`;
+    return;
+  }
+  const sc = buildScore(rows);
+  const T = sc.total;
+  const cost = k => +(byKey.get(k)?.cost) || 0;
+  const name = k => byKey.get(k)?.name || k.split('|')[1];
+  const lose = sc.bySku.filter(x => x.champ !== 'ai');
+  const skuList = (SC.show === 'lose' ? lose : sc.bySku.filter(x => x.y > 0))
+    .map(x => ({ ...x, gain: (x.err.ai - x.err[x.champ === 'ai' ? (x.best || 'ai') : x.champ]) * cost(x.k) }))
+    .sort((a, b) => SC.show === 'lose' ? b.gain - a.gain : (b.y * cost(b.k)) - (a.y * cost(a.k))).slice(0, 300);
+  const pend = Object.entries(pending);
+  body.innerHTML = `
+  <div class="kpis">
+    <div class="kpi" title="ความแม่น = 1 − Σ|จริง − ทาย| ÷ Σจริง ของทุก SKU รวมกัน (${sc.recent.map(fmtYM).join(', ')})"><div class="n">${scPct(T.acc.ai)} <small class="muted">เกรด ${T.grade.g}</small></div><div class="l">🤖 ความแม่นของ AI · ${esc(T.grade.why)}</div></div>
+    <div class="kpi"><div class="n">${scPct(T.acc.old)}</div><div class="l">📐 สูตรเดิม (เฉลี่ย 12 เดือน)</div></div>
+    <div class="kpi"><div class="n">${scPct(T.acc.naive)}</div><div class="l">🎲 เดาเท่าเดือนก่อน</div></div>
+    <div class="kpi" title="FVA (Forecast Value Added) = ความแม่น AI − ความแม่นสูตรเดิม · บวก = AI เพิ่มค่าจริง"><div class="n">${scPts(T.fva)}</div><div class="l">➕ AI ดีกว่าสูตรเดิม (FVA) · Bias ของ AI ${scBias(T.bias.ai)}</div></div>
+    <div class="kpi" title="รายตัว: วิธีอื่นแม่นกว่า AI ≥ ${fmt(SC_SKU_MARGIN * 100)} จุด · ใช้จริงรวม ≥ ${SC_SKU_MIN_Y} หน่วย · ชนะรายเดือนมากกว่า AI · มีข้อมูล ≥ 3 เดือน"><div class="n">${fmt(lose.length)} <small class="muted">/ ${fmt(sc.bySku.filter(x => x.enough).length)} SKU</small></div><div class="l">⚠ SKU ที่วิธีอื่นชนะ AI ขาด — ควรพิจารณาใช้วิธีนั้น</div></div>
+  </div>
+  <p class="small muted" style="margin:6px 0 12px">${srcNote}${pend.length ? ` · รอให้คะแนน: ${pend.map(([m, n]) => `${fmtYM(m)} (${fmt(n)} SKU)`).join(', ')}` : ''}</p>
+
+  <div class="grid grid-2">
+    <div class="card"><h3>📈 คะแนนรายเดือน</h3>
+      <div class="chart-box" style="height:230px"><canvas id="scChart"></canvas></div>
+      <div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>เดือน</th><th class="num">SKU</th><th class="num">AI</th><th class="num">สูตรเดิม</th><th class="num">เดาเท่าเดือนก่อน</th><th class="num">FVA</th><th class="num">Bias AI</th><th>ผู้ชนะ</th></tr></thead><tbody>
+      ${sc.byMonth.map(m => `<tr${sc.recent.includes(m.month) ? '' : ' class="muted"'}><td>${fmtYM(m.month)}</td><td class="num">${fmt(m.n)}</td><td class="num"><b>${scPct(m.acc.ai)}</b></td><td class="num">${scPct(m.acc.old)}</td><td class="num">${scPct(m.acc.naive)}</td><td class="num">${scPts(m.fva)}</td><td class="num">${scBias(m.bias.ai)}</td><td>${scChamp(m.best)}</td></tr>`).join('')}
+      </tbody></table></div></div>
+    <div class="card"><h3>🥇 แชมป์ตามชั้น ABC <span class="small muted">${SC_WINDOW} เดือนล่าสุด</span></h3>
+      <div class="tbl-wrap"><table><thead><tr><th>ชั้น</th><th class="num">SKU</th><th class="num">AI</th><th class="num">สูตรเดิม</th><th class="num">เดาเท่าเดือนก่อน</th><th>เกรด AI</th><th>แชมป์</th></tr></thead><tbody>
+      ${sc.byAbc.map(a => `<tr title="${esc(a.grade.why)}"><td><b>${esc(a.abc)}</b></td><td class="num">${fmt(new Set(rows.filter(r => r.abc === a.abc && sc.recent.includes(r.month)).map(r => r.k)).size)}</td><td class="num"><b>${scPct(a.acc.ai)}</b></td><td class="num">${scPct(a.acc.old)}</td><td class="num">${scPct(a.acc.naive)}</td><td><span class="chip sc-grade">${a.grade.g}</span></td><td>${scChamp(a.champ)}</td></tr>`).join('')}
+      </tbody></table></div>
+      <p class="small muted" style="margin-top:8px">ชั้น ABC มาจากโมเดล (มูลค่าการใช้: A = มูลค่าสูงสุด) · “–” = ไม่มีชั้นในข้อมูล · ชั้น A ควรได้เกรด A/B · ชั้น C ของใช้น้อย ความแม่นต่ำเป็นเรื่องปกติ ให้ดูว่า<b>ชนะสูตรเดิมไหม</b>มากกว่าตัวเลข %</p></div>
+  </div>
+
+  <div class="card" style="margin-top:14px"><div class="card-head"><h3>🔎 รายสินค้า</h3><span class="spacer"></span>
+    <div class="seg" id="scShow"><button data-v="lose" class="${SC.show === 'lose' ? 'on' : ''}">วิธีอื่นชนะ AI (${fmt(lose.length)})</button><button data-v="all" class="${SC.show === 'all' ? 'on' : ''}">ทั้งหมดที่มีการใช้</button></div></div>
+    <p class="small muted" style="margin:0 0 8px">${SC.show === 'lose' ? 'เรียงตามมูลค่าความคลาดเคลื่อนที่ลดได้ถ้าใช้วิธีที่ชนะ (หน่วยที่ทายพลาดน้อยลง × ต้นทุน/หน่วย)' : 'เรียงตามมูลค่าการใช้'} · กดแถวเพื่อเปิดหน้า SKU · แสดงสูงสุด 300 แถว</p>
+    <div class="tbl-wrap" style="max-height:520px"><table><thead><tr><th>SKU</th><th>ชื่อ</th><th>ABC</th><th class="num">เดือน</th><th class="num">ใช้จริงรวม</th><th class="num">AI</th><th class="num">สูตรเดิม</th><th class="num">เดาเท่าเดือนก่อน</th><th class="num">ชนะรายเดือน (AI/เดิม/เดา)</th><th>แนะนำ</th></tr></thead><tbody>
+    ${skuList.map(x => `<tr class="row" data-key="${esc(`${co}|${x.k}`)}"><td>${esc(x.code)}</td><td>${esc(String(name(x.k)).slice(0, 60))}</td><td>${esc(x.abc)}</td><td class="num">${x.months}</td><td class="num">${fmt(x.y, 1)}</td><td class="num"><b>${scPct(x.acc.ai)}</b></td><td class="num">${scPct(x.acc.old)}</td><td class="num">${scPct(x.acc.naive)}</td><td class="num">${x.wins.ai}/${x.wins.old}/${x.wins.naive}</td><td>${x.enough ? scChamp(x.champ) : '<span class="small muted">ข้อมูลน้อย</span>'}</td></tr>`).join('') || '<tr><td colspan="10" class="muted">ไม่มี SKU ที่วิธีอื่นชนะ AI ขาด 🎉</td></tr>'}
+    </tbody></table></div></div>
+  ${scHowto()}`;
+  $$('#scShow button', body).forEach(b => b.onclick = () => { SC.show = b.dataset.v; renderScore(el, co); });
+  $$('tr.row[data-key]', body).forEach(tr => tr.onclick = () => openDrawer(tr.dataset.key));
+  const ctx = $('#scChart', body);
+  if (ctx && window.Chart) {
+    killChart('sc');
+    const C = { ai: '#2eaeca', old: '#f07b4f', naive: '#898781' };
+    S.charts.sc = new Chart(ctx, { type: 'line', data: { labels: sc.byMonth.map(m => fmtYM(m.month)),
+      datasets: SC_MODELS.map(m => ({ label: SC_SHORT[m], data: sc.byMonth.map(x => x.acc[m] === null ? null : Math.round(x.acc[m] * 1000) / 10), borderColor: C[m], backgroundColor: C[m], borderWidth: m === 'ai' ? 3 : 2, pointRadius: 3, borderDash: m === 'naive' ? [5, 4] : undefined, tension: .2 })) },
+      options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.parsed.y}%` } } },
+        scales: { x: { grid: { display: false }, ticks: { color: '#898781', font: { size: 11 } } }, y: { grid: { color: '#e1e0d9' }, border: { display: false }, ticks: { color: '#898781', callback: v => v + '%' } } } } });
+  }
+}
+/** กล่อง "ให้คะแนนยังไง" — สอนทีมอ่าน/ให้คะแนนเอง (เนื้อเดียวกับคู่มือ #gscore) */
+function scHowto() {
+  return `<div class="card howto-card" style="margin-top:14px"><h3>📘 ให้คะแนนยังไง (อ่านก่อนใช้)</h3>
+  <p><b>1) คะแนน = ความแม่น</b> = 1 − (ผลรวม |ของจริง − ที่ทาย|) ÷ (ผลรวมของจริง) · ตัวอย่าง: 3 SKU ใช้จริง 10, 20, 70 (รวม 100) AI ทาย 12, 15, 75 → พลาด 2 + 5 + 5 = 12 → ความแม่น = 1 − 12/100 = <b>88%</b> · สูตรเดิมทาย 8, 30, 50 → พลาด 2 + 10 + 20 = 32 → <b>68%</b> · AI ชนะ <b>+20 จุด</b> (= FVA)</p>
+  <p><b>2) ถ่วงด้วยปริมาณ</b> — ของที่ใช้เยอะมีผลต่อคะแนนมาก ของที่ใช้ปีละ 2–3 ชิ้น ทายพลาด 1 ชิ้นก็หายไป 30–50% ได้ จึง<b>อย่าตัดสิน AI จาก SKU เดียว</b> · ติดลบได้ (พลาดรวมมากกว่ายอดใช้จริง)</p>
+  <p><b>3) เกรดของ AI</b>: <span class="chip sc-grade">A</span> ≥ 75% ใช้ได้เลย · <span class="chip sc-grade">B</span> 60–75% ใช้ได้ มีของเผื่อตามระบบ · <span class="chip sc-grade">C</span> 40–60% ของใช้ไม่สม่ำเสมอ ดู min–max ประกอบ · <span class="chip sc-grade">D</span> &lt; 40% หรือ<b>แพ้สูตรเดิมเกิน 2 จุด</b></p>
+  <p><b>4) Bias</b> = (ผลรวมที่ทาย − ผลรวมของจริง) ÷ ผลรวมของจริง · บวก = ทายสูงไป → ของจะเกิน/เงินจม · ลบ = ทายต่ำไป → ของจะขาด · ดีคือใกล้ 0 (ไม่เกิน ±5%)</p>
+  <p><b>5) แชมป์ / ผู้ท้าชิง</b>: ดู ${SC_WINDOW} เดือนล่าสุด ตัวที่ใช้อยู่คือ AI · วิธีอื่นจะ “ขึ้นเป็นแชมป์” ได้ต้อง<b>แม่นกว่า AI อย่างน้อย ${fmt(SC_MARGIN * 100)} จุด</b> (กันการสลับไปมาเพราะฟลุก) · <b>รายตัวเข้มกว่า</b>: ต้องชนะ ≥ ${fmt(SC_SKU_MARGIN * 100)} จุด + ใช้จริงรวม ≥ ${SC_SKU_MIN_Y} หน่วย + ชนะรายเดือนมากกว่า AI + ข้อมูล ≥ 3 เดือน (ของใช้น้อย คลาด 1–2 ชิ้นความแม่นแกว่งได้ 30–50%) · คอลัมน์ “ชนะรายเดือน” นับว่าแต่ละเดือนใครพลาดน้อยที่สุด</p>
+  <p><b>6) ของจริง vs ทดสอบย้อนหลัง</b>: <b>✅ ของจริงที่ส่งไป</b> = ค่าที่ AI ส่งเข้า dp ก่อนเดือนเริ่ม เทียบกับยอดใช้หลังปิดเดือน (คะแนนตัวจริง เริ่มเก็บ 4 ต.ค. 2569 — คะแนนแรกขึ้นหลังปิดเดือนที่ส่งไว้) · <b>🧪 ทดสอบย้อนหลัง</b> = จำลองย้อนเวลาจาก run_all.py (มีทันที แต่เป็นการจำลอง) · สองแหล่งไม่รวมกัน</p>
+  <p><b>7) ทำอะไรกับผล</b>: กลุ่ม/SKU ที่แชมป์เป็น <span class="chip sc-lose">สูตรเดิม</span> → ใช้ตัวเลขสูตรเดิม (AVG ในหน้า SKU) เป็นหลัก อย่าเปิดใช้ค่า AI กับตัวนั้น · <b>เกรด D ติดกัน 2 เดือน</b> ให้จดใน 💡 บันทึกสิ่งที่พบ แล้วแจ้งทีมปรับโมเดล · <b>Bias เกิน ±10%</b> ติดกัน = โมเดลเอียง ควรปรับ · กระดานนี้<b>แค่แนะนำ</b> ไม่เปลี่ยนตัวเลข ROP/แนะนำสั่งให้เอง</p>
+  <p class="small muted">ประจำเดือน (ประมาณวันที่ 2–5): บอทปิดเดือน → รัน run_all + push_to_dp ของเดือนใหม่ → เปิดหน้านี้ แท็บ ✅ ดูคะแนนของเดือนที่เพิ่งปิด → จดเกรด/FVA ลง KPI ทีม</p></div>`;
+}
 
 function viewStats(el) {
   el.innerHTML = `
@@ -5515,7 +5844,7 @@ function prRow(x) {
   const pk = packText(it, qty);
   return `<tr class="row ${on ? 'picked' : ''}" data-prkey="${esc(x.key)}" title="${esc(prReason(x))}">
     <td class="selcol"><input type="checkbox" data-prsel="${esc(x.key)}"${on ? ' checked' : ''}></td>
-    <td class="lnk"><div class="sku-cell"><b>${esc(it.name || it.code)}</b><span class="small muted">${esc(it.code)}${it.whs ? ' · ' + esc(it.whs) : ''}${it.class ? ' · ' + esc(it.class) : ''}</span>${prCompLine(x, qty)}</div></td>
+    <td class="lnk"><div class="sku-cell"><b>${esc(it.name || it.code)}</b><span class="small muted">${esc(it.code)}${it.whs ? ' · ' + esc(it.whs) : ''}${it.class ? ' · ' + esc(it.class) : ''}</span>${prCompLine(x, qty)}${r.hoard ? `<span class="small hoard-ico" title="สาขาถือของเกิน ${fmt(r.hoard.keepDays / 30)} เดือน — ดูรายสาขาในหน้ารายละเอียด SKU">⚖️ สาขาถือของเกิน ${fmt(r.hoard.excess)} — โอนแทนการสั่งได้ ${fmt(Math.min(r.hoard.excess, qty))}</span>` : ''}</div></td>
     <td>${chip(r.level)}</td>
     <td><span class="chip conf-${cf.k}" title="${esc(cf.why)}">${CONF_LBL[cf.k]}</span><div class="small muted">${esc(String(it.fc_seg || '').split(' ')[0])}</div></td>
     <td class="num">${fmt(r.available)}${r.po > 0 ? ` <span class="small muted">+${fmt(r.po)}</span>` : ''}</td>
@@ -5918,6 +6247,7 @@ function viewSettings(el) {
       <label><span>Service level (แบบสถิติ)</span><select name="serviceLevel">${[0.8, 0.85, 0.9, 0.95, 0.975, 0.99].map(v => opt(v, g.serviceLevel, v * 100 + '%')).join('')}</select></label>
       <label><span>รอบการสั่งซื้อ (วัน)</span><input type="number" name="reviewDays" value="${g.reviewDays}"></label>
       <label><span>เพดานสต็อก (เดือน) → สีน้ำเงิน</span><input type="number" name="maxMonths" value="${g.maxMonths}"></label>
+      <label title="ใช้กับป้าย ⚖️ สาขาตุน · คลังขาด — คลังหลักใช้ได้ไม่ถึง LT และสาขาถือของเกินกี่เดือนของการใช้ · 0 = ปิดป้าย (ไม่เปลี่ยนสี/Status)"><span>⚖️ สาขาถือของเกิน (เดือน) = ตุน</span><input type="number" step="0.5" min="0" name="hoardMonths" value="${g.hoardMonths ?? 2}"></label>
       <label><span>Spike ratio (เดือนล่าสุด ÷ AVG)</span><input type="number" step="0.1" name="spikeRatio" value="${g.spikeRatio}"></label>
       <label><span>นับสต็อกสาขา/คลินิกเป็นของพร้อมใช้</span><select name="includeBranch">${opt(true, g.includeBranch, 'นับ')}${opt(false, g.includeBranch, 'ไม่นับ (เข้มงวด)')}</select></label>
       <label><span>สินค้าทดแทน: ให้สี/Status จากผลรวมกลุ่ม</span><select name="poolSubs">${opt(true, g.poolSubs, 'ใช่ (รวม Σ การใช้ vs Σ สต็อกของกลุ่ม)')}${opt(false, g.poolSubs, 'ไม่ (ดูทีละ SKU)')}</select></label>
@@ -6252,7 +6582,7 @@ function viewGuide(el) {
   const ex = { avg: 150, lt: 12, sd: 30, rd: 30 }; const daily = ex.avg / 30; const ss = daily * ex.sd; const rop = daily * ex.lt + ss; const max = daily * (ex.lt + ex.rd) + ss;
   el.innerHTML = `
   <div class="page-head"><div><h2>คู่มือ · คัมภีร์ Demand Planning</h2><p class="muted">ทุกตัวเลขในระบบมาจากไหน อ่านยังไง ตัดสินใจยังไง</p></div></div>
-  <div class="guide-nav">${['คำศัพท์', 'สูตร + ตัวอย่าง', 'สีสถานะ', 'Status', 'รูปแบบการใช้', 'ABC × XYZ', 'Seasonality', 'กราฟคาดการณ์', 'วิธีทำงานประจำวัน', 'หน่วยนับ', 'ผู้ขาย', 'พยากรณ์ ML', 'นำเข้าจากไฟล์'].map((t, i) => `<a href="#g${i}">${t}</a>`).join('')}<a href="#gai">🛒 เสนอซื้อด้วย AI</a><a href="#gev">🎪 งานพิเศษ</a><a href="#gcp">🔗 ของพ่วง</a><a href="#gbr">🏬 เบิกรายสาขา</a><a href="#gml">🔬 โมเดล AI ทำงานยังไง</a><a href="#gdaily">🗓 อัปเดตข้อมูลประจำวัน</a><a href="#gnote">📝 หมายเหตุทีม</a></div>
+  <div class="guide-nav">${['คำศัพท์', 'สูตร + ตัวอย่าง', 'สีสถานะ', 'Status', 'รูปแบบการใช้', 'ABC × XYZ', 'Seasonality', 'กราฟคาดการณ์', 'วิธีทำงานประจำวัน', 'หน่วยนับ', 'ผู้ขาย', 'พยากรณ์ ML', 'นำเข้าจากไฟล์'].map((t, i) => `<a href="#g${i}">${t}</a>`).join('')}<a href="#gai">🛒 เสนอซื้อด้วย AI</a><a href="#gev">🎪 งานพิเศษ</a><a href="#gcp">🔗 ของพ่วง</a><a href="#gbr">🏬 เบิกรายสาขา</a><a href="#gml">🔬 โมเดล AI ทำงานยังไง</a><a href="#gdaily">🗓 อัปเดตข้อมูลประจำวัน</a><a href="#gnote">📝 หมายเหตุทีม</a><a href="#gscore">🏆 กระดานคะแนน AI</a><a href="#ghoard">⚖️ สาขาตุน · คลังขาด</a></div>
 
   <div class="card" id="gdaily" style="border-left:3px solid var(--brand)"><h3>🗓 อัปเดตข้อมูลประจำวัน (PowerShell)</h3>
     <p class="muted small">ตั้งแต่ 30 ก.ย. 2569 ทุกอย่างรันในเครื่องนี้ ไม่มีข้อมูลออกนอกเครื่อง · เปิด PowerShell แล้ว <b>วางทีละบรรทัด</b> (ไม่มีคอมเมนต์ท้ายบรรทัด — PowerShell จะตีความผิด) · <code>&lt;PIN&gt;</code> = PIN ทีม Demand Planning (planner) ที่ใช้เข้าหน้านี้</p>
@@ -6262,19 +6592,18 @@ function viewGuide(el) {
 <pre class="small" style="white-space:pre-wrap">cd "C:\\Users\\user\\Desktop\\SLC\\vee_Backup\\Project\\Auto_Approve_Odoo\\Auto_Approve"
 .\\RUN.bat</pre>
       ถ้าเปิดไว้ทั้งวันแล้วอยากส่งใหม่ กดปุ่ม <b>🔄 ส่งทั้งหมดขึ้น dp อีกครั้ง</b> ในหน้าบอท · <b>ห้ามปิดหน้าต่าง DP Dashboard</b> ระหว่างใช้งาน (ปิด = เว็บหยุด)</dd>
-      <dt>② เดือนละครั้ง (ต้นเดือน) — ค่าพยากรณ์ AI (แท็บ 🛒 เสนอซื้อ / 🧠 ความแม่นของ AI)</dt>
-      <dd><pre class="small" style="white-space:pre-wrap">cd "C:\\Users\\user\\Desktop\\SLC\\vee_Backup\\Project\\Demand_Planning_Dashbaord\\Demand_Planning\\ml"
-python run_all.py
-python push_to_dp.py --pin &lt;PIN&gt; --company SLC</pre>
-      Lumie ทำแยก — <b>เปิดหน้าต่าง PowerShell ใหม่</b> แล้ว:
+      <dt>② เดือนละครั้ง (ต้นเดือน หลังบอทส่งเดือนที่เพิ่งปิดแล้ว) — ค่าพยากรณ์ AI + 🏆 กระดานคะแนน</dt>
+      <dd>ทำ <b>Lumie ก่อน SLC เสมอ</b> (ไฟล์ผลบางไฟล์ใช้ร่วมกัน ตัวที่รันท้ายจะค้างอยู่) · หน้าต่างเดียวกันได้ ไม่ต้องตั้ง <code>$env:…</code> แล้ว (ตั้งแต่ 4 ต.ค. 2569 <code>run_all.py --company</code> เลือกไฟล์ข้อมูลให้เอง):
 <pre class="small" style="white-space:pre-wrap">cd "C:\\Users\\user\\Desktop\\SLC\\vee_Backup\\Project\\Demand_Planning_Dashbaord\\Demand_Planning\\ml"
 python pull_from_dp.py --pin &lt;PIN&gt; --company Lumie
-$env:DP_SOURCE="master_lumie.pkl"
-$env:DP_COMPANY="Lumie"
-python run_all.py
-python push_to_dp.py --pin &lt;PIN&gt; --company Lumie</pre>
-      ⚠ ลืม <code>--company Lumie</code> = ตัวเลข Lumie ไปทับค่าพยากรณ์ของ SLC
-      <br>🎯 ตั้งแต่ 3 ต.ค. 2569 <code>run_all.py</code> ส่งออก<b>ผลทดสอบย้อนหลังรายสินค้า</b>ให้เว็บเองทุกครั้ง (SLC → <code>backtest_detail.json</code> · Lumie → <code>backtest_detail_lumie.json</code> ใน <code>dp\public\data</code>) — การ์ด “🎯 ความแม่นของ AI” ในหน้า SKU ของทั้งสองบริษัทจึงขึ้นเอง กด F5 ก็เห็น · ไม่ต้อง push</dd>
+python run_all.py --company Lumie
+python push_to_dp.py --pin &lt;PIN&gt; --company Lumie
+python pull_from_dp.py --pin &lt;PIN&gt; --company SLC
+python run_all.py --company SLC
+python push_to_dp.py --pin &lt;PIN&gt; --company SLC</pre>
+      ดูบรรทัด <b>“เดือนที่พยากรณ์”</b> ท้าย run_all ต้องเป็น<b>เดือนปัจจุบัน</b> (ข้อมูลปิดถึงเดือนที่แล้ว) — ถ้าขึ้น ⚠ เก่ากว่าเดือนนี้ = บอทยังไม่ส่งเดือนที่เพิ่งปิด อย่า push · <code>push_to_dp.py</code> อ่านเดือนจากไฟล์ผลเอง <b>ไม่ต้องใส่ --month</b> (ใส่ไม่ตรงกับไฟล์จะถูกปฏิเสธ)
+      <br>⚠ ลืม <code>--company</code> ตอน push = ตัวเลขผิดบริษัท · หน้าต่าง DP Dashboard ต้องเปิดค้างไว้ (pull/push คุยกับหน้าเว็บนี้)
+      <br>🎯 <code>run_all.py</code> ส่งออก<b>ผลทดสอบย้อนหลังรายสินค้า</b>ให้เว็บเองทุกครั้ง (SLC → <code>backtest_detail.json</code> · Lumie → <code>backtest_detail_lumie.json</code>) · 🏆 ทุกครั้งที่ push ระบบเก็บสำเนาค่าพยากรณ์ไว้ให้ <b>กระดานคะแนน AI</b> เทียบกับของจริงเมื่อเดือนนั้นปิด</dd>
       <dt>③ เดือนละครั้ง (หลัง JO ปิดเดือน) — บริการของแต่ละสาขา (แท็บ 🏬 เบิกรายสาขา → 🩺)</dt>
       <dd><pre class="small" style="white-space:pre-wrap">cd "C:\\Users\\user\\Desktop\\SLC\\vee_Backup\\Project\\Demand_Planning_Dashbaord\\Demand_Planning\\demand-planning-dashboard\\dp"
 python scripts\\export_branch_services.py --pin &lt;PIN&gt;</pre>
@@ -6366,6 +6695,18 @@ Order-up-to   = ${daily.toFixed(2)} × (${ex.lt}+${ex.rd}) + ${ss.toFixed(0)}   
     <p>📊 หน้า <b>ภาพรวม</b> มีการ์ด <b>✎ ทีมยกเว้นอยู่ N ตัว</b> (บอกด้วยว่ากี่ตัวที่ระบบคำนวณว่าวิกฤต/ใกล้หมด และกี่ตัวจะหมดอายุใน 7 วัน) — กดแล้วไปหน้ารายการ SKU ที่กรองไว้ · หน้ารายการ SKU มีตัวกรอง “✎ ทีมยกเว้นอยู่” ในตัวกรองเพิ่มเติม</p>
     <p>📥 ข้อความเดิมในช่อง “หมายเหตุ” และ “หมายเหตุการอัปเดต” ของชีท Master <b>ย้ายเข้ารายการหมายเหตุทีมแล้วทั้งหมด</b> (ชื่อผู้ใส่ “ชีทเดิม” · วันที่อ่านจากต้นข้อความ เช่น 22-6-26 = 22 มิ.ย. 2026 ถ้าไม่มีใช้วันที่ย้าย) · ถ้านำเข้าไฟล์ Master ที่มีหมายเหตุอีก ระบบย้ายให้เอง ข้อความซ้ำไม่ใส่ซ้ำ · สองช่องนั้นจึงไม่มีในการ์ดข้อมูลหลักแล้ว</p>
     <p class="small muted">การ์ดสรุปหน้า SKU รอบนี้: <b>MOQ</b> แก้ได้บนการ์ดเลย · <b>พร้อมใช้</b> แยก 🏭 คลัง / 🏬 สาขา · <b>SD</b> = ส่วนเบี่ยงเบนมาตรฐานของยอดใช้ต่อเดือน (ปกติใช้ราว AVG ± SD) · <b>🎯 ความแม่นของ AI</b> = ผลทดสอบย้อนหลังของ SKU นั้นตัวเดียว (สูตรเดียวกับการ์ดโมเดล) + ระดับความมั่นใจ · <b>ราคา PO</b> 4 ใบ Mean / Max / Min / Mode พร้อมเลข PO (กดเพื่อดูทุกใบ) · กราฟคาดการณ์มี <b>จุดวันนี้</b> บนเส้นสต็อก บอกว่าต่ำ/เหนือ ROP เท่าไร</p></div>
+  <div class="card" id="gscore" style="margin-top:14px"><h3>🏆 กระดานคะแนน AI — ให้คะแนนยังไง (4 ต.ค. 2569)</h3>
+    <p>เมนู <b>วิเคราะห์ &amp; ติดตามผล → 🏆 กระดานคะแนน AI</b> ให้คะแนนทุกเดือนที่ปิดว่าใครทายยอดใช้ใกล้ของจริงที่สุด: <b>AI</b> · <b>สูตรเดิม</b> (เฉลี่ย 12 เดือนก่อนหน้า) · <b>เดาเท่าเดือนก่อน</b> — แยก 2 แหล่ง: ✅ <b>ของจริงที่ส่งไป</b> (ค่าที่ <code>push_to_dp.py</code> ส่งไว้ก่อนเดือนเริ่ม ระบบเก็บสำเนาให้เองตั้งแต่ 4 ต.ค. 2569 · คะแนนแรกขึ้นหลังเดือนนั้นปิด) และ 🧪 <b>ทดสอบย้อนหลัง</b> (จำลองจาก run_all.py — มีทันที)</p>
+    <p><b>คะแนน = ความแม่น</b> = 1 − Σ|จริง − ทาย| ÷ Σจริง (สูตรเดียวกับการ์ด 🎯 และหน้าความแม่นของ AI) · <b>FVA</b> = AI − สูตรเดิม (จุด) · <b>Bias</b> = (Σทาย − Σจริง) ÷ Σจริง (บวก = ทายสูง ของจะเกิน · ลบ = ทายต่ำ ของจะขาด) · <b>เกรด</b> A ≥ 75% · B 60–75% · C 40–60% · D &lt; 40% หรือแพ้สูตรเดิมเกิน 2 จุด</p>
+    <p><b>แชมป์</b>: ดู 3 เดือนล่าสุด — วิธีอื่นจะแทน AI ได้ต้องแม่นกว่าอย่างน้อย <b>2 จุด</b> (รายกลุ่ม) · <b>รายตัว</b> ต้องชนะ ≥ 10 จุด + ใช้จริง ≥ 6 หน่วย + ชนะรายเดือนมากกว่า + ข้อมูล ≥ 3 เดือน · กระดานแค่<b>แนะนำ</b> ไม่เปลี่ยน ROP/แนะนำสั่งให้เอง · การ์ด 🎯 ในหน้า SKU ใช้กติกาเดียวกัน: 🏆 AI แม่นสุด · ≈ สูสี · <b>แนะนำ: สูตรเดิมแม่นกว่า</b> · ชิป “กลุ่มมั่นใจ…” = ความกว้างของช่วงเผื่อของกลุ่ม ไม่ใช่ความแม่นของ SKU นั้น</p>
+    <p class="small muted">ประจำเดือน: ปิดเดือน → รัน run_all + push_to_dp เดือนใหม่ (ดู 🗓) → เปิดกระดาน แท็บ ✅ ดูเดือนที่เพิ่งปิด → กลุ่มที่แชมป์เป็นสูตรเดิม ใช้ AVG เดิมเป็นหลัก · เกรด D ติดกัน 2 เดือน จดใน 💡 บันทึกสิ่งที่พบ</p></div>
+  <div class="card" id="ghoard" style="margin-top:14px"><h3>⚖️ สาขาตุน · คลังขาด (5 ต.ค. 2569)</h3>
+    <p><b>ปัญหา:</b> สาขาเบิกของไปเก็บไว้เยอะ (ตุน) ของในคลังหลักเลยไม่มี → สาขาอื่นขอเบิกไม่ได้ → ต้องเปิด PR สั่งของเข้าคลังเพิ่ม ทั้งที่ของรวมทั้งบริษัทยังพอ = เงินจมสองที่</p>
+    <p><b>ระบบติดป้าย ⚖️ เมื่อ</b> (1) ของในคลังหลัก (EKW/TLH) ใช้ได้<b>ไม่ถึง Lead time</b> และ (2) ของที่สาขารวมกัน (Branch + TLH-Branch + PHM) ใช้ได้<b>เกิน ${fmt(S.global.hoardMonths ?? 2)} เดือน</b> ของการใช้ (ตั้งได้ที่ ตั้งค่า → ⚖️ สาขาถือของเกิน)</p>
+    <p><b>ตัวอย่าง:</b> ใช้เดือนละ 30 (วันละ 1) · LT 30 วัน · คลังมี 5 = ใช้ได้ 5 วัน (ไม่ถึง LT) · สาขามี 150 = พอ 150 วัน (5 เดือน) → ติดป้าย
+      · <b>เกินที่สาขา</b> = 150 − 30×2 = <b>90</b> · <b>ดึงเข้าคลัง</b> = ให้คลังพอถึง LT + safety (30+30 = 60 วัน → ต้องมี 60 มีอยู่ 5) = <b>55</b> (ไม่เกิน 90) · ถ้ามี PO ค้าง 100 → ซ้อนกับของเกิน <b>90</b> = ตรวจว่ายังต้องรับจริงไหม</p>
+    <p><b>ดูได้ที่:</b> เมนู <b>งานประจำวัน → ⚖️ สาขาตุน · คลังขาด</b> (รายการ + สาขาที่ถือของเกินมากสุด) · การ์ด KPI ในภาพรวม · ตัวกรองในรายการ SKU · ไอคอน ⚖️ ในตาราง · กล่องใต้สถานะ + การ์ด "⚖️ ของอยู่ที่สาขาไหน" ในหน้า SKU · บรรทัดเตือนในหน้าเสนอซื้อ (AI)</p>
+    <p class="small muted"><b>ไม่เปลี่ยนสี / Status / แนะนำสั่ง</b> — เป็นป้ายบอกให้โอนก่อนซื้อ · "ของอยู่ที่สาขาไหน" ต้องใช้บอท Auto_Approve_Odoo รุ่น 5 ต.ค. 2569 (เปิด RUN.bat 1 รอบ) · "ดึงคืนได้" รายสาขาคิดจากการเบิกเฉลี่ย 3 เดือนของสาขานั้นเอง สาขาที่มีของแต่ไม่เบิกเลย = ดึงคืนได้ทั้งหมด</p></div>
   <div class="card" style="margin-top:14px"><h3>💬 ความคิดเห็น / เหตุผลพิเศษ</h3><p>ใน drawer ของแต่ละ SKU (คลิกแถวเพื่อเปิด) มีกล่องข้อความ "ความคิดเห็น / เหตุผลพิเศษ" อยู่ด้านบน ใช้บันทึกเหตุผลที่ไม่ได้มาจากตัวเลขในระบบ เช่น SKU นี้ขึ้นวิกฤตแต่จริงๆ supplier แจ้งว่าของกำลังมา หรือกำลังรอ QC ล็อตใหม่ — กด <b>💾 บันทึก</b> เพื่อบันทึก ระบบจะเก็บว่า<b>ใครบันทึกและเมื่อไร</b>ไว้ให้อัตโนมัติ (ขึ้นใต้กล่องข้อความ และดูประวัติทั้งหมดได้ที่การ์ด "ประวัติการแก้ไข SKU นี้" ด้านล่างของ drawer) · SKU ที่มีความคิดเห็นจะมีไอคอน <b>💬</b> ต่อท้ายชื่อในตาราง "รายการ SKU" ให้เห็นโดยไม่ต้องเปิด drawer</p></div>
   <div class="card" style="margin-top:14px"><h3>🔁 สินค้าทดแทน (Substitute group)</h3><p>สินค้าบางตัวใช้แทนกันได้ (เช่น Botox 50U / 100U, ก๊อซต่างยี่ห้อ) ถ้าดูทีละ SKU ตัวหนึ่งอาจ "วิกฤต" ทั้งที่อีกตัวมีของเต็มคลัง — ใน drawer ของ SKU กดค้นหาแล้วเพิ่มตัวที่ใช้แทนกันได้เข้า <b>กลุ่มทดแทน</b> (ระบบแนะนำตัวชื่อคล้ายกันให้ก่อน) ระบบจะรวม <b>Σ การใช้ต่อเดือน</b> และ <b>Σ สต็อก (+PO)</b> ของทั้งกลุ่ม แล้วคิดเหลือใช้/สีใหม่ · ถ้ารวมกลุ่มแล้วพอ SKU นั้นจะกลายเป็นเขียว/OK พร้อมป้าย <span class="tag tag-po">⇄</span> (ดูค่าตัวเดี่ยวได้ใน tooltip) · ปิดพฤติกรรมนี้ได้ที่ ตั้งค่า → "สินค้าทดแทน" · กลุ่มเป็นสองทางอัตโนมัติ (เพิ่ม B ใน A = A อยู่ในกลุ่ม B ด้วย)</p></div>
   <div class="card" style="margin-top:14px"><h3>🤖 Auto PO (Class AR*)</h3><p>SKU ที่ Class ขึ้นต้นด้วย <b>AR</b> (AR-B1, AR-C …) คือของที่ Odoo สั่งเองตาม reordering rule — มีป้าย <span class="tag tag-po">auto</span> ในตาราง และตัวกรอง "เฉพาะ non-Auto PO" ทั้งหน้าภาพรวมและรายการ SKU เพื่อให้ทีมโฟกัสเฉพาะตัวที่ต้องตัดสินใจเอง</p></div>

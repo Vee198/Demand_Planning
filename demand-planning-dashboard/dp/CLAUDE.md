@@ -302,6 +302,7 @@
   - ฝั่ง Auto_Approve_Odoo มีสคริปต์ `export_po_dates.py` (ที่โปรเจกต์นั้น) ดึง PO line ที่ `state=purchase` และ `date_done` ว่าง (ยังไม่รับของ) รวมต่อรหัสสินค้าโดยเลือก ETA ที่เร็วที่สุด (เร่งด่วนสุด) เขียนไฟล์ `exports\po_dates_*.csv` ให้ลากเข้าช่อง ③ นี้ได้เลย — **ยังไม่เคยรันจริงกับ Odoo สด** (เขียน+ทดสอบ compile แล้ว แต่ไม่มี Odoo ให้ทดสอบจากฝั่งนี้ ต้องให้เจ้าของรันแล้วดูผลจริงก่อน) ถ้าเจ้าของถามว่ารันแล้วเป็นยังไง ให้ถามผลจากเจ้าของ/ดูไฟล์ CSV ที่ได้ก่อนสรุปว่าใช้ได้จริง
   - ทดสอบแล้วด้วย wrangler dev + Playwright (ข้อมูล seed ในเครื่อง sandbox ไม่ใช่ของจริง): เรียก endpoint ตรงยืนยันว่าแก้เฉพาะ `pr_po/pr_qty/pr_date/pr_eta/updated_at` ไม่แตะคอลัมน์อื่นเลย (diff ทั้งแถวก่อน/หลัง), โค้ดที่ไม่มีรหัสในระบบถูกข้ามอย่างนุ่มนวล (ไม่ error ทั้ง batch), ลองผ่าน UI จริง (ลากไฟล์ → preview → กดอัปเดต) เห็นผลถูกต้องในตาราง SKU (badge Odoo, ⚠ ตามวันที่ใหม่ที่ sync เข้ามา override ค่าประมาณเดิมได้จริง), filter "⏰ PO เกินกำหนดส่ง" ทำงานถูกต้องกับ SKU ที่เพิ่ง sync มา, ไม่มี console error ทั้ง 7 หน้า
 
+
 ## ข้อเท็จจริงเกี่ยวกับข้อมูลจริง (สำคัญ)
 - WHS มี 2 ค่า: `EKW` (คลังกลาง; stock = SOH EKW + Branch) และ `TLH` (โรงพยาบาล; stock = SOH TLH + TLH-Branch + PHM)
 - **sheet ที่ทีมใช้จริงคือ "Master Special"** (1 แถว/SKU, คอลัมน์ Type = EKW/TLH/Both/INACTIVE/ยาควบคุม, SOH WHS = Warehouse+TLH, SOH Branch, SOH PHM, PO Outstanding เดียว, MOQ, เดือน 14 คอลัมน์รวมเดือนปัจจุบันที่ prorate) — parser รองรับทั้ง layout นี้ (`special`) และ "Master (new UOM) #2" แบบเก่า (`classic`, แยกแถว EKW/TLH) และเลือก Master Special ก่อนเสมอ
@@ -1996,3 +1997,84 @@ API 19 (ย้ายครบ + DB ว่าง · วันที่ 22-6-26 �
 
 ### ไฟล์ที่แก้
 dp: `src/index.js` · `public/js/app.js` · `public/sw.js` (dp-v48) · CLAUDE.md · SKILL.md · ml: `run_all.py` · `export_backtest_detail.py` · CLAUDE.md · SKILL.md — ปิด/เปิด Start-Dashboard ใหม่ (แก้ src/)
+
+
+---
+
+## 🏆 รอบ 4 ต.ค. 2569 — กระดานคะแนน AI (ให้คะแนนทุกเดือน + แชมป์/ผู้ท้าชิง) · ชิป 🎯 บอกใครแม่นกว่า · แก้ ml ที่ทำให้ผล Lumie เป็นของ SLC — `APP_BUILD 2026-10-04a` · `sw dp-v49`
+
+เจ้าของถาม: *"Accuracy ไม่ถึง 50% พอไหม · ทำ Reinforcement ให้เรียนรู้ไปเรื่อยๆ และให้ score ได้ไหม"* → แนะนำ **ไม่ทำ RL** (ข้อมูลรายเดือนสั้น 12 เดือน · ผลตอบกลับช้าตาม LT · การตัดสินใจของคน (HOLD/สั่งจริง) ปนอยู่) → ทำ **วงจรให้คะแนน + champion/challenger** แทน · เจ้าของสั่ง "ทำต่อได้เลย และสอนวิธีให้คะแนน"
+
+### ข้อมูล (`src/index.js`)
+- ตาราง **`fc_history (company, month, code, fc, mult, abc, seg, pushed_at, team)`** PK `(company, month, code)` · `ensureFcHistory()` สร้างเอง (ไม่มี migration)
+- `/api/import/forecast` เก็บสำเนาทุกครั้งที่ push (ก้อน `replace` = ลบเดือนเดิมของบริษัทนั้นก่อน · ล้มได้ ไม่ทำให้การส่งค่าพยากรณ์ล้ม) — **เหตุผล: `items.fc_*` เก็บแค่รอบล่าสุด ถ้าไม่เก็บแยกจะไม่มีวันรู้ว่าเดือนที่แล้ว AI ทายไว้เท่าไร**
+- `GET /api/fc-history?company=` → `{months:[{month,n,pushed_at}], rows:[[month, code, fc, abc]]}` (ทุก role อ่านได้)
+- ไม่ seed จากค่าพยากรณ์ที่ค้างใน items โดยตั้งใจ — ค่าที่ push 2 ต.ค. 2569 ของ SLC เป็นพยากรณ์จากข้อมูล Excel เก่า (เดือน ส.ค.) แต่ส่งเป็น ต.ค. (ดูหัวข้อ ml ข้างล่าง) → **ประวัติเริ่มจาก push รอบแรกหลังอัปเดตนี้**
+
+### ตรรกะ `public/js/score.js` (ใหม่ · ไม่มี DOM · import ได้ทั้ง browser/Node)
+- `liveRows(hist, items, months)` = แถวคะแนนจากของจริงที่ส่งไป: y = `it.u[เดือนนั้น]` · old = เฉลี่ย ≤12 เดือนก่อนหน้า (แบบเดียวกับคอลัมน์ `a` ของ backtest) · naive = เดือนก่อนหน้า · เดือนที่ยังไม่อยู่ใน `monthsOf(co)` = `pending` (รอให้คะแนน) · จับคู่ด้วย code แถวแรก (dp จับคู่ fc ด้วย company+code)
+- `btRows(bt, abcByCode)` = แถวคะแนนจาก `backtest_detail*.json` (y/p/a/n)
+- `buildScore(rows)` → `byMonth` (ทุกเดือน) + `total`/`byAbc`/`bySku` (**SC_WINDOW = 3 เดือนล่าสุด**) · ความแม่น = **WAPE ตัวเดียวกับทั้งระบบ** (ห้ามเปลี่ยนเป็น MAPE) · Bias = Σ(ทาย−จริง)/Σจริง · FVA = AI − สูตรเดิม · ชนะรายเดือน = ใครพลาดน้อยสุด (เสมอ = AI)
+- **แชมป์รายกลุ่ม** `championOf`: ผู้ท้าชิงต้องชนะ AI ≥ **2 จุด** (`SC_MARGIN`) · **แชมป์รายตัว** `skuChampion`: ≥ **10 จุด** + ใช้จริงรวม ≥ **6 หน่วย** + ชนะรายเดือนมากกว่า AI + ข้อมูล ≥ 3 เดือน — **ทดสอบกับผลจริง SLC 885 SKU: เกณฑ์ 2 จุด = แนะนำเปลี่ยน 543 ตัว (61% = noise) · เกณฑ์เข้ม = 147 ตัว (17%)** ห้ามลดเกณฑ์รายตัวโดยไม่ทดสอบซ้ำ
+- `gradeOf(acc, fva)`: A ≥75% · B 60–75 · C 40–60 · D <40% **หรือแพ้สูตรเดิมเกิน 2 จุด**
+- กระดาน**แค่แนะนำ** — ไม่เปลี่ยน ROP/แนะนำสั่ง (คุมด้วยสวิตช์ useForecast เดิม)
+
+### หน้าเว็บ (`app.js` · `SC` state · `viewScore`/`renderScore`/`scHowto` · เมนู `#/score` ในกลุ่ม "วิเคราะห์ & ติดตามผล")
+- 2 แหล่ง **ห้ามรวม**: ✅ ของจริงที่ส่งไป (fc_history) · 🧪 ทดสอบย้อนหลัง (`loadBtCo`) · ดูทีละบริษัท (ALL → บริษัทแรก + callout)
+- kpi 5 ใบ (AI+เกรด · สูตรเดิม · naive · FVA+Bias · SKU ที่วิธีอื่นชนะขาด) · กราฟเส้นรายเดือน 3 วิธี (`S.charts.sc` / `killChart('sc')`) · ตารางรายเดือน · ตาราง ABC + แชมป์ · ตารางรายสินค้า (วิธีอื่นชนะ AI เรียงตาม Σ|e| ที่ลดได้ × ต้นทุน / ทั้งหมดเรียงตามมูลค่า · ≤300 แถว · กดแล้ว `openDrawer`) · กล่อง **📘 ให้คะแนนยังไง** (`scHowto` — สอนสูตรพร้อมตัวอย่างตัวเลข/เกรด/Bias/แชมป์/สิ่งที่ต้องทำ) **ห้ามเอาออก**
+- ยังไม่มีเดือนที่ให้คะแนนได้ = บอกเงื่อนไข + เดือนที่รอ + ชวนดูแท็บทดสอบย้อนหลัง
+- คู่มือ `#gscore` + ลิงก์ใน guide-nav · `#gdaily` ข้อ ② เปลี่ยนเป็น `pull → run_all --company → push` (Lumie ก่อน SLC · ไม่ต้องตั้ง env · ไม่ต้อง --month)
+
+### การ์ด 🎯 ในหน้า SKU (`fillAiAcc`)
+- เจ้าของเจอ AI 44% < สูตรเดิม 48% แต่ชิปขึ้น "มั่นใจสูง" — **ชิปนั้นคือ `confOf()` = ความกว้างของช่วงเผื่อของ "กลุ่ม" ไม่ใช่ความแม่นของ SKU** → เปลี่ยนชื่อเป็น "กลุ่มมั่นใจ…" ย้ายไปบรรทัดล่าง + เพิ่มชิปผลแข่งข้างตัวเลข: 🏆 AI แม่นสุด · ≈ สูสีกับวิธีอื่น · **แนะนำ: สูตรเดิม/เดาเท่าเดือนก่อน แม่นกว่า** (ใช้ `skuChampion` ผ่าน `buildScore(btRows(...), {window: M})` = กติกาเดียวกับกระดาน คิดจาก M เดือนที่การ์ดโชว์)
+- CSS `.chip.sc-win/.sc-lose/.sc-tie/.sc-grade` — **ไม่ใช้สีสถานะ** (กฎข้อ 2)
+
+### 🧪 เทสต์ (4 ต.ค. 2569 · local-server 8797 · DB จาก backup)
+API: push 2 เดือนที่ปิด (40 SKU) + เดือนอนาคต 5 → fc_history 3 เดือน · push เดือนเดิมซ้ำ 20 แถว replace → เหลือ 20 · UI 17 ข้อ (เมนู active · แถว 60 + รอ 2099-01 = 5 · AI 88.8% ตรงกับ score.js · ตารางรายเดือน/ABC/รายสินค้า · กดแถวเปิด drawer · กล่องสอน · แท็บทดสอบย้อนหลัง 7 เดือน · ปุ่ม Export · ชิป 🎯 · คู่มือ · 6 หน้าไม่มี JS error) · `score.js` unit ด้วย Node · **`e2e_phase2.mjs` แก้ให้ผ่าน 27/27** (เดิมตก 4: 3 ข้อเช็ค `remark` ซึ่งย้ายเข้า sku_notes ตั้งแต่ 3 ต.ค. → ยอมรับ `it.nt.text` · 1 ข้อนับ class C+moq 50 ทั้งตาราง → นับเฉพาะ 3 รหัสทดสอบ)
+
+### ไฟล์ที่แก้
+`src/index.js` · **ใหม่ `public/js/score.js`** · `public/js/app.js` · `public/css/app.css` · `public/index.html` (เมนู) · `public/sw.js` (dp-v49 + score.js ใน SHELL) · `scripts/e2e_phase2.mjs` · CLAUDE.md · SKILL.md — **ปิดหน้าต่าง Start-Dashboard แล้วเปิดใหม่** (แก้ src/) แล้ว F5
+
+---
+
+## ⚖️ รอบ 5 ต.ค. 2569 — สาขาตุน · คลังขาด (ป้ายแยก + แนะนำโอน · สต็อกรายสาขาจากบอท) — `APP_BUILD 2026-10-05a` · `sw dp-v50`
+
+เจ้าของ (อ่าน CLAUDE.md/SKILL.md ก่อน): *"ปกติดูความวิกฤตจากของขาด คราวนี้มี case สาขาเอาของไปตุน ของในคลังไม่มี ทำให้ต้องสั่งของเข้ามาติดคลัง เสียตัง เพิ่ม Logic นี้ในการดูให้ที"*
+ถามเจ้าของแล้ว 3 ข้อ (ตอบตามที่แนะนำทั้งหมด): **ป้ายแยก + แนะนำโอน (ไม่เปลี่ยนสี)** · เกณฑ์ **สาขาถือเกิน 2 เดือน** · **แก้บอทให้ส่งสต็อกรายสาขา**
+ตัวเลขจาก backup 10 ก.ย. (ก่อนทำ): 236 SKU เข้าเงื่อนไข · ของเกินที่สาขา ≈ 12 ล้านบาท · 51 ตัวมี PO ค้างซ้อน ≈ 1.6 ล้าน (หลังทำ บนหน้าเว็บ ACTIVE SLC: 194 SKU · ฿11.27 ล้าน · PO ซ้อน 44 ตัว ฿1.83 ล้าน)
+
+### ตรรกะ (`calc.js evaluate()` → **`r.hoard`** — ที่เดียว ห้ามเขียนสูตรซ้ำใน app.js)
+- ติดป้ายเมื่อ `avg > 0` และ `sohMain / daily < max(LT, 1)` (คลังหลักจ่ายไม่ได้จนกว่าของใหม่จะมา) และ `sohBranch / daily > hoardMonths × 30` และ excess ≥ 1
+- `excess` = sohBranch − daily × hoardMonths×30 · `move` = min(excess, daily × orangeDays − sohMain) = ดึงเข้าคลังให้พอ LT + safety · `poDup` = min(PO ค้าง, excess) · `buyDup` = min(suggestQty, excess) (มีค่าเมื่อ includeBranch = false) · ทุกตัวมี `*Value` = × cost · `mainDays` `branchDays` `keepDays`
+- **ไม่เปลี่ยน level / status / suggestQty** (เทสต์คุม) · `DEFAULT_SETTINGS.hoardMonths = 2` · 0 = ปิดป้าย · ตั้งที่หน้า ตั้งค่า (`name=hoardMonths`)
+- คิดด้วย**การใช้ของทั้ง SKU** (ไม่ใช่รายสาขา) — ตัวเลข "ดึงคืนได้" รายสาขาในการ์ด drawer คิดจากการเบิกของสาขานั้นเอง จึงรวมแล้วไม่เท่ากัน (เขียนบอกไว้บนการ์ดแล้ว)
+- ตัวอย่างในคู่มือ `#ghoard`: ใช้ 30/เดือน · LT 30 · safety 30 · คลัง 5 · สาขา 150 · PO 100 → excess 90 · move 55 · poDup 90
+
+### สต็อกรายสาขา (ใหม่)
+| ที่ไหน | อะไร |
+|---|---|
+| บอท `odoo/master_sync.py` ขั้น 2 | ช่อง `soh_branch` / `soh_phm` group `stock.quant` ด้วย `["product_id","location_id"]` (lazy=False อยู่แล้วใน rpc.read_group) → `branch_stock: {complete_name: Available}` เฉพาะที่ > 0 · **Σ = soh_branch/soh_phm เดิม** (ทดสอบด้วย rpc ปลอม) · เรียก Odoo เท่าเดิม |
+| `src/index.js` | `items.brstock_json` (FC_COLS → ensureForecastCols) · ใน `ODOO_COLS` · replace ล้าง NULL · บอทรุ่นเก่า (ไม่มี branch_stock) = NULL · `/api/items` ตัดออก ส่ง `hasBrS` · `GET /api/items/:co/:whs/:code/branches` เพิ่ม `stock` (null = ยังไม่เคยส่ง) · **`GET /api/brstock?company=`** → `{has, rows:{code:{s:{loc:qty}, u:{loc:เบิกเฉลี่ย 3 เดือนล่าสุด}}}}` |
+
+### หน้าเว็บ (`app.js`)
+- `HD` state · `loadBrStock(co)` (แคชต่อบริษัท ล้างใน `loadData`) · `hoardBranches(stock, use, cost)` · `brUse3(br)` · `hoardIcon(r)` · `hoardCallout(it, r)` · `renderHoardCard()` (เรียกจาก `renderBranchCard` — endpoint เดียวกัน) · **`viewHoard`** เมนู `#/hoard` "⚖️ สาขาตุน · คลังขาด" ในกลุ่มงานประจำวัน ต่อจากเสนอซื้อ
+- ภาพรวม: kpi แรก `data-go="hoard=1"` → ไปหน้า `#/hoard` · ตัวกรอง `S.f.hoard` (checkbox `#fHoard` ในรายการ SKU · ป้าย × ในภาพรวม · นับใน adv count)
+- ไอคอน ⚖️ ในตาราง SKU + top-15 · กล่อง `.callout.hoard` ใต้สถานะใน drawer · การ์ด `#drHoard` "⚖️ ของอยู่ที่สาขาไหน" (ก่อน `#drBranch`) · บรรทัดเตือนในหน้าเสนอซื้อ (AI) "โอนแทนการสั่งได้ N" · CSV 4 คอลัมน์ `Hoard: …` · คู่มือ `#ghoard`
+- หน้า `#/hoard`: kpi 4 ใบ (จำนวน/คลังไม่มีของเลย · มูลค่าเกิน · ควรดึงเข้าคลัง · PO ค้างซ้อน — กดเพื่อกรอง) 
+  * ตาราง "🏬 สาขาที่ถือของเกินมากที่สุด" (ต้องมี brstock) — **หัวคอลัมน์คลิกได้เพื่อเรียง** (สาขา/ประเภท/SKU/มูลค่า) · **กดชื่อสาขา → กรองตารางรายการให้เหลือ SKU ของสาขานั้นเท่านั้น** · ปุ่ม ✕ ล้างตัวกรอง
+  * ตารางรายการ: เรียงได้ทุกคอลัมน์ ≤400 แถว · ค้นหา SKU/ชื่อ/ผู้ขาย · กดแถวเปิด drawer · แสดงสาขาที่กรองอยู่เป็นแท็บ
+  * ยังไม่มี brstock = แถบเหลืองบอกให้เปิด RUN.bat
+- CSS `.callout.hoard` `.hoard-ico` — **teal ไม่ใช้สีสถานะ** (กฎข้อ 2)
+
+### 🧪 เทสต์ (5 ต.ค. 2569 · local-server 8796 · DB จาก backup)
+API 9 (hasBrS false/true · ไม่ส่ง brstock_json · import แถวมี branch_stock · drawer stock · /api/brstock + เฉลี่ย 3 เดือน · บอทเก่า → null · settings) · calc 8 (ตัวอย่างคู่มือตรงทุกตัว · คลังพอ/สาขาไม่เกิน/hoardMonths 0/ไม่มีการใช้ → null · includeBranch=false → buyDup · level/suggestQty ไม่เปลี่ยน) · UI 17 (kpi นับตรง r.hoard · กด → #/hoard · สรุปรายสาขา · ค้นหา · สาขาที่ถือมากสุด · กล่อง+การ์ด drawer 3 location · 1BK ไม่เบิก · ตัวกรอง/ไอคอน · ตั้งค่า 3 เดือน < 2 เดือน · คู่มือ · เมนู · 19 หน้าไม่มี JS error) · บอท mock (Σ location = ยอดเดิม · หัก reserved ต่อ location) · `e2e_phase2.mjs` 27/27
+
+### ไฟล์ที่แก้
+dp: `public/js/calc.js` · `src/index.js` · `public/js/app.js` · `public/index.html` (เมนู) · `public/css/app.css` · `public/sw.js` (dp-v50) · CLAUDE.md · SKILL.md
+บอท: `Auto_Approve\odoo\master_sync.py` · `Auto_Approve\CLAUDE.md`
+**ลำดับใช้งาน**: ปิดหน้าต่าง Start-Dashboard → เปิดใหม่ (แก้ src/) → เปิด RUN.bat 1 รอบ (ส่งสต็อกรายสาขา) → F5 → เมนู ⚖️ สาขาตุน · คลังขาด
+ป้ายทำงานได้ทันทีหลัง F5 (ใช้ยอดรวมสาขาเดิม) · ตาราง "สาขาไหนถือของ" ต้องรอ RUN.bat
+
+### ข้อแนะนำ / ยังไม่ได้ทำ (บอกเจ้าของแล้ว)
+- บาง SKU ตั้งใจเก็บที่สาขา (ของที่ vendor ส่งตรงสาขา · เครื่องมือประจำห้อง) → ถ้าเจอบ่อย ใช้ 📝 หมายเหตุทีม หรือทำรายการยกเว้นป้ายนี้ (ยังไม่ทำ)
+- ยังไม่ได้ทำใบขอโอน (internal transfer) ใน Odoo อัตโนมัติ — ถ้าจะทำต้องผ่านบอท + ยืนยันทีละใบแบบคิว PR
