@@ -19,6 +19,16 @@ STEPS = [
     ("forecast.py",    "พยากรณ์เดือนถัดไป"),
 ]
 
+COMPANY = (os.environ.get("DP_COMPANY") or "SLC").strip() or "SLC"   # ตั้งโดยคนรัน หรือบอท monthly_forecast.py (Lumie)
+
+def export_detail():
+    """3 ต.ค. 2569: ส่งออกผลทดสอบย้อนหลังรายสินค้าให้ dp เองทุกครั้ง (การ์ด "🎯 ความแม่นของ AI" ในหน้า SKU)
+    SLC → dp/public/data/backtest_detail.json · บริษัทอื่น → backtest_detail_<company>.json · ล้มได้ ไม่ทำให้ run_all ล้ม"""
+    print(f"\n{'='*66}\n[+] ส่งออกผลทดสอบย้อนหลังรายสินค้าให้ dp ({COMPANY})\n{'='*66}")
+    r = subprocess.run([sys.executable, os.path.join(HERE, "export_backtest_detail.py"), "--company", COMPANY], cwd=HERE)
+    if r.returncode != 0:
+        print("⚠ ส่งออกไม่สำเร็จ (ค่าพยากรณ์ยังใช้ได้ตามปกติ) — รันเองทีหลังได้: python export_backtest_detail.py --company " + COMPANY)
+
 def main():
     t0 = time.time()
     for i, (script, what) in enumerate(STEPS, 1):
@@ -28,6 +38,11 @@ def main():
             print(f"\n❌ ล้มที่ขั้น {i} ({script})")
             print("   ดูข้อความ error ด้านบน · ถ้าเป็นเรื่องหาไฟล์ไม่เจอ ให้ดูหัวข้อ 'ถ้าเจอปัญหา' ใน วิธีใช้.md")
             sys.exit(r.returncode)
+        if script == "run_backtest.py":
+            # 3 ต.ค. 2569: จำว่า bt_final.pkl รอบนี้เป็นของบริษัทไหน — export_backtest_detail.py อ่านไฟล์นี้กันการติดป้ายผิดบริษัท
+            with open(os.path.join(HERE, "bt_final.company"), "w", encoding="utf-8") as f:
+                f.write(COMPANY)
+    export_detail()
     out = os.path.join(HERE, "forecast_next_month.csv")
     print(f"\n{'='*66}")
     print(f"✅ เสร็จทั้งหมดใน {time.time()-t0:.0f} วินาที")

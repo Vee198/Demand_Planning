@@ -161,11 +161,28 @@ app.get('/api/items', async c => {
   // 📝 หมายเหตุล่าสุดต่อ SKU (ตารางเล็ก — คนพิมพ์เอง) → it.nt = {id, author, text, status, at, n}
   try {
     await ensureNotesTable(c.env);
-    const nts = (await c.env.DB.prepare(`SELECT n.company, n.whs, n.code, n.id, n.author, n.text, n.status, n.created_at, g.cnt FROM sku_notes n
-      JOIN (SELECT company, whs, code, MAX(id) AS mid, COUNT(*) AS cnt FROM sku_notes GROUP BY company, whs, code) g ON g.mid = n.id`).all()).results || [];
+    try {
+      await migrateSheetRemarks(c.env, c);
+      for (const it of items) { it.remark = null; it.update_note = null; }   // ย้ายเข้า sku_notes แล้ว (ฐานข้อมูลล้างแล้วเช่นกัน)
+    } catch (e) { console.error('migrate remarks', e); }
+    // หมายเหตุล่าสุด "ต่อ SKU" = id มากสุด แต่ไม่นับแถวที่ย้ายจากชีท (team = 'migrate') ถ้า SKU นั้นมีหมายเหตุที่คนใส่เองด้วย → ไม่ทับการยกเว้นที่ทีมเพิ่งตั้ง
+    const nts = (await c.env.DB.prepare(`SELECT n.company, n.whs, n.code, n.id, n.author, n.text, n.status, n.created_at, n.until, g.cnt FROM sku_notes n
+      JOIN (SELECT company, whs, code, COALESCE(MAX(CASE WHEN team IS NULL OR team != 'migrate' THEN id END), MAX(id)) AS mid, COUNT(*) AS cnt FROM sku_notes GROUP BY company, whs, code) g ON g.mid = n.id`).all()).results || [];
     if (nts.length) {
-      const byK = new Map(nts.map(n => [`${n.company}|${n.whs}|${n.code}`, { id: n.id, author: n.author, text: n.text, status: n.status || '', at: n.created_at, n: n.cnt }]));
-      for (const it of items) { const nt = byK.get(`${it.company}|${it.whs}|${it.code}`); if (nt) it.nt = nt; }
+      const today = thTodayISO();
+      const byK = new Map(nts.map(n => [`${n.company}|${n.whs}|${n.code}`, { id: n.id, author: n.author, text: n.text, status: n.status || '', at: n.created_at, until: n.until || null, n: n.cnt,
+        expired: !!(n.until && n.until < today) }]));
+      const revert = [];
+      for (const it of items) {
+        const nt = byK.get(`${it.company}|${it.whs}|${it.code}`); if (!nt) continue;
+        it.nt = nt;
+        // ⏰ การยกเว้นหมดอายุ → กลับไปใช้ status ตามระบบเอง (ล้าง manual_status จริงในฐานข้อมูล + log) — เฉพาะเมื่อ manual ยังเป็นค่าที่หมายเหตุตั้งไว้
+        if (nt.expired && NOTE_OVR_ST.includes(nt.status) && it.manual_status === nt.status) { revert.push(it); it.manual_status = null; }
+      }
+      for (const it of revert) {
+        await c.env.DB.prepare('UPDATE sku_settings SET manual_status = NULL WHERE company = ? AND whs = ? AND code = ? AND manual_status = ?').bind(it.company, it.whs, it.code, it.nt.status).run();
+        await log(c.env, c, 'system', 'SKU_NOTE_EXPIRED', `${it.company}/${it.whs}/${it.code}`, { status: it.nt.status, until: it.nt.until, note_id: it.nt.id });
+      }
     }
   } catch {}
   let companions = [];
@@ -332,10 +349,55 @@ async function ensureNotesTable(env) {
   await env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS sku_notes (
       id INTEGER PRIMARY KEY AUTOINCREMENT, company TEXT NOT NULL, whs TEXT NOT NULL, code TEXT NOT NULL,
-      author TEXT NOT NULL, text TEXT NOT NULL, status TEXT, team TEXT, created_at TEXT NOT NULL)`),
+      author TEXT NOT NULL, text TEXT NOT NULL, status TEXT, team TEXT, created_at TEXT NOT NULL, until TEXT)`),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_notes_sku ON sku_notes(company, whs, code)'),
   ]);
+  // 3 ต.ค. 2569: วันหมดอายุของการยกเว้น — ตารางที่สร้างเมื่อ 2 ต.ค. ยังไม่มีคอลัมน์นี้ → เพิ่มเอง (ซ้ำ = กลืน error)
+  try { await env.DB.prepare('ALTER TABLE sku_notes ADD COLUMN until TEXT').run(); } catch {}
   _notesReady = true;
+}
+// วันนี้ตามเวลาไทย (UTC+7) — การยกเว้น "ใช้ถึง" วันไหน นับรวมวันนั้นทั้งวันตามเวลาไทย
+const thTodayISO = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+const NOTE_OVR_ST = ['OK', 'HOLD'];
+const NOTE_MIGRATE_AUTHOR = 'ชีทเดิม';   // ผู้ใส่ของหมายเหตุที่ย้ายมาจากช่อง Remark/UPDATE ของชีท Master (ไม่รู้ว่าใครเขียน)
+// "22-6-26 OPS แจ้งว่า…" → 2026-06-22 · รับ d-m-yy, d/m/yyyy, ปี พ.ศ. (69 / 2569) · วันที่ไม่จริงหรืออยู่ในอนาคต = null
+function noteDateFromText(t) {
+  const m = String(t || '').trim().match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})\b/);
+  if (!m) return null;
+  let d = +m[1], mo = +m[2], y = +m[3];
+  if (y < 100) y = y >= 60 ? 2500 + y - 543 : 2000 + y;      // 26 = ค.ศ. 2026 · 69 = พ.ศ. 2569
+  else if (y > 2400) y -= 543;
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  if (dt.getTime() > Date.now() + 864e5 || y < 2015) return null;
+  return dt.toISOString().replace('T00:00:00.000Z', 'T05:00:00.000Z');   // เที่ยงวันเวลาไทย กันวันเลื่อน
+}
+// 📥 ย้ายข้อความจากช่อง "หมายเหตุ" (remark) + "หมายเหตุการอัปเดต" (update_note) ของชีทเข้ารายการหมายเหตุทีม (3 ต.ค. 2569 เจ้าของสั่ง)
+// รันทุกครั้งที่โหลด /api/items (ตารางเล็ก · SQLite ในเครื่อง) → ไฟล์ Master ที่นำเข้าทีหลังก็ถูกย้ายให้เองด้วย
+// ข้อความเดียวกันที่มีอยู่แล้วใน SKU นั้นไม่ใส่ซ้ำ · ย้ายแล้วล้างสองช่องนั้นใน items · log จำนวน + ค่าเดิมไว้ใน NOTES_MIGRATE
+async function migrateSheetRemarks(env, c) {
+  const rows = (await env.DB.prepare(`SELECT company, whs, code, remark, update_note FROM items
+    WHERE (remark IS NOT NULL AND TRIM(remark) != '') OR (update_note IS NOT NULL AND TRIM(update_note) != '')`).all()).results || [];
+  if (!rows.length) return 0;
+  let added = 0; const ts = nowISO(); const moved = [];
+  for (const r of rows) {
+    const texts = [];
+    if (r.remark && String(r.remark).trim()) texts.push(String(r.remark).trim());
+    if (r.update_note && String(r.update_note).trim()) texts.push(`[หมายเหตุการอัปเดต] ${String(r.update_note).trim()}`);
+    const have = new Set(((await env.DB.prepare('SELECT text FROM sku_notes WHERE company = ? AND whs = ? AND code = ?').bind(r.company, r.whs, r.code).all()).results || []).map(x => x.text));
+    const stmts = [];
+    for (const t of texts.map(x => x.slice(0, 1000))) {
+      if (have.has(t)) continue;
+      stmts.push(env.DB.prepare('INSERT INTO sku_notes (company, whs, code, author, text, status, team, created_at) VALUES (?,?,?,?,?,?,?,?)')
+        .bind(r.company, r.whs, r.code, NOTE_MIGRATE_AUTHOR, t, '', 'migrate', noteDateFromText(t.replace(/^\[หมายเหตุการอัปเดต\] /, '')) || ts));
+      added++;
+    }
+    stmts.push(env.DB.prepare('UPDATE items SET remark = NULL, update_note = NULL WHERE company = ? AND whs = ? AND code = ?').bind(r.company, r.whs, r.code));
+    await env.DB.batch(stmts);
+    if (moved.length < 300) moved.push({ k: `${r.company}/${r.whs}/${r.code}`, remark: r.remark || null, update_note: r.update_note || null });
+  }
+  await log(env, c, 'system', 'NOTES_MIGRATE', 'sku_notes', { skus: rows.length, added, sample: moved });
+  return added;
 }
 const NOTE_STATUS = ['', 'OK', 'HOLD', 'PLAN', 'WAIT_PO', 'AUTO'];   // AUTO = กลับไปใช้ status ตามระบบ (ล้าง manual_status)
 // POST /api/companions — ผูก/แก้ · body: {company, code, comp_code, ratio, note}
@@ -524,7 +586,7 @@ app.delete('/api/items/:company/:whs/:code/settings', requirePlanner, async c =>
 // 📝 หมายเหตุทีม (2 ต.ค. 2569) — ประวัติรายการ · ผู้ใส่เลือกจาก settings.global.noteAuthors · วันที่ = เวลาที่บันทึก (เซิร์ฟเวอร์)
 app.get('/api/items/:company/:whs/:code/notes', async c => {
   await ensureNotesTable(c.env);
-  const rows = (await c.env.DB.prepare('SELECT id, author, text, status, team, created_at FROM sku_notes WHERE company = ? AND whs = ? AND code = ? ORDER BY id DESC LIMIT 200')
+  const rows = (await c.env.DB.prepare('SELECT id, author, text, status, team, created_at, until FROM sku_notes WHERE company = ? AND whs = ? AND code = ? ORDER BY id DESC LIMIT 200')
     .bind(c.req.param('company'), c.req.param('whs'), c.req.param('code')).all()).results || [];
   return c.json(rows);
 });
@@ -539,11 +601,17 @@ app.post('/api/items/:company/:whs/:code/notes', requirePlanner, async c => {
   if (!text) return c.json({ error: 'พิมพ์หมายเหตุก่อนบันทึก' }, 400);
   if (text.length > 1000) return c.json({ error: 'หมายเหตุยาวเกิน 1,000 ตัวอักษร' }, 400);
   if (!NOTE_STATUS.includes(status)) return c.json({ error: 'status ไม่ถูกต้อง' }, 400);
+  // ⏰ ใช้ถึงวันไหน (เฉพาะ OK/HOLD) — ว่าง = ไม่หมดอายุ · ต้องไม่ก่อนวันนี้ (เวลาไทย)
+  let until = String(body.until || '').trim() || null;
+  if (until && !NOTE_OVR_ST.includes(status)) until = null;
+  if (until && (!/^\d{4}-\d{2}-\d{2}$/.test(until) || isNaN(Date.parse(until)))) return c.json({ error: 'วันหมดอายุต้องเป็น YYYY-MM-DD' }, 400);
+  if (until && until < thTodayISO()) return c.json({ error: 'วันหมดอายุต้องเป็นวันนี้หรือหลังจากนี้' }, 400);
+  if (author === NOTE_MIGRATE_AUTHOR) return c.json({ error: 'ชื่อนี้สงวนไว้สำหรับหมายเหตุที่ย้ายจากชีท' }, 400);
   const item = await c.env.DB.prepare('SELECT 1 AS x FROM items WHERE company = ? AND whs = ? AND code = ?').bind(company, whs, code).first();
   if (!item) return c.json({ error: 'ไม่พบ SKU นี้' }, 404);
   const ts = nowISO(), team = c.get('session').team;
-  const ins = await c.env.DB.prepare('INSERT INTO sku_notes (company, whs, code, author, text, status, team, created_at) VALUES (?,?,?,?,?,?,?,?)')
-    .bind(company, whs, code, author, text, status, team, ts).run();
+  const ins = await c.env.DB.prepare('INSERT INTO sku_notes (company, whs, code, author, text, status, team, created_at, until) VALUES (?,?,?,?,?,?,?,?,?)')
+    .bind(company, whs, code, author, text, status, team, ts, until).run();
   // status ที่เลือกมากับหมายเหตุ = การตัดสินใจของทีม → เขียน manual_status ตัวเดียวกับช่อง "Status ที่ทีมตัดสินใจ" (ไม่แตะ settings_json/note เดิม)
   let manual;
   if (status) {
@@ -553,8 +621,8 @@ app.post('/api/items/:company/:whs/:code/notes', requirePlanner, async c => {
       ON CONFLICT(company, whs, code) DO UPDATE SET manual_status = excluded.manual_status`)
       .bind(company, whs, code, manual).run();
   }
-  await log(c.env, c, team, 'SKU_NOTE', `${company}/${whs}/${code}`, { author, text, status: status || null });
-  return c.json({ ok: true, id: ins.meta?.last_row_id ?? null, created_at: ts, manual_status: manual });
+  await log(c.env, c, team, 'SKU_NOTE', `${company}/${whs}/${code}`, { author, text, status: status || null, until });
+  return c.json({ ok: true, id: ins.meta?.last_row_id ?? null, created_at: ts, manual_status: manual, until });
 });
 app.delete('/api/items/:company/:whs/:code/notes/:id', requirePlanner, async c => {
   await ensureNotesTable(c.env);

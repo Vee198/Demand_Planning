@@ -26,7 +26,7 @@
 ⚠️ ชื่อสินค้าไม่ได้ใส่มาในไฟล์นี้โดยตั้งใจ — หน้าเว็บมีรายชื่อ SKU อยู่แล้ว (`S.items`)
    จับคู่ด้วยรหัสเอาเองได้ ทำให้ไฟล์เล็กลงมากและชื่อไม่มีวันไม่ตรงกับหน้าอื่น
 """
-import argparse, json, math, pathlib, sys
+import argparse, json, math, os, pathlib, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 DEFAULT_OUT = HERE.parent / 'demand-planning-dashboard' / 'dp' / 'public' / 'data' / 'backtest_detail.json'
@@ -45,9 +45,21 @@ def r(v, nd=1):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--pkl', default=str(HERE / 'bt_final.pkl'))
-    ap.add_argument('--out', default=str(DEFAULT_OUT))
-    ap.add_argument('--company', default='SLC', help='บริษัทของผลรอบนี้ (ใส่ไว้ในไฟล์เพื่อไม่ให้เอาไปปนกัน)')
+    ap.add_argument('--out', default='', help='ไม่ใส่ = SLC → backtest_detail.json · บริษัทอื่น → backtest_detail_<company>.json ในโฟลเดอร์ dp/public/data')
+    ap.add_argument('--company', default='', help='บริษัทของผลรอบนี้ · ไม่ใส่ = อ่านจาก bt_final.company (run_all.py เขียนให้) → DP_COMPANY → SLC')
+    ap.add_argument('--force', action='store_true', help='ยอมส่งออกแม้บริษัทที่ระบุไม่ตรงกับ bt_final.company')
     a = ap.parse_args()
+
+    # 3 ต.ค. 2569: กันเอาผลของ Lumie ไปติดป้าย SLC (bt_final.pkl เป็นไฟล์กลาง รอบหลังเขียนทับรอบก่อน)
+    mark_p = HERE / 'bt_final.company'
+    mark = mark_p.read_text(encoding='utf-8').strip() if mark_p.exists() else ''
+    company = (a.company or mark or os.environ.get('DP_COMPANY', '') or 'SLC').strip()
+    if mark and mark.lower() != company.lower() and not a.force:
+        sys.exit(f"❌ bt_final.pkl ตอนนี้เป็นผลของ {mark} แต่สั่งส่งออกเป็น {company}\n"
+                 f"   รัน run_all.py ของ {company} ก่อน (ตั้ง DP_SOURCE/DP_COMPANY) หรือใส่ --force ถ้าแน่ใจ")
+    a.company = company
+    if not a.out:
+        a.out = str(DEFAULT_OUT if company.upper() == 'SLC' else DEFAULT_OUT.with_name(f'backtest_detail_{company.lower()}.json'))
 
     try:
         import pandas as pd
@@ -101,7 +113,7 @@ def main():
     kb = dest.stat().st_size / 1024
     print(f'✅ เขียน {dest}')
     print(f'   {len(rows):,} SKU × {n} เดือน ({months[0]} – {months[-1]}) · {kb:,.0f} KB')
-    print('   อย่าลืม npx wrangler deploy ที่โฟลเดอร์ dp เพื่อให้เว็บจริงเห็นผลรอบใหม่')
+    print('   เว็บ dp อ่านไฟล์นี้ตรงๆ — กด F5 ที่หน้าเว็บก็เห็นผลรอบใหม่ (ไม่ต้อง deploy · 3 ต.ค. 2569)')
 
 if __name__ == '__main__':
     main()

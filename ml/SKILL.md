@@ -106,3 +106,6 @@ sklearn รุ่นใหม่พังถ้าฟีเจอร์ไหน
 - PIN: `--pin` / `DP_PIN` / `Auto_Approve_Odoo/config.yaml → dp.pin` — ห้าม hardcode ห้ามพิมพ์ในแชต · exit 0 ผ่าน/ข้าม · 1 ล้ม (ลองใหม่พรุ่งนี้เอง) · 2 ไม่มี PIN
 - ทดสอบ `python tests\test_monthly_forecast.py` (18 ข้อ ไม่แตะของจริง) · ทดสอบบนเครื่อง `python monthly_forecast.py --force --dry`
 - **ถ้าเจ้าของถาม "เดือนนี้รันโมเดลหรือยัง"** → ดู `logs/forecast_monthly.json` (`month` + `ok` ต่อบริษัท) หรือบรรทัด dp Forecast Monthly ในอีเมล AURA · ยังต้องถอยตัวคูณ Lumie เป็น null ~ธ.ค. 2569 เอง
+
+## 🎯 3 ต.ค. 2569 — ผลทดสอบย้อนหลังรายสินค้าต่อบริษัท
+`run_all.py` ส่งออก `backtest_detail.json` (SLC) / `backtest_detail_<co>.json` (อื่น) ให้ dp เองทุกรอบ + เขียน `bt_final.company` · `export_backtest_detail.py` ปฏิเสธถ้าบริษัทไม่ตรง marker (ต้อง `--force`) — รายละเอียดใน CLAUDE.md

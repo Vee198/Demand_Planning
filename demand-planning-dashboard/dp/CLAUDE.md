@@ -1958,3 +1958,41 @@ API 9 ข้อ (author ผิด/ข้อความว่าง/status ผ�
 
 ### ไฟล์ที่แก้
 `src/index.js` · `public/js/app.js` · `public/js/calc.js` (noteAuthors) · `public/css/app.css` · `public/sw.js` (dp-v47) · CLAUDE.md · SKILL.md — **ปิดหน้าต่าง Start-Dashboard แล้วเปิดใหม่** (แก้ src/) แล้ว F5
+
+---
+
+## 📥 รอบ 3 ต.ค. 2569 — ย้ายหมายเหตุชีท · วันหมดอายุการยกเว้น · การ์ด/ตัวกรอง "ทีมยกเว้นอยู่" · ความแม่น AI ของ Lumie — `APP_BUILD 2026-10-03a` · `sw dp-v48`
+
+เจ้าของ (อ่าน CLAUDE.md/SKILL.md ก่อน): (2) ย้ายข้อความเดิมในช่อง "หมายเหตุ" ของชีท (เช่น `22-6-26 OPS แจ้งว่ายังไม่ต้องสั่ง`) เข้ารายการหมายเหตุใหม่**ทั้งหมด** (3) ความแม่น AI ของ Lumie — รันด้วย (4) วันหมดอายุของการยกเว้น เช่นถึงสิ้นเดือนแล้วกลับไปตามระบบเอง (5) การ์ด/ตัวกรอง "ทีมยกเว้นอยู่ N ตัว" ในภาพรวม
+
+### 📥 ย้ายหมายเหตุชีท → `sku_notes` (`migrateSheetRemarks()` ใน `src/index.js`)
+- รัน**ทุกครั้งที่โหลด `/api/items`** (ทั้ง ACTIVE/INACTIVE) — ไม่มีคำสั่งให้รัน · ไฟล์ Master ที่นำเข้าทีหลังก็ถูกย้ายเอง
+- ต่อ SKU: `remark` → ข้อความเดิม · `update_note` → `[หมายเหตุการอัปเดต] …` · author **`ชีทเดิม`** (สงวน — POST ใช้ชื่อนี้ไม่ได้) · `team='migrate'` · status ว่าง
+- วันที่: `noteDateFromText()` อ่าน d-m-yy / d/m/yyyy ที่ต้นข้อความ (ปี 2 หลัก ≥60 = พ.ศ. · ปี >2400 = พ.ศ.) · วันไม่จริง/อนาคต → เวลาที่ย้าย · เก็บเป็นเที่ยงวันเวลาไทย (`T05:00Z`)
+- ข้อความเดียวกันที่มีแล้วใน SKU นั้น = ข้าม · ย้ายแล้ว `UPDATE items SET remark=NULL, update_note=NULL` · log `NOTES_MIGRATE {skus, added, sample ≤300 ค่าเดิม}`
+- DB ทดสอบ (backup 10 ก.ย.): **1,009 SKU → 1,231 หมายเหตุ** ใช้ 0.3 วินาที · ข้อความส่วนมากเป็นข้อมูลอ้างอิง (`1Box=60Tab`, `old IN000000351`) ไม่ใช่การตัดสินใจ — เจ้าของสั่งย้ายทั้งหมดเอง
+- **หมายเหตุที่ใช้คิดสถานะ (`it.nt`) = id มากสุดที่ไม่ใช่ `migrate`** (ไม่มีเลยค่อยใช้ migrate) → ชีทนำเข้าใหม่ไม่ทับการยกเว้นที่ทีมตั้งไว้ (มีเทสต์)
+- หน้าเว็บ: ช่อง หมายเหตุ/หมายเหตุการอัปเดต **ถอดออกจากการ์ดข้อมูลหลัก + กล่อง "แก้ค่าหลายตัว"** (ถ้าปล่อยไว้ คนพิมพ์แล้วจะถูกย้ายไปเป็นชื่อ "ชีทเดิม") · บรรทัด "หมายเหตุชีท" ในการ์ดสต็อกถอดออก · CSV เปลี่ยนเป็น `Team note (latest)` / `by/date` / `exemption until` · TEAM_FIELDS ฝั่ง API **ยังรับ** remark/update_note (เผื่อของเก่า) แต่จะถูกย้ายรอบโหลดถัดไป
+- รายการหมายเหตุในการ์ดเรียงตาม `created_at` · ป้าย `📥 ย้ายจากชีท` · ป้าย "ใช้อยู่" = แถวที่เป็น `it.nt`
+
+### ⏰ วันหมดอายุของการยกเว้น
+- `sku_notes.until` (YYYY-MM-DD · `ALTER TABLE ADD COLUMN` ใน `ensureNotesTable` กลืน error ซ้ำ) · POST รับ `until` เฉพาะ OK/HOLD (status อื่น = null) · ต้อง ≥ วันนี้เวลาไทย (`thTodayISO()` UTC+7) · ว่าง = ไม่หมดอายุ
+- หน้าเว็บ `NOTE_UNTIL`: **สิ้นเดือนนี้ (ตั้งต้น)** · สิ้นเดือนหน้า · 7 วัน · 30 วัน · เลือกวันเอง · ไม่หมดอายุ (`noteUntilISO()`) · ช่องเปิดเฉพาะตอนเลือก ✅/⛔
+- หมดอายุ (until < วันนี้): `/api/items` ใส่ `nt.expired` และถ้า manual_status ยังเป็นค่าของหมายเหตุ → **`UPDATE sku_settings SET manual_status=NULL` จริง** + log `SKU_NOTE_EXPIRED` + ส่ง manual_status null · `teamOvrOf()` เช็ค until ซ้ำฝั่งเบราว์เซอร์ (เปิดค้างข้ามคืน) · การ์ดหมายเหตุโชว์กล่องเหลือง "หมดอายุเมื่อ …"
+- ข้อความ `untilTxt()` = "ใช้ถึง 9 ต.ค. 69 (อีก 7 วัน)" — **ชื่อ `daysUntil` มีอยู่แล้ว (โปรพิเศษ) จึงใช้ `noteDaysLeft`** (`node --check` จับชื่อซ้ำระดับ function declaration ได้รอบนี้)
+
+### ✎ การ์ด/ตัวกรอง "ทีมยกเว้นอยู่"
+- ภาพรวม: kpi แรก `data-go="teamOvr=1"` = จำนวน `teamOvrOf(it)` · ระบบว่าวิกฤต/ใกล้หมด (`r.ovr`) · หมดอายุใน 7 วัน · ไม่มีวันหมดอายุ — กดแล้วไปรายการ SKU ที่กรอง
+- `S.f.teamOvr` ใน `filtered()` · checkbox `#fTeamOvr` ในตัวกรองเพิ่มเติมของรายการ SKU · ป้าย × ในภาพรวม · นับใน `skuAdvCount`/`dashAdvCount`
+
+### 🎯 ความแม่น AI ของ Lumie
+- ฝั่ง ml (`Demand_Planning\ml`): `run_all.py` เขียน **`bt_final.company`** หลัง run_backtest และเรียก `export_backtest_detail.py --company <DP_COMPANY|SLC>` ท้ายรอบเอง (ล้มได้ ไม่ทำให้ run_all ล้ม) · `export_backtest_detail.py`: ไม่ใส่ `--out` → SLC = `backtest_detail.json` · อื่น = **`backtest_detail_<company ตัวเล็ก>.json`** · ถ้า `--company` ไม่ตรง `bt_final.company` → ปฏิเสธ (ต้อง `--force`) กันผล Lumie ไปติดป้าย SLC
+- ฝั่ง dp: `loadBtCo(co)` (SLC = `loadBtDetail()` เดิม) · เช็ค content-type + `_meta.company` ต้องตรง · ไม่มีไฟล์ = "ยังไม่มีผลทดสอบย้อนหลังของ Lumie — รัน run_all.py" · Lumie มีป้าย **ประวัติสั้น** (ข้อมูล Lumie เริ่ม มิ.ย. 2569 — backtest 7 รอบส่วนใหญ่เป็นช่วงที่ยังไม่มีการใช้ อย่าตีความตัวเลขเกินจริง)
+- `loadBtDetail()` เปลี่ยนเป็นเก็บ promise (`BT.p`) — เรียกซ้อนแล้วรอผลเดียวกัน (เดิมคืน null ระหว่างโหลด)
+- **Claude รันโมเดลแทนเจ้าของไม่ได้** (ไม่มี shell บนเครื่อง และห้ามเอาข้อมูลออกนอกเครื่อง) → เจ้าของรันเอง: pull_from_dp Lumie → ตั้ง env → run_all (คำสั่งอยู่ในคู่มือ #gdaily) · ครั้งถัดไปบอท AURA `monthly_forecast.py` ทำให้เองทุกเดือน (run_all ส่งออกให้แล้ว)
+
+### 🧪 เทสต์ (3 ต.ค. 2569 · local-server 8798 · DB จาก backup)
+API 19 (ย้ายครบ + DB ว่าง · วันที่ 22-6-26 → 2026-06-22 · รันซ้ำไม่ซ้ำ · ชีทใส่ข้อความเดิมกลับ = ไม่เพิ่ม + ล้างอีก · log · until อดีต 400 · ชื่อสงวน 400 · until วันนี้ผ่าน · ชีทใหม่ไม่ทับหมายเหตุทีม · หมดอายุ → manual null ทั้ง response/DB + log · HOLD ไม่มี until · PLAN ไม่เก็บ until) · UI 13 (kpi · กดแล้วกรอง 1 แถว + checkbox · ป้ายย้ายจากชีท/ใช้อยู่ · ช่อง until ปิด/เปิด/เลือกวันเอง · บันทึก 7 วัน → สรุปขึ้น "อีก 7 วัน" · คำแนะนำในการ์ดข้อมูลหลัก · Lumie 93% + ประวัติสั้น จากไฟล์ทดสอบ · Lumie ที่ไม่อยู่ในชุด · คู่มือ) · smoke 17 หน้า error 0 · `export_backtest_detail.py` ทดสอบด้วย pkl ปลอม (Lumie → `_lumie.json` · สั่ง SLC ตอน marker เป็น Lumie → ปฏิเสธ exit 1)
+
+### ไฟล์ที่แก้
+dp: `src/index.js` · `public/js/app.js` · `public/sw.js` (dp-v48) · CLAUDE.md · SKILL.md · ml: `run_all.py` · `export_backtest_detail.py` · CLAUDE.md · SKILL.md — ปิด/เปิด Start-Dashboard ใหม่ (แก้ src/)

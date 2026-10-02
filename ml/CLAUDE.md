@@ -440,3 +440,13 @@ python push_to_dp.py --pin 111111 --company Lumie --month YYYY-MM
 - **เทสต์**: `python tests\test_monthly_forecast.py` — 18 ข้อ · จำลอง pull/run_all/push ด้วยสคริปต์ปลอมในโฟลเดอร์ชั่วคราว + dp ปลอม (HTTP server ในเครื่อง) · ตรวจ min-day / ไม่มี PIN / ลำดับ / env / --month / เดือนเก่าไม่ push / marker กันซ้ำ+ทำเฉพาะที่ล้ม / --force / metrics เฉพาะ SLC / PIN จาก config / --dry / ไม่มี PIN hardcode
 - **ยังไม่เคยรันจริงบนเครื่องเจ้าของ** — รอบแรกคือ **2 ต.ค. 2569** · ทดสอบล่วงหน้าได้ด้วย `python monthly_forecast.py --force --dry` (รันโมเดลจริง ~นาที ไม่ส่ง) · ถ้ารอบแรกล้ม ดู `logs/forecast_monthly.log` แล้วไล่ตามข้อความ (ส่วนใหญ่จะเป็น "dp ยังไม่มีข้อมูลเดือนที่เพิ่งปิด" = dp Stock Sync ยังไม่ได้ส่งเดือนใหม่ → รอวันถัดไป)
 - **สิ่งที่ยังเป็นงานมือ**: `npx wrangler deploy` ใน dp หลังรอบเดือนใหม่ (ให้ metrics.json/backtest_detail.json ที่ฝังในเว็บอัปเดต — ผลใน D1 ขึ้นแล้วโดยไม่ต้อง deploy) · ถอยตัวคูณสาขา
+
+---
+
+## 🎯 3 ต.ค. 2569 — run_all ส่งออกผลทดสอบย้อนหลังรายสินค้าให้ dp เอง (ทุกบริษัท)
+เจ้าของอยากเห็น "ความแม่นของ AI" รายสินค้าของ **Lumie** ในหน้า SKU ของ dp (เดิมมีแค่ SLC)
+- `run_all.py`: หลังขั้น `run_backtest.py` เขียน **`bt_final.company`** (= env `DP_COMPANY` หรือ SLC) · จบทุกขั้นแล้วเรียก `export_backtest_detail.py --company <บริษัท>` เอง (ล้มได้ ไม่ทำให้ run_all ล้ม)
+- `export_backtest_detail.py`: ไม่ใส่ `--out` → SLC = `dp/public/data/backtest_detail.json` (เหมือนเดิม) · บริษัทอื่น = **`backtest_detail_<company ตัวเล็ก>.json`** (Lumie → `backtest_detail_lumie.json`) · `--company` ไม่ใส่ = อ่านจาก `bt_final.company` → `DP_COMPANY` → SLC · **ไม่ตรงกับ `bt_final.company` = ปฏิเสธ** (ต้อง `--force`) กันผล Lumie ไปทับไฟล์ SLC (bt_final.pkl เป็นไฟล์กลาง)
+- dp อ่านไฟล์นิ่งตรงๆ (รันในเครื่องแล้ว ไม่ต้อง deploy) · เช็ค `_meta.company` ต้องตรงบริษัท
+- บอท `monthly_forecast.py` ไม่ต้องแก้ — run_all ของแต่ละบริษัทส่งออกให้เอง (ขั้น 6 ของ SLC ที่เรียก export ซ้ำไม่เสียหาย)
+- ⚠️ Lumie ประวัติสั้น (มิ.ย. 2569 →) ผลทดสอบส่วนใหญ่เป็นเดือนที่ยังไม่มีการใช้ — dp ติดป้าย "ประวัติสั้น" ไว้แล้ว อย่าเอาไปอ้างเทียบกับ SLC
