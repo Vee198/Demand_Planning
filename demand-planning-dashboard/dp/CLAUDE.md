@@ -2148,3 +2148,20 @@ dp: `public/js/calc.js` · `src/index.js` · `public/js/app.js` · `public/index
 ข้อจำกัดที่บอกเจ้าของแล้ว: "N หัว + M Shot" ประมาณจากยอดรวมต่อสาขา — Odoo ไม่ได้แยก Shot ต่อหัว (ถ้าทีมใช้ lot/serial ต่อหัวจะทำได้แม่นกว่า) · สาขาจับคู่ด้วยรหัสใน [ ] ของ analytic = prefix location — ถ้าไม่ตรงจะขึ้น "มีของไม่มีเครื่อง" + "เบิกแต่ไม่พบเครื่อง" คู่กัน
 ทดสอบ: บอท `test_master_rho` 7 · `test_asset_sync` 6 · `test_master_branches` 5 ผ่าน · dp node:sqlite + Playwright: 20 เครื่อง/10 สาขา + EQUIPMENT 1 ตัว (ถูกกรอง) → เพดาน 40 หัว · per 0 + spare 3 → แนะนำ 0 (capped) · CPK 600 Shot เบิก 4,000 = 5 วัน → ด่วน · 1BK ไม่มีของ → มีเครื่องไม่มีหัว · XYZ ไม่มีเครื่อง → ดึงคืน · RHO 60,240 โชว์แยก · ค้นหาสาขาตุนพิมพ์ต่อเนื่อง focus ไม่หลุด · smoke 11 หน้า error 0
 ต้อง: **restart Start-Dashboard** (src/) · **ปิดแล้วเปิด RUN.bat ใหม่** (บอท) แล้วกด 🔄 ส่งทั้งหมดขึ้น dp อีกครั้ง
+
+## 📝 รอบ 8 ต.ค. 2569 (b) — Shot/หัว ตามที่เจ้าของกำหนด: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 — `APP_BUILD 2026-10-08b` · `sw dp-v56`
+
+เจ้าของ: "Volnewmer มี 3040 Shot ต่อหัว, Ulthera มี 2400 Shot ต่อหัว และ MPT มี 20800 Shot ต่อหัว คำนวณให้หน่อย"
+- `headRules[].shots` (ใหม่) = Shot/หัวที่เจ้าของกำหนด · ค่าตั้งต้น 3 กฎ: MPT (`Cartridge MPT` 20,800) · Ulthera (`Ulthera Tip` 2,400) · Volnewmer (`Volnewmer` 3,040) · machine = คำในชื่อ asset (`MPT` / `Ulthera` / `Volnewmer`) · profile `MEDICAL` · per 2 · spare 0
+- **ลำดับความสำคัญของ Shot/หัว**: ทีมใส่ขนาดบรรจุต่อ SKU (`pack_qty`, src team) > `rule.shots` (src **head**) > ตัวเลขในชื่อสินค้า (src name) — ทำใน **`packOf()`** ตัวเดียว → ทุกที่ที่แปลงเป็น "หัว" (ป้ายหน่วยใน drawer, ≈ N หัว ใต้แนะนำสั่ง, หน้า 🔧) ใช้เลขเดียวกัน · `uomChip` บอก "ตามตาราง 🔧 หัว · เครื่อง (ชื่อสินค้าเขียน …)"
+- **ชื่อใน Odoo ขัดกับที่เจ้าของบอก**: MPT ชื่อเขียน 20,080 · `VOLNEWMER F Tip` 4,040 · `VOLNEWMER I Tip` 6,040 (V/S Tip = 3,040 ตรง) → ใช้ของเจ้าของ แล้วโชว์ "ชื่อเขียน N" ในตาราง SKU หน้า 🔧 · ถ้า F/I Tip ไม่ใช่ 3,040 จริง ให้ใส่ขนาดบรรจุต่อ SKU ทับ
+- `headRuleOf` จับเฉพาะ SKU ที่ **UoM = Shot** (กัน VOLNEWMER Coupling gel / Return Pad ที่ UoM pc)
+- กฎที่บันทึกไว้ก่อนหน้า (ไม่มี `headRulesV`) → `allHeadRules()` เติม shots + กฎ Ulthera/Volnewmer จากค่าตั้งต้นให้ในเบราว์เซอร์ (memo ต่อ object S.global ให้ rule เดิม `===`) · กด 💾 แล้วบันทึก `headRulesV: 2` · **`headRulesV` ห้ามใส่ใน DEFAULT_SETTINGS** (server merge ค่าตั้งต้นทับ → การเติมจะไม่ทำงาน)
+- ตารางกฎมีคอลัมน์ "Shot/หัว" (ว่าง = อ่านจากชื่อ)
+- ทดสอบ: กฎเก่า MPT-only ใน DB → เติม Ulthera/Volnewmer + MPT 20,800 ✓ · Coupling gel ไม่ถูกจับ ✓ · 15 SKU หัว (7 MPT · 5 Ulthera · 4 Volnewmer — INACTIVE ไม่โชว์) · error 0
+- **ไม่แตะ src/ และบอท** → แค่ Ctrl+F5 (ไม่ต้อง restart)
+
+## 📝 รอบ 8 ต.ค. 2569 (c) — MPT = 20,080 Shot/หัว (แก้จาก 20,800) — `APP_BUILD 2026-10-08c` · `sw dp-v57`
+- เจ้าของ: "ขอโทษ MPT คือ ชื่อเขียน 20,080" → 20,800 ในรอบ (b) พิมพ์ผิด · **MPT = 20,080 ตรงกับชื่อสินค้าใน Odoo** (ป้าย "ชื่อเขียน …" ไม่ขึ้นที่ MPT แล้ว — เหลือแค่ VOLNEWMER F/I Tip)
+- `DEFAULT_SETTINGS.headRules` MPT `shots: 20080` · `allHeadRules()` V3: กฎที่บันทึกไว้เป็น 20,800 → แก้เป็น 20,080 ในเบราว์เซอร์เอง · กด 💾 บันทึก `headRulesV: 3`
+- ค่าตอนนี้: **MPT 20,080 · Ulthera 2,400 · Volnewmer 3,040** · ไม่แตะ src/บอท → Ctrl+F5 พอ

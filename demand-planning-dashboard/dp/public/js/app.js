@@ -8,7 +8,7 @@ import { SC_MODELS, SC_LBL, SC_SHORT, SC_WINDOW, SC_MARGIN, SC_SKU_MARGIN, SC_SK
 
 // เวอร์ชันของโค้ดหน้าเว็บ — โชว์ที่แถบซ้ายล่างและหน้า "ตั้งค่า" เพื่อเช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหนอยู่
 // (8 ก.ย. 2569: เคยเจอเบราว์เซอร์แคช app.js เก่าไว้ ทำให้ดูเหมือนโค้ดใหม่ไม่ทำงาน)
-const APP_BUILD = '2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
+const APP_BUILD = '2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -145,6 +145,9 @@ function packOf(it) {
   const q = +it.pack_qty;
   if (q > 0) return { qty: q, label: String(it.pack_label || '').trim() || 'หน่วย', src: 'team' };
   const g = readPackFromName(it.name, it.uom);
+  // 🔧 Shot/หัว ที่เจ้าของกำหนด (8 ต.ค. 2569: MPT 20,080 · Ulthera 2,400 · Volnewmer 3,040) มาก่อนตัวเลขในชื่อสินค้า — ทีมใส่ทับต่อ SKU ยังชนะ
+  const hr = headRuleOf(it);
+  if (hr && +hr.shots > 0) return { qty: +hr.shots, label: 'หัว', unit: 'shot', src: 'head', usable: true, nameQty: g ? g.qty : null };
   if (!g) {
     const u = uomInfo(it.uom);
     if (u.packOf) return { qty: 1, label: 'แพ็ค', pcsPerPack: u.packOf, src: 'uom' };
@@ -169,7 +172,7 @@ function uomChip(it) {
   const u = uomInfo(it.uom), p = packOf(it);
   const packTxt = !p ? '' : p.src === 'uom' ? `1 แพ็ค = ${fmt(p.pcsPerPack)} ชิ้น`
     : `1 ${p.label} = ${fmt(p.qty)} ${esc(p.unit || it.uom)}`;
-  const why = p && p.src === 'team' ? 'ทีมกรอกเอง' : p && p.src === 'name' ? (p.usable ? 'อ่านจากชื่อสินค้า' : 'อ่านจากชื่อสินค้า — หน่วยไม่ตรงกับที่ระบบนับ จึงใช้เป็นข้อมูลเฉยๆ ไม่เอาไปหาร') : '';
+  const why = p && p.src === 'team' ? 'ทีมกรอกเอง' : p && p.src === 'head' ? `ตามตาราง 🔧 หัว · เครื่อง${p.nameQty && p.nameQty !== p.qty ? ` (ชื่อสินค้าเขียน ${fmt(p.nameQty)})` : ''}` : p && p.src === 'name' ? (p.usable ? 'อ่านจากชื่อสินค้า' : 'อ่านจากชื่อสินค้า — หน่วยไม่ตรงกับที่ระบบนับ จึงใช้เป็นข้อมูลเฉยๆ ไม่เอาไปหาร') : '';
   return `<span title="หน่วยที่ระบบใช้นับทุกตัวเลขในหน้านี้${u.label ? ' — ' + u.label : ''}">นับเป็น <b>${esc(u.raw || '–')}</b>${u.label ? ` <span style="opacity:.8">(${esc(u.label.split(' —')[0])})</span>` : ''}</span>${packTxt ? ` · <span title="${esc(why)}">${packTxt}${p.src !== 'team' ? ' <span style="opacity:.7">(จากชื่อ)</span>' : ''}</span>` : ''}`;
 }
 // เปิดช่องให้ตรวจสอบจากคอนโซลเบราว์เซอร์และจาก Playwright ได้ (app.js เป็น ES module ตัวแปรจึงไม่หลุดออก window เอง)
@@ -1958,8 +1961,28 @@ function renderHoardCard(it, r, stock, br) {
 //   ยังไม่มีข้อมูลเครื่อง (บอทรุ่นเก่า) = ไม่คุม · ปิดได้ที่หน้า 🔧 หัว · เครื่อง (S.global.headCap = false)
 const HDR = { co: null, show: '' };
 const lcs = v => String(v || '').toLowerCase();
-const headRules = () => (Array.isArray(S.global?.headRules) ? S.global.headRules : []).filter(r => r && String(r.head || '').trim() && String(r.machine || '').trim());
+// กฎที่บันทึกไว้ก่อน 7 ต.ค. (headRulesV < 2) ยังไม่มี shots / Ulthera / Volnewmer → เติมจากค่าตั้งต้นให้ (ยังไม่บันทึกจนกด 💾)
+//   จำผลไว้ต่อ object S.global เพื่อให้ rule ตัวเดิม (เทียบ ===) ทั้งรอบ
+let _hrMemo = { g: null, list: [] };
+function allHeadRules() {
+  const g = S.global || {};
+  if (_hrMemo.g === g) return _hrMemo.list;
+  let list = (Array.isArray(g.headRules) ? g.headRules : DEFAULT_SETTINGS.headRules).map(r => ({ ...r }));
+  if ((+g.headRulesV || 0) < 2) {
+    for (const d of DEFAULT_SETTINGS.headRules) {
+      const ex = list.find(r => lcs(r.head).trim() === lcs(d.head).trim() && (r.co || '') === (d.co || ''));
+      if (!ex) list.push({ ...d });
+      else if (!(+ex.shots > 0)) ex.shots = d.shots;
+    }
+  }
+  // V3 (8 ต.ค.): เจ้าของแก้ MPT จาก 20,800 (พิมพ์ผิด) เป็น 20,080 — กฎที่บันทึก 20,800 ไว้ก่อนหน้า แก้ให้เอง
+  if ((+g.headRulesV || 0) < 3) for (const r of list) if (lcs(r.head).includes('mpt') && +r.shots === 20800) r.shots = 20080;
+  _hrMemo = { g, list };
+  return list;
+}
+const headRules = () => allHeadRules().filter(r => r && String(r.head || '').trim() && String(r.machine || '').trim());
 function headRuleOf(it) {
+  if (lcs(it.uom).trim() !== 'shot') return null;   // หัว = สินค้าที่นับเป็น Shot เท่านั้น (กัน Coupling gel / Return Pad ที่ชื่อมี VOLNEWMER)
   const co = it.company || 'SLC', n = lcs(it.name);
   return headRules().find(r => (!r.co || r.co === co) && n.includes(lcs(r.head).trim())) || null;
 }
@@ -2050,7 +2073,7 @@ function renderHeadCard(it, r, stock, br) {
 /** หน้า 🔧 หัว · เครื่อง */
 function viewHeads(el) {
   if (!HDR.co || !companies().includes(HDR.co)) HDR.co = S.f.co !== 'ALL' && companies().includes(S.f.co) ? S.f.co : (companies()[0] || 'SLC');
-  const co = HDR.co, rules = Array.isArray(S.global?.headRules) ? S.global.headRules : [];
+  const co = HDR.co, rules = allHeadRules();
   const list = S.rows.filter(x => (x.it.company || 'SLC') === co && x.r.head);
   const data = HD.data[co];
   const brRows = [];
@@ -2070,6 +2093,7 @@ function viewHeads(el) {
     <td><input data-f="machine" value="${esc(r.machine || '')}" placeholder="เช่น MPT" ${ed ? '' : 'disabled'}></td>
     <td><input data-f="profile" value="${esc(r.profile || '')}" placeholder="(ว่าง = ทุก Profile)" ${ed ? '' : 'disabled'}></td>
     <td><input data-f="head" value="${esc(r.head || '')}" placeholder="เช่น Cartridge MPT" ${ed ? '' : 'disabled'}></td>
+    <td><input data-f="shots" type="number" min="0" step="1" value="${esc(r.shots ?? '')}" placeholder="จากชื่อ" style="width:90px" ${ed ? '' : 'disabled'}></td>
     <td><input data-f="per" type="number" min="0" step="1" value="${esc(r.per ?? 2)}" style="width:70px" ${ed ? '' : 'disabled'}></td>
     <td><input data-f="spare" type="number" min="0" step="1" value="${esc(r.spare ?? 0)}" style="width:70px" ${ed ? '' : 'disabled'}></td>
     <td class="num">${(() => { const ms = machinesOf(r, r.co || co); return `<b>${fmt(ms.length)}</b> <span class="muted small">/ ${fmt(new Set(ms.map(a => a.branch).filter(Boolean)).size)} สาขา</span>`; })()}</td>
@@ -2088,8 +2112,8 @@ function viewHeads(el) {
   </div>
 
   <div class="card" style="margin-top:12px"><h3>🔗 จับคู่เครื่อง ↔ หัว <span class="small muted">(คำค้นไม่สนตัวพิมพ์ · หัว = คำในชื่อ SKU · เครื่อง = คำในชื่อ Asset)</span></h3>
-    <div class="tbl-wrap"><table class="small" id="hrRules"><thead><tr><th>บริษัท</th><th>คำในชื่อเครื่อง</th><th title="กรองเพิ่มด้วย Asset Profile เช่น MEDICAL — กันอุปกรณ์เสริมที่ชื่อคล้ายกัน">Profile มีคำว่า</th><th>คำในชื่อหัว (SKU)</th><th class="num" title="ต่อเครื่อง ต่อ SKU (ต่อ Depth) · 2 = ใช้อยู่ 1 + สำรอง 1">หัว/เครื่อง</th><th class="num" title="หัวสำรองที่คลังเพิ่มจากเพดาน (ต่อ SKU)">สำรองคลัง</th><th class="num">เครื่องที่พบ</th><th class="num">SKU</th><th></th></tr></thead>
-    <tbody>${rules.map(ruleRow).join('') || `<tr><td colspan="9" class="muted">ยังไม่มีกฎ</td></tr>`}</tbody></table></div>
+    <div class="tbl-wrap"><table class="small" id="hrRules"><thead><tr><th>บริษัท</th><th>คำในชื่อเครื่อง</th><th title="กรองเพิ่มด้วย Asset Profile เช่น MEDICAL — กันอุปกรณ์เสริมที่ชื่อคล้ายกัน">Profile มีคำว่า</th><th>คำในชื่อหัว (SKU)</th><th class="num" title="ว่าง = อ่านจากชื่อสินค้า · ทีมใส่ขนาดบรรจุต่อ SKU ทับได้">Shot/หัว</th><th class="num" title="ต่อเครื่อง ต่อ SKU (ต่อ Depth) · 2 = ใช้อยู่ 1 + สำรอง 1">หัว/เครื่อง</th><th class="num" title="หัวสำรองที่คลังเพิ่มจากเพดาน (ต่อ SKU)">สำรองคลัง</th><th class="num">เครื่องที่พบ</th><th class="num">SKU</th><th></th></tr></thead>
+    <tbody>${rules.map(ruleRow).join('') || `<tr><td colspan="10" class="muted">ยังไม่มีกฎ</td></tr>`}</tbody></table></div>
     ${ed ? `<div class="toolbar" style="margin-top:8px"><button class="btn btn-ghost btn-sm" id="hrAdd">＋ เพิ่มเครื่อง</button><button class="btn btn-primary btn-sm" id="hrSave">💾 บันทึก</button>
       <label class="chk small"><input type="checkbox" id="hrCap" ${S.global?.headCap !== false ? 'checked' : ''}> คุม "แนะนำสั่ง" ไม่ให้เกินจำนวนเครื่อง × หัว/เครื่อง (ปัดเป็นหัวเต็ม)</label></div>` : ''}
     <details style="margin-top:8px"><summary class="small">ดูรายการเครื่อง Running ของ ${esc(COMPANY_LBL[co] || co)} (${fmt(coAssets.length)})</summary>
@@ -2101,7 +2125,7 @@ function viewHeads(el) {
     <th>SKU / ชื่อ</th><th class="num">Shot/หัว</th><th class="num">เครื่อง</th><th class="num" title="เครื่อง × หัว/เครื่อง + สำรองคลัง">เพดาน (หัว)</th><th class="num" title="ของทุกที่ (คลัง + สาขา) + PO ค้าง">มีอยู่ ≈ หัว</th><th class="num">ใช้/เดือน</th><th class="num">แนะนำ (สูตรเดิม)</th><th class="num">แนะนำ (หัว)</th></tr></thead><tbody>
     ${list.sort((a, b) => (b.r.head.capped - a.r.head.capped) || (b.r.avg - a.r.avg)).map(x => { const h = x.r.head; return `<tr class="row" data-key="${x.it.company || 'SLC'}|${x.it.whs}|${x.it.code}">
       <td class="name"><b>${esc(x.it.code)}</b> ${chip(x.r.level)}<br><span class="small muted">${esc(x.it.name)}</span></td>
-      <td class="num">${h.spH ? fmt(h.spH) : '<span class="bad" title="ใส่ขนาดบรรจุของ SKU">?</span>'}</td><td class="num">${fmt(h.machines)}</td>
+      <td class="num">${h.spH ? fmt(h.spH) : '<span class="bad" title="ใส่ขนาดบรรจุของ SKU">?</span>'}${(() => { const p = packOf(x.it); return p?.src === 'head' && p.nameQty && p.nameQty !== p.qty ? `<div class="small warn" title="ใช้ตัวเลขในตาราง (เจ้าของกำหนด) แทนชื่อสินค้า · ถ้า Tip นี้ไม่เท่ากับตัวอื่น ใส่ขนาดบรรจุต่อ SKU ทับได้">ชื่อเขียน ${fmt(p.nameQty)}</div>` : p?.src === 'team' ? '<div class="small muted">ทีมใส่เอง</div>' : ''; })()}</td><td class="num">${fmt(h.machines)}</td>
       <td class="num">${h.machines ? fmt(h.capHeads) : '–'}</td><td class="num">${h.holdHeads === null ? '–' : fmt(h.holdHeads, 1)}</td><td class="num">${fmt(x.r.avg, 0)}</td>
       <td class="num">${h.from !== null ? fmt(h.from) : fmt(x.r.suggestQty)}</td>
       <td class="num">${h.buyHeads !== null ? `<b>${fmt(h.buyHeads)}</b> หัว${h.capped ? ` <span class="tag tag-warn" title="อยากได้ ${fmt(h.wantHeads)} หัว แต่เกินเพดาน">ตัดจาก ${fmt(h.wantHeads)}</span>` : ''}` : '<span class="muted">–</span>'}</td></tr>`; }).join('') || `<tr><td colspan="8" class="muted">ไม่มี SKU ที่ชื่อตรงกับคำในชื่อหัว</td></tr>`}
@@ -2123,14 +2147,14 @@ function viewHeads(el) {
   if (ed) {
     const readRules = () => $$('#hrRules tbody tr[data-i]', el).map(tr => {
       const g = f => $(`[data-f="${f}"]`, tr).value.trim();
-      return { co: g('co'), machine: g('machine'), profile: g('profile'), head: g('head'), per: Math.max(0, +g('per') || 0), spare: Math.max(0, +g('spare') || 0) };
+      return { co: g('co'), machine: g('machine'), profile: g('profile'), head: g('head'), shots: +g('shots') > 0 ? +g('shots') : null, per: Math.max(0, +g('per') || 0), spare: Math.max(0, +g('spare') || 0) };
     });
-    const tmp = rs => { S.global = { ...S.global, headRules: rs }; viewHeads(el); };
-    $('#hrAdd', el).onclick = () => tmp([...readRules(), { co, machine: '', profile: '', head: '', per: 2, spare: 0 }]);
+    const tmp = rs => { S.global = { ...S.global, headRules: rs, headRulesV: 3 }; viewHeads(el); };
+    $('#hrAdd', el).onclick = () => tmp([...readRules(), { co, machine: '', profile: '', head: '', shots: null, per: 2, spare: 0 }]);
     $$('[data-del]', el).forEach(b => b.onclick = () => { const rs = readRules(); rs.splice(+b.dataset.del, 1); tmp(rs); });
     $('#hrSave', el).onclick = async () => {
       const rs = readRules().filter(r => r.machine && r.head);
-      try { const r = await api('/api/settings', { method: 'PUT', body: { headRules: rs, headCap: $('#hrCap', el).checked } }); S.global = r.global; recompute(); toast('บันทึกแล้ว ✓ คำนวณแนะนำสั่งใหม่'); viewHeads(el); }
+      try { const r = await api('/api/settings', { method: 'PUT', body: { headRules: rs, headRulesV: 3, headCap: $('#hrCap', el).checked } }); S.global = r.global; recompute(); toast('บันทึกแล้ว ✓ คำนวณแนะนำสั่งใหม่'); viewHeads(el); }
       catch (e) { toast('บันทึกไม่สำเร็จ: ' + e.message, 4000); }
     };
   }

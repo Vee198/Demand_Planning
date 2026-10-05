@@ -550,3 +550,8 @@ dropdown `#prAuto` "Auto PO + ทั่วไป / เฉพาะ non-Auto PO /
 - **RHO**: บอท `master_sync.exclude_locations` (ค่าตั้งต้น `EKW-CNI/RHO`) → `soh_rho` ไม่อยู่ใน soh_* · dp `items.soh_rho` โชว์ "🚫 รอคืน Supplier" อย่างเดียว ไม่เข้าสูตร
 - **หัว · เครื่อง**: บอท `asset_sync.py` (account.asset state=open → branch จาก [รหัส] ของ analytic) → `POST /api/import/assets` → `/api/items.assets` · กฎ `S.global.headRules` {co, machine, profile, head, per, spare} แก้ที่ `#/heads` · `applyHeadCap` หลัง applyTeamOvr: ปัดเป็นหัวเต็ม + ไม่เกิน (เครื่อง × per + spare) × spH − (sohAll + PO) · spH = packOf (ชื่อ "Volume: N SH" / ช่องขนาดบรรจุ) · ไม่เปลี่ยนสี/Status · `headBranchRows` สถานะต่อสาขา none/urgent/soon/nomachine/usenomachine · drawer `headCallout` + `#drHead`
 - ต้อง restart Start-Dashboard + เปิด RUN.bat ใหม่ แล้วกด 🔄 ส่งทั้งหมดขึ้น dp
+
+## 8 ต.ค. 2569 (b) — Shot/หัว: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040
+- `headRules[].shots` → `packOf()` src `head` (ลำดับ: ทีมใส่ต่อ SKU > rule.shots > ชื่อสินค้า) · ค่าตั้งต้น 3 กฎ MPT/Ulthera/Volnewmer · หัว = UoM Shot เท่านั้น
+- ชื่อ Odoo ขัด (MPT 20,080 · VOLNEWMER F 4,040 · I 6,040) → ใช้ของเจ้าของ + โชว์ "ชื่อเขียน N" · กฎเก่าไม่มี headRulesV → `allHeadRules()` เติมให้ (ห้ามใส่ headRulesV ใน DEFAULT_SETTINGS)
+- (8 ต.ค. c) **MPT = 20,080** (ตรงชื่อ Odoo — 20,800 เคยพิมพ์ผิด) · `allHeadRules` V3 แก้กฎเก่า 20,800 → 20,080 · บันทึก `headRulesV: 3`
