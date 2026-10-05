@@ -544,3 +544,9 @@ dropdown `#prAuto` "Auto PO + ทั่วไป / เฉพาะ non-Auto PO /
 - เพิ่ม manual status `PO_LATE` ("⏰ PO ค้าง ของไม่เข้าตามกำหนด") ไว้คู่กับ PLAN/WAIT_PO/OK/HOLD — ป้ายแดง **ไม่เปลี่ยนสี level/suggestQty** (ตั้งใจไม่ใช้คำว่า "วิกฤต" เพราะวิกฤต = สต็อกใกล้หมด คนละความหมายกับของไม่เข้า)
 - แก้ 4 ที่: `NOTE_ST`/ลิสต์ status (app.js ทุกจุดที่มี `'WAIT_PO'` ใน array) · `statusTag` cls · `src/index.js NOTE_STATUS` · `calc.js STATUS_LABEL` · ต้อง restart Start-Dashboard เพราะแตะ src/
 - bump `APP_BUILD` + `sw.js VERSION` (dp-v54) ตามเดิม
+
+## 8 ต.ค. 2569 — 🔧 หัว · เครื่อง · 🚫 RHO · 🔍 ค้นหาสาขาตุน
+- **ค้นหาสาขาตุน**: ต้นเหตุ = `$('#hdClearBr').onclick` บนปุ่มที่ไม่มี → throw → focus หลุด + โหลดสต็อกรายสาขาไม่เคยเริ่ม · guard แล้ว + viewHoard คืน focus/caret เองทุกครั้ง · **ปุ่มที่มีแบบมีเงื่อนไขต้องเช็ค null เสมอ**
+- **RHO**: บอท `master_sync.exclude_locations` (ค่าตั้งต้น `EKW-CNI/RHO`) → `soh_rho` ไม่อยู่ใน soh_* · dp `items.soh_rho` โชว์ "🚫 รอคืน Supplier" อย่างเดียว ไม่เข้าสูตร
+- **หัว · เครื่อง**: บอท `asset_sync.py` (account.asset state=open → branch จาก [รหัส] ของ analytic) → `POST /api/import/assets` → `/api/items.assets` · กฎ `S.global.headRules` {co, machine, profile, head, per, spare} แก้ที่ `#/heads` · `applyHeadCap` หลัง applyTeamOvr: ปัดเป็นหัวเต็ม + ไม่เกิน (เครื่อง × per + spare) × spH − (sohAll + PO) · spH = packOf (ชื่อ "Volume: N SH" / ช่องขนาดบรรจุ) · ไม่เปลี่ยนสี/Status · `headBranchRows` สถานะต่อสาขา none/urgent/soon/nomachine/usenomachine · drawer `headCallout` + `#drHead`
+- ต้อง restart Start-Dashboard + เปิด RUN.bat ใหม่ แล้วกด 🔄 ส่งทั้งหมดขึ้น dp

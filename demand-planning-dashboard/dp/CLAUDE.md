@@ -2117,3 +2117,34 @@ dp: `public/js/calc.js` · `src/index.js` · `public/js/app.js` · `public/index
 - **ไม่เปลี่ยนสี level / suggestQty** (เหมือน PLAN/WAIT_PO — ไม่อยู่ใน `NOTE_OVR`) · ไม่มีวันหมดอายุ (until ใช้เฉพาะ OK/HOLD) · กลับไประบบ = หมายเหตุ status "↩ กลับไปใช้ status ตามระบบ"
 - `src/index.js` `NOTE_STATUS` เพิ่ม `PO_LATE` (ต้อง **restart Start-Dashboard**) · `calc.js STATUS_LABEL.PO_LATE` · ปุ่มลัดหมายเหตุใหม่ "Supplier เลื่อนส่ง / PO ค้าง" · หน้าคู่มือ g3 อธิบายสถานะนี้
 - ที่ยัง**ไม่ทำ** (เสนอได้ถ้าเจ้าของขอ): ให้ระบบขึ้น PO_LATE เองอัตโนมัติเมื่อ `poDueInfo().late` — ตอนนี้ตัวกรอง "⏰ PO เกินกำหนด" ทำหน้าที่ตรวจอัตโนมัติอยู่แล้ว PO_LATE เป็นการ "ยืนยันโดยคนว่าตามแล้ว/ของไม่เข้าจริง"
+
+## 📝 รอบ 8 ต.ค. 2569 — 🔧 หัว · เครื่อง · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 แก้ค้นหาหน้าสาขาตุน — `APP_BUILD 2026-10-08a` · `sw dp-v55`
+
+เจ้าของ (อ่าน CLAUDE.md/SKILL.md ก่อนตามที่สั่ง): (2) แท็บสาขาตุนพิมพ์ค้นหาไม่ต่อเนื่อง (3) ของที่ซื้อเป็น "หัว" แต่ใช้/แพลนเป็น Shot (Ulthera, Volnewmer, MPT) — usage สาขาเป็น Shot จริงแต่หัวไม่พอ (4) EKW-CNI/RHO = ของไม่มีคุณภาพรอคืน Sub ไม่ต้องนับใน SOH (5) เครื่องอยู่สาขาไหน ดู Accounting › Assets เฉพาะ Running — MPT ทีม Operation จะ stock 27 สาขาแต่มีเครื่อง 20 = ไม่ควรซื้อ 27 หัว · สาขาที่มีเครื่องเหลือ 600 Shot = รีบสั่ง
+คำตอบเจ้าของ (6 ต.ค.): จับคู่ด้วย**ตารางตั้งค่าใน dp** · เป้า **1 ใช้อยู่ + 1 สำรอง** ต่อเครื่องต่อ Depth · Shot/หัว **อ่านจากชื่อสินค้า** (MPT = 20,080 ตามชื่อ Odoo — เจ้าของพิมพ์ 20800) · RHO **ไม่นับ + โชว์แยก**
+
+### 🔍 ค้นหาหน้าสาขาตุน (ต้นเหตุจริงไม่ใช่การวาดใหม่)
+- `$('#hdClearBr', el).onclick` ไม่เช็ค null (ปุ่มมีเฉพาะตอนเลือกสาขา) → **throw ทุกครั้งที่วาดหน้า** → handler พิมพ์ (ที่เรียก viewHoard แล้วค่อยคืน focus) ล้มกลางทาง focus หลุด · บรรทัดหลังจากนั้น (เรียงหัวตาราง/กดแถว/`loadBrStock`) ไม่ทำงาน → คอลัมน์ "สาขาที่ถือมากสุด" ค้าง "กำลังโหลด…" ตลอด (ตรงกับภาพเจ้าของ)
+- `bindSortTh($('#hdBrTbl'))` ตอนไม่มีตารางสาขา → error อีกตัว — ใส่ guard ทั้งคู่
+- viewHoard จำ focus/caret ของ `#hdQ` แล้วคืนหลังวาด**ทุกทาง** (รวมตอน async โหลดเสร็จ) · หน่วง 150 ms · ข้ามระหว่าง IME composition · loadBrStock ล้ม → จำ `{has:false, err}` ไม่ยิงซ้ำ
+- **บทเรียน: หน้าไหนผูก handler ต่อกันยาว ห้ามเรียก `$('#id').onclick` กับปุ่มที่มีแบบมีเงื่อนไข** — error ตัวเดียวทำให้ทุกอย่างหลังจากนั้นเงียบหาย
+
+### 🚫 EKW-CNI/RHO (ฝั่งบอท + dp)
+- บอท `master_sync.bucket_of(name, exclude)` → `soh_rho` (ตรงชื่อเต็มหรือ location ลูก · ไม่สนตัวพิมพ์/ช่องว่างรอบ /) · `config.yaml → master_sync.exclude_locations` (ไม่ใส่ = `EXCLUDE_LOCATIONS_DEFAULT ["EKW-CNI/RHO"]` · `[]` = ปิด) · ของจองใน RHO ไม่นับใน `reserved`
+- dp: `items.soh_rho` (FC_COLS + ODOO_COLS · replace ล้างเป็น NULL) · **ไม่อยู่ในสูตร calc.js** (sohMain/sohBranch ไม่รวม) · การ์ดสต็อกโชว์ "🚫 รอคืน Supplier" เมื่อ > 0
+- ยังไม่ทำ: lot ใน RHO ยังเข้า `sku_lots` (expiry ของบอทไม่ได้กรอง) → ตัวเลข "ใกล้หมดอายุ" อาจรวมของรอคืน — แก้ที่ `expiry.py` ถ้าเจ้าของขอ
+
+### 🔧 หัว · เครื่อง
+| ส่วน | รายละเอียด |
+|---|---|
+| บอท `odoo/asset_sync.py` (ใหม่) | `account.asset` (OCA account_asset_management · Odoo 16) `state = open` (= Running) ต่อบริษัท · `fields_get` หาฟิลด์ analytic (`analytic_distribution` เลือก % มากสุด → อ่านชื่อจาก `account.analytic.account` / `account_analytic_id` รุ่นเก่า) · `branch_of("[1BK] One Bangkok") = "1BK"` · `push_assets` → `POST /api/import/assets` ทีละบริษัท (รายการว่างก็ส่ง = ล้าง) · ต่อใน `_dp_run_all` หลัง Master (try แยก ล้มไม่กระทบชุดอื่น) · `config.yaml → asset_sync` |
+| dp `src/index.js` | ตาราง `assets` (PK company+code · `ensureAssetsTable` ไม่มี migration) · `POST /api/import/assets` (planner · ลบของบริษัทแล้วใส่ใหม่ · log `IMPORT assets`) · `/api/items` แนบ `assets[]` (ตารางเล็ก) |
+| `calc.js DEFAULT_SETTINGS` | `headCap: true` · `headRules: [{co:'SLC', machine:'MPT', profile:'MEDICAL', head:'Cartridge MPT', per:2, spare:0}]` — profile กันอุปกรณ์เสริมชื่อคล้าย (เห็น EQA2403-0008 "Ultraformer III M…" Profile EQUIPMENT ในภาพเจ้าของ) |
+| `app.js` | `headRuleOf(it)` (ชื่อ SKU มีคำ head + บริษัทตรง/ว่าง) · `machinesOf(rule, co)` · `shotsPerHead = packOf(it).qty` (ทีมใส่ทับที่ช่องขนาดบรรจุ) · **`applyHeadCap(it, r)`** เรียกใน `recompute()` **หลัง applyTeamOvr** และใน `preview()` ของ drawer |
+| สูตร | `want = ceil(suggestQty / spH)` · `room = floor((เครื่อง × per + spare) × spH − (sohAll + PO)) / spH` · `buy = min(want, room)` → `r.suggestQty = buy × spH` · เก็บ `r.head {spH, machines, byBr, capHeads, holdHeads, wantHeads, buyHeads, from, capped, active}` · **ไม่เปลี่ยนสี/Status** · ไม่มีเครื่อง/ไม่รู้ spH/ปิด headCap = ไม่แตะ |
+| รายสาขา `headBranchRows` | เครื่องจาก asset + ของจาก branch_stock + เบิก 3 เดือน (ไม่นับ EKW/TLH) · `none` มีเครื่อง+สาขาใช้ SKU นี้+ไม่มีของ · `urgent` พอใช้ < LT (ไม่มีประวัติเบิก → เหลือ > 0 แต่ < 10% ของหัว) · `soon` < LT+30 · `nomachine` มีของไม่มีเครื่อง (ดึงคืน) · `usenomachine` มีเบิกไม่พบเครื่อง (ข้อมูล asset/analytic อาจผิด) · มีเครื่องแต่ไม่ใช้ Depth นั้นเลย = ไม่เตือน |
+| UI | เมนู `#/heads` (`viewHeads`) ใต้ สาขาตุน: KPI · ตารางกฎแก้ได้ (planner · บันทึกผ่าน `PUT /api/settings {headRules, headCap}`) + รายการ asset · ต่อ SKU (เพดาน/มีอยู่≈หัว/แนะนำสูตรเดิม→หัว) · สาขาที่ต้องจัดการ (กรองสถานะ) · drawer: `headCallout` ใต้สถานะ + การ์ด `#drHead` "🔧 เครื่อง & หัว รายสาขา" (Top 5) |
+
+ข้อจำกัดที่บอกเจ้าของแล้ว: "N หัว + M Shot" ประมาณจากยอดรวมต่อสาขา — Odoo ไม่ได้แยก Shot ต่อหัว (ถ้าทีมใช้ lot/serial ต่อหัวจะทำได้แม่นกว่า) · สาขาจับคู่ด้วยรหัสใน [ ] ของ analytic = prefix location — ถ้าไม่ตรงจะขึ้น "มีของไม่มีเครื่อง" + "เบิกแต่ไม่พบเครื่อง" คู่กัน
+ทดสอบ: บอท `test_master_rho` 7 · `test_asset_sync` 6 · `test_master_branches` 5 ผ่าน · dp node:sqlite + Playwright: 20 เครื่อง/10 สาขา + EQUIPMENT 1 ตัว (ถูกกรอง) → เพดาน 40 หัว · per 0 + spare 3 → แนะนำ 0 (capped) · CPK 600 Shot เบิก 4,000 = 5 วัน → ด่วน · 1BK ไม่มีของ → มีเครื่องไม่มีหัว · XYZ ไม่มีเครื่อง → ดึงคืน · RHO 60,240 โชว์แยก · ค้นหาสาขาตุนพิมพ์ต่อเนื่อง focus ไม่หลุด · smoke 11 หน้า error 0
+ต้อง: **restart Start-Dashboard** (src/) · **ปิดแล้วเปิด RUN.bat ใหม่** (บอท) แล้วกด 🔄 ส่งทั้งหมดขึ้น dp อีกครั้ง

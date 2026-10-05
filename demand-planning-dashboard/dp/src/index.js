@@ -188,7 +188,10 @@ app.get('/api/items', async c => {
   } catch {}
   let companions = [];
   try { await ensureCompanionTable(c.env); companions = (await c.env.DB.prepare('SELECT company, code, comp_code, ratio, note, updated_by, updated_at FROM sku_companions ORDER BY company, code, comp_code').all()).results || []; } catch {}
-  return c.json({ asOf: s.asOf || null, months: s.months || [], monthsBy: { SLC: s.months || [], ...(s.monthsBy || {}) }, global: { ...DEFAULT_SETTINGS, ...(s.global || {}) }, items,
+  // 🔧 เครื่องที่ Running ต่อสาขา (6 ต.ค. 2569) — ตารางเล็ก (หลักร้อย) ส่งไปพร้อมกันเลย หน้าเว็บใช้คุมจำนวนหัว
+  let assets = [];
+  try { await ensureAssetsTable(c.env); assets = (await c.env.DB.prepare('SELECT company, code, name, profile, analytic, branch, start, ts FROM assets ORDER BY company, name, code').all()).results || []; } catch {}
+  return c.json({ assets, asOf: s.asOf || null, months: s.months || [], monthsBy: { SLC: s.months || [], ...(s.monthsBy || {}) }, global: { ...DEFAULT_SETTINGS, ...(s.global || {}) }, items,
     lots, lotsMeta: s.lotsMeta || null, fcMeta: s.fcMeta || null, companions, lastImport: s.lastImport || null, odooLast });
 });
 // รายละเอียดรายล็อตของ SKU เดียว — จับคู่ด้วย code (SLC-MASTER-INV) หรือ product_code (= inv_id ส่งมาใน ?inv=)
@@ -550,6 +553,35 @@ app.get('/api/items/:company/:whs/:code/branches', async c => {
 // ⚖️ สาขาตุน · คลังขาด (5 ต.ค. 2569) — สต็อกรายสาขา + การเบิกเฉลี่ย 3 เดือนล่าสุดต่อ location ของทุก SKU ในบริษัท
 // หน้าเว็บตัดสินเองว่าตัวไหน "ตุน" (calc.js evaluate → r.hoard) — ที่นี่แค่ส่งตัวเลขดิบแบบย่อ (ไม่ส่ง 12 เดือนเต็ม)
 // → { company, has, rows: { code: { s: {loc: qty}, u: {loc: เฉลี่ย/เดือน 3 เดือนล่าสุด} } } }
+// 🔧 เครื่องมือแพทย์ที่ Running (Accounting › Assets ของ Odoo) — บอท asset_sync.py ส่งมา (6 ต.ค. 2569)
+//   เจ้าของ: "เครื่อง MPT ทีม Operation จะให้ Stock ทุกสาขา 27 สาขา แต่เครื่องจริงมีแค่ 20 เครื่อง ก็ไม่มีประโยชน์ที่จะซื้อ 27 หัว"
+//   1 แถว = 1 asset · branch = รหัสในวงเล็บของ analytic ("[1BK] One Bangkok" → 1BK) = prefix ของ location สาขา
+//   ส่งมาทั้งชุดต่อบริษัท → ลบของเดิมของบริษัทนั้นแล้วใส่ใหม่ (ตารางเล็ก ไม่ต้อง diff)
+let _assetsReady = false;
+async function ensureAssetsTable(env) {
+  if (_assetsReady) return;
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS assets (company TEXT NOT NULL, code TEXT NOT NULL, name TEXT, state TEXT,
+    profile TEXT, analytic TEXT, branch TEXT, start TEXT, ts TEXT, PRIMARY KEY (company, code))`).run();
+  _assetsReady = true;
+}
+app.post('/api/import/assets', requirePlanner, async c => {
+  await ensureAssetsTable(c.env);
+  const body = await c.req.json();
+  const company = String(body.company || '').trim(); if (!company) return c.json({ error: 'ต้องมี company' }, 400);
+  const rows = Array.isArray(body.rows) ? body.rows : [];
+  const ts = nowISO(), s = v => (v === undefined || v === null || v === '') ? null : String(v).slice(0, 300);
+  const ins = c.env.DB.prepare(`INSERT INTO assets (company, code, name, state, profile, analytic, branch, start, ts) VALUES (?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(company, code) DO UPDATE SET name = excluded.name, state = excluded.state, profile = excluded.profile, analytic = excluded.analytic, branch = excluded.branch, start = excluded.start, ts = excluded.ts`);
+  const batch = [c.env.DB.prepare('DELETE FROM assets WHERE company = ?').bind(company)];
+  let n = 0;
+  for (const r of rows) {
+    const code = String(r.code || '').trim(); if (!code) continue;
+    batch.push(ins.bind(company, code, s(r.name), s(r.state), s(r.profile), s(r.analytic), s(String(r.branch || '').toUpperCase()), s(r.start), ts)); n++;
+  }
+  for (let i = 0; i < batch.length; i += 80) await c.env.DB.batch(batch.slice(i, i + 80));
+  await log(c.env, c, c.get('session').team, 'IMPORT', 'assets', { company, rows: n, note: body.note || null });
+  return c.json({ ok: true, rows: n });
+});
 app.get('/api/brstock', async c => {
   await ensureForecastCols(c.env);
   const company = c.req.query('company') || 'SLC';
@@ -1237,6 +1269,8 @@ const FC_COLS = [['fc_next','REAL'],['fc_mult','REAL'],['fc_abc','TEXT'],['fc_se
   ['cost_src','TEXT'],['cost_po','REAL'],['cost_po_date','TEXT'],['cost_po_ref','TEXT'],
   // ของที่ถูกจองใน Odoo (23 ก.ย. 2569): soh_* จากบอท = Available (On hand − reserved) แล้ว · reserved = Σ ที่จอง ไว้โชว์เทียบกลับเป็น On hand
   ['reserved','REAL'],
+  // 🚫 ของใน location ที่ไม่นับ (6 ต.ค. 2569) — EKW-CNI/RHO = ของไม่มีคุณภาพ รอส่งคืน Supplier · บอทแยกออกจาก soh_* แล้ว เก็บไว้โชว์เฉยๆ
+  ['soh_rho','REAL'],
   // 💉 ปากกา / แบ่งฉีด (22 ก.ย. 2569) — ค่าที่ทีมตั้ง (อยู่ใน TEAM_FIELDS) ไม่ถูก import Odoo ทับ
   ['pen_uses','REAL'],['pen_dose','REAL'],['pen_vol','REAL'],['pen_apply','INTEGER']];
 // ── ดัชนีของเส้นทางที่ยิงถี่ที่สุด (18 ก.ย. 2569) ───────────────────────────────────────────────
@@ -1930,7 +1964,7 @@ app.post('/api/clearance/notify', requirePlanner, async c => {
 // pr_po / pr_qty / pr_date / pr_eta **ไม่อยู่ในนี้โดยเจตนา** — เป็นของ /api/import/po-dates ซึ่งรันทีหลังในรอบเดียวกัน
 // (ถ้าเอามารวมจะกลายเป็น 2 endpoint แย่งกันเขียนคอลัมน์เดียวกัน แล้วลำดับการรันจะกลายเป็นเรื่องเป็นตาย)
 const ODOO_COLS = ['inv_id', 'name', 'uom', 'supplier', 'cost', 'soh_ekw', 'soh_branch', 'soh_tlh', 'soh_phm',
-  'po_out_ekw', 'po_out_tlh', 'branch_json', 'cost_src', 'cost_po', 'cost_po_date', 'cost_po_ref', 'reserved', 'brstock_json'];
+  'po_out_ekw', 'po_out_tlh', 'branch_json', 'cost_src', 'cost_po', 'cost_po_date', 'cost_po_ref', 'reserved', 'brstock_json', 'soh_rho'];
 app.post('/api/import/odoo-master', requirePlanner, async c => {
   await ensureHotIndexes(c.env);
   await ensureForecastCols(c.env);          // branch_json อยู่ในชุดคอลัมน์ที่สร้างเองตอนรัน
@@ -1945,7 +1979,7 @@ app.post('/api/import/odoo-master', requirePlanner, async c => {
     // soh_tlh_branch / exp_qty เคยมาจากไฟล์ Master เท่านั้น — Odoo ไม่มีให้ ถ้าไม่ล้างจะค้างค่าเก่าไว้ตลอดกาล
     // (exp_qty มีแหล่งใหม่ที่ดีกว่าแล้ว = sku_lots → หน้าเว็บคำนวณ "ใกล้หมดอายุ" จากรายล็อตจริงแทน ดู lotsOf() ใน app.js)
     await c.env.DB.prepare(`UPDATE items SET soh_ekw = 0, soh_branch = 0, soh_tlh = 0, soh_phm = 0,
-      soh_tlh_branch = 0, exp_qty = 0, po_out_ekw = 0, po_out_tlh = 0, reserved = NULL, usage_json = '[]', branch_json = NULL, brstock_json = NULL WHERE company = ?`).bind(company).run();
+      soh_tlh_branch = 0, exp_qty = 0, po_out_ekw = 0, po_out_tlh = 0, reserved = NULL, usage_json = '[]', branch_json = NULL, brstock_json = NULL, soh_rho = NULL WHERE company = ?`).bind(company).run();
   }
 
   // แถวที่มีอยู่แล้วของบริษัทนี้ — ใช้ตัดสินว่า row ไหน update ได้ row ไหนต้อง insert
@@ -1971,7 +2005,7 @@ app.post('/api/import/odoo-master', requirePlanner, async c => {
       ? (r.branches && typeof r.branches === 'object' && Object.keys(r.branches).length ? JSON.stringify(r.branches) : null)
       : k === 'brstock_json'   // บอทรุ่นก่อน 5 ต.ค. ไม่ส่ง branch_stock → NULL (หน้าเว็บบอกให้เปิด RUN.bat รุ่นใหม่)
       ? (r.branch_stock && typeof r.branch_stock === 'object' && Object.keys(r.branch_stock).length ? JSON.stringify(r.branch_stock) : null)
-      : (['cost', 'cost_po', 'soh_ekw', 'soh_branch', 'soh_tlh', 'soh_phm', 'po_out_ekw', 'po_out_tlh', 'pr_qty', 'reserved'].includes(k)
+      : (['cost', 'cost_po', 'soh_ekw', 'soh_branch', 'soh_tlh', 'soh_phm', 'po_out_ekw', 'po_out_tlh', 'pr_qty', 'reserved', 'soh_rho'].includes(k)
       ? num(r[k]) : (r[k] === undefined || r[k] === '' ? null : r[k])));
     const uj = JSON.stringify(Array.isArray(r.usage) ? r.usage : []);
     if (hit) { batch.push(updStmt.bind(...vals, uj, ts, company, hit.code || code)); updated++; }

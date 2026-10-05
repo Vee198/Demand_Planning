@@ -15,6 +15,8 @@ export const DEFAULT_SETTINGS = {
   maxMonths: 6,             // above this coverage = overstock (blue)
   noteAuthors: ['Vee', 'Hongta', 'Reen', 'Adinan'],   // 📝 รายชื่อผู้ใส่หมายเหตุทีม (2 ต.ค. 2569) — แก้ได้ที่หน้า ตั้งค่า
   includeBranch: true,      // count branch / clinic stock as available
+  headCap: true,            // 🔧 หัว · เครื่อง (6 ต.ค. 2569): แนะนำสั่งของที่ซื้อเป็นหัว ปัดเป็นหัวเต็ม + ไม่เกิน เครื่อง Running × หัว/เครื่อง
+  headRules: [{ co: 'SLC', machine: 'MPT', profile: 'MEDICAL', head: 'Cartridge MPT', per: 2, spare: 0 }],   // จับคู่เครื่อง↔หัว — แก้ที่หน้า 🔧 หัว · เครื่อง
   hoardMonths: 2,           // ⚖️ สาขาตุน·คลังขาด (5 ต.ค. 2569): สาขาถือของเกินกี่เดือนของการใช้ = "ตุน" (0 = ปิด)
   includePO: false,         // colour is based on on-hand only (conservative). PO shown separately.
   subtractExpiring: false,  // subtract near-expired qty from available stock
