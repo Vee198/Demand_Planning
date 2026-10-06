@@ -645,6 +645,56 @@ app.put('/api/items/:company/:whs/:code/comment', requirePlanner, async c => {
   await log(c.env, c, team, 'SKU_COMMENT', `${company}/${whs}/${code}`, { from: before, to: text });
   return c.json({ ok: true, note: text, by: team, at: ts });
 });
+// 🗂️ สถานะ + ความคิดเห็นรายแถว (6 ต.ค. 2569) — หน้า 🔧 หัว·เครื่อง (สาขาที่ต้องจัดการ) · ⏳ วันหมดอายุ · 🏷️ ระบายของใกล้หมดอายุ
+// เจ้าของ: "แก้สถานะได้ + comment + กด save + บันทึกว่าใคร comment เป็น log" เช่น SKU ไม่ใช้แล้ว / หมดอายุแล้วแต่รอทำลาย
+// เก็บแยกจาก sku_lots (lot ถูกเขียนทับทุกครั้งที่ import) · key ของแต่ละ scope: head = รหัสSKU|รหัสสาขา · expiry = รหัส|lot|location · clear = รหัส SKU
+// ทุกครั้งที่บันทึก → activity_log (action ROW_ACTION, target RA/scope/company/key) เก็บ ค่าเดิม→ค่าใหม่ + ผู้ใส่ + ทีมที่ login
+const RA_SCOPES = { head: ['ไม่ใช้แล้ว', 'รอโอน/ดึงคืน', 'มี PO แล้ว', 'อื่นๆ'], expiry: ['รอทำลาย', 'รอส่งคืน', 'อื่นๆ'], clear: ['รอทำลาย', 'รอส่งคืน', 'อื่นๆ'] };
+let _raReady = false;
+async function ensureRowActionsTable(env) {
+  if (_raReady) return;
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS row_actions (
+      scope TEXT NOT NULL, company TEXT NOT NULL, key TEXT NOT NULL, status TEXT, note TEXT,
+      author TEXT, team TEXT, updated_at TEXT NOT NULL, PRIMARY KEY (scope, company, key))`),
+  ]);
+  _raReady = true;
+}
+app.get('/api/row-actions', async c => {
+  await ensureRowActionsTable(c.env);
+  const scope = c.req.query('scope') || '', company = c.req.query('company') || 'ALL';
+  if (!RA_SCOPES[scope]) return c.json({ error: 'scope ไม่ถูกต้อง' }, 400);
+  const rows = (await c.env.DB.prepare(`SELECT scope, company, key, status, note, author, team, updated_at FROM row_actions WHERE scope = ?${company !== 'ALL' ? ' AND company = ?' : ''}`)
+    .bind(...(company !== 'ALL' ? [scope, company] : [scope])).all()).results || [];
+  return c.json({ rows, statuses: RA_SCOPES[scope] });
+});
+app.put('/api/row-actions', requirePlanner, async c => {
+  await ensureRowActionsTable(c.env);
+  const b = await c.req.json().catch(() => ({}));
+  const scope = String(b.scope || ''), company = String(b.company || '').trim(), key = String(b.key || '').trim();
+  if (!RA_SCOPES[scope]) return c.json({ error: 'scope ไม่ถูกต้อง' }, 400);
+  if (!company || !key || key.length > 300) return c.json({ error: 'ระบุรายการไม่ครบ' }, 400);
+  const status = String(b.status || '').trim() || null, note = String(b.note || '').trim().slice(0, 2000) || null;
+  if (status && !RA_SCOPES[scope].includes(status)) return c.json({ error: 'สถานะไม่ถูกต้อง' }, 400);
+  const settings = await getSettings(c.env);
+  const authors = (settings.global && Array.isArray(settings.global.noteAuthors) && settings.global.noteAuthors.length) ? settings.global.noteAuthors : DEFAULT_SETTINGS.noteAuthors;
+  const author = String(b.author || '').trim();
+  if (!authors.includes(author)) return c.json({ error: `เลือกชื่อผู้ใส่ก่อน (${authors.join(' / ')})` }, 400);
+  const team = c.get('session').team, ts = nowISO();
+  const prev = await c.env.DB.prepare('SELECT status, note FROM row_actions WHERE scope = ? AND company = ? AND key = ?').bind(scope, company, key).first();
+  if ((prev?.status || null) === status && (prev?.note || null) === note) return c.json({ ok: true, unchanged: true });
+  if (!status && !note) await c.env.DB.prepare('DELETE FROM row_actions WHERE scope = ? AND company = ? AND key = ?').bind(scope, company, key).run();
+  else await c.env.DB.prepare(`INSERT INTO row_actions (scope, company, key, status, note, author, team, updated_at) VALUES (?,?,?,?,?,?,?,?)
+    ON CONFLICT(scope, company, key) DO UPDATE SET status = excluded.status, note = excluded.note, author = excluded.author, team = excluded.team, updated_at = excluded.updated_at`)
+    .bind(scope, company, key, status, note, author, team, ts).run();
+  await log(c.env, c, team, 'ROW_ACTION', `RA/${scope}/${company}/${key}`, { author, from: prev ? { status: prev.status, note: prev.note } : null, to: { status, note }, label: String(b.label || '').slice(0, 200) });
+  return c.json({ ok: true, status, note, author, team, updated_at: ts });
+});
+app.get('/api/row-actions/history', async c => {
+  const scope = c.req.query('scope') || '', company = c.req.query('company') || '', key = c.req.query('key') || '';
+  const rows = (await c.env.DB.prepare('SELECT ts, team, detail FROM activity_log WHERE action = ? AND target = ? ORDER BY id DESC LIMIT 50').bind('ROW_ACTION', `RA/${scope}/${company}/${key}`).all()).results || [];
+  return c.json(rows);
+});
 app.delete('/api/items/:company/:whs/:code/settings', requirePlanner, async c => {
   const company = c.req.param('company'), whs = c.req.param('whs'), code = c.req.param('code');
   await c.env.DB.prepare('DELETE FROM sku_settings WHERE company = ? AND whs = ? AND code = ?').bind(company, whs, code).run();

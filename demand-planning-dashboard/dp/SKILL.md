@@ -555,3 +555,8 @@ dropdown `#prAuto` "Auto PO + ทั่วไป / เฉพาะ non-Auto PO /
 - `headRules[].shots` → `packOf()` src `head` (ลำดับ: ทีมใส่ต่อ SKU > rule.shots > ชื่อสินค้า) · ค่าตั้งต้น 3 กฎ MPT/Ulthera/Volnewmer · หัว = UoM Shot เท่านั้น
 - ชื่อ Odoo ขัด (MPT 20,080 · VOLNEWMER F 4,040 · I 6,040) → ใช้ของเจ้าของ + โชว์ "ชื่อเขียน N" · กฎเก่าไม่มี headRulesV → `allHeadRules()` เติมให้ (ห้ามใส่ headRulesV ใน DEFAULT_SETTINGS)
 - (8 ต.ค. c) **MPT = 20,080** (ตรงชื่อ Odoo — 20,800 เคยพิมพ์ผิด) · `allHeadRules` V3 แก้กฎเก่า 20,800 → 20,080 · บันทึก `headRulesV: 3`
+
+## 🗂️ 6 ต.ค. 2569 (ค่ำ) — ชื่อสาขาเต็ม · สถานะ+ความเห็นรายแถว — `APP_BUILD 2026-10-08d` · `sw dp-v58` (รายละเอียดใน CLAUDE.md หัวข้อเดียวกัน)
+- แสดงสาขาเป็นชื่อเต็มเสมอ: `brFull(code)` จาก `public/js/branches.js` (รหัสที่ไม่มีใน Branch_Mapping.xlsx เช่น EKW = แสดงรหัสเดิม ห้ามเดา) — สาขาใหม่ให้เติมใน branches.js
+- แถวที่ทีมต้องใส่สถานะ/ความเห็นเอง (หัว·เครื่อง "สาขาที่ต้องจัดการ" · ⏳ วันหมดอายุ · 🏷️ ระบายของ) ใช้ตัวช่วยกลาง `raCell/bindRA/raFilterSel/raMatch` + API `/api/row-actions` (ตาราง `row_actions` + log `ROW_ACTION`) — อย่าสร้างกล่องความเห็นใหม่ซ้ำ ให้เพิ่ม scope ใน `RA_SCOPES` (server) กับ `RA_ST` (web) แล้วเรียก `raCell(scope, company, key, label)` + `bindRA(root)`
+- การ์ดสาขาตุนยืด/หุบ (`hoardBrCard`) · หัว·เครื่องกรอง+เรียงได้ทุกตาราง (`HDS`/`HDR`)

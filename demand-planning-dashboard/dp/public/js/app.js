@@ -4,11 +4,12 @@
 import { evaluate, mergeSettings, DEFAULT_SETTINGS, LEVELS, STATUS_LABEL, PATTERN_LABEL, seasonalIndex, abcClassify, xyzOf, analyzeSeries, Z_TABLE } from './calc.js';
 import { parseMaster, parseLumieMaster, parseCostSheet, parseVendorSheet, applyCosts, pickMasterSheet, pickLumieSheet, parsePoDates, parseLots } from './parser.js';
 import { iconFor, categoryOf, CATEGORY_LABEL } from './icons.js';
+import { brFull, brHasName } from './branches.js';
 import { SC_MODELS, SC_LBL, SC_SHORT, SC_WINDOW, SC_MARGIN, SC_SKU_MARGIN, SC_SKU_MIN_Y, liveRows, btRows, buildScore } from './score.js';
 
 // เวอร์ชันของโค้ดหน้าเว็บ — โชว์ที่แถบซ้ายล่างและหน้า "ตั้งค่า" เพื่อเช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหนอยู่
 // (8 ก.ย. 2569: เคยเจอเบราว์เซอร์แคช app.js เก่าไว้ ทำให้ดูเหมือนโค้ดใหม่ไม่ทำงาน)
-const APP_BUILD = '2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
+const APP_BUILD = '2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -1853,7 +1854,7 @@ async function renderBranchCard(it, coPath, whs, code) {
     <div class="tbl-wrap"><table class="small"><thead><tr><th>สาขา</th><th class="num">${esc(lbl[0] || '')}</th><th class="num">${esc(lbl[1] || '')}</th><th class="num">${esc(lbl[2] || '')}</th>
       <th class="num" title="รวมทุกเดือนที่มีข้อมูล">รวม</th><th class="num">สัดส่วน</th><th class="num" title="3 เดือนล่าสุด เทียบ 3 เดือนก่อนหน้า">แนวโน้ม</th></tr></thead><tbody>
       ${rows.map((r, i) => { const p = brParse(r.n); const l3 = brLastN(r.a, 3); while (l3.length < 3) l3.unshift(null);
-        return `<tr class="${i >= DR_TOP ? 'more-row hidden' : ''}"><td><b>${esc(p.branch)}</b> <span class="muted">${esc(p.kindLbl)}</span><div class="muted" style="font-size:11px"><code>${esc(r.n)}</code></div></td>
+        return `<tr class="${i >= DR_TOP ? 'more-row hidden' : ''}"><td><b>${esc(brFull(p.branch))}</b> <span class="muted">${esc(p.kindLbl)}</span><div class="muted" style="font-size:11px"><code>${esc(r.n)}</code></div></td>
           <td class="num">${fmt(l3[0], 1)}</td><td class="num">${fmt(l3[1], 1)}</td><td class="num">${fmt(l3[2], 1)}</td>
           <td class="num"><b>${fmt(r.tot, 1)}</b></td><td class="num">${fmt(r.tot / total * 100)}%</td>
           <td class="num ${r.tr === null ? 'muted' : r.tr > 0.2 ? 'bad' : ''}">${r.tr === null ? '–' : (r.tr > 0 ? '+' : '') + fmt(r.tr * 100) + '%'}</td></tr>`; }).join('')}
@@ -1870,7 +1871,7 @@ async function renderBranchCard(it, coPath, whs, code) {
    ไม่เปลี่ยนสี/status/แนะนำสั่ง (เจ้าของเลือก "ป้ายแยก + แนะนำโอน")
    ========================================================================== */
 const HD = { co: null, data: {}, loading: {}, sort: 'excessValue', dir: -1, q: '', po: false };
-const HD_BR = { sort: 'v', dir: -1, pick: null };  // branch hoard sorting + filter by branch
+const HD_BR = { sort: 'v', dir: -1, pick: null, full: false, hide: (() => { try { return localStorage.getItem('dp-hdbr-hide') === '1'; } catch { return false; } })() };   // full = ดูถึง 30 สาขา · hide = หุบการ์ด (จำไว้ในเครื่อง)  // branch hoard sorting + filter by branch
 const hoardKeepM = () => num0(S.global.hoardMonths ?? 2);
 /** สต็อก/การเบิกรายสาขาทั้งบริษัท (โหลดครั้งเดียวต่อบริษัท ต่อการโหลดข้อมูล) */
 async function loadBrStock(co) {
@@ -1939,7 +1940,7 @@ function renderHoardCard(it, r, stock, br) {
   box.innerHTML = head + `
     <div class="small muted" style="margin:4px 0 6px">${fmt(rows.length)} location · รวม ${fmt(tot)} ${uom} · เกิน ${fmt(keep)} เดือนของการเบิกของสาขานั้นเอง รวม <b>${fmt(totEx)}</b> ${uom} (${fmtBaht(totEx * (+it.cost || 0))})</div>
     <div class="tbl-wrap"><table class="small"><thead><tr><th>สาขา</th><th class="num">มีของ</th><th class="num" title="เฉลี่ย 3 เดือนล่าสุดของ location นี้">เบิก/เดือน</th><th class="num">พอใช้</th><th class="num" title="มีของ − เบิก/เดือน × ${fmt(keep)} เดือน">ดึงคืนได้</th><th class="num">มูลค่า</th></tr></thead><tbody>
-      ${rows.map((b, i) => `<tr class="${i >= DR_TOP ? 'more-row hidden' : ''}"><td><b>${esc(b.p.branch)}</b> <span class="muted">${esc(b.p.kindLbl)}</span><div class="muted" style="font-size:11px"><code>${esc(b.loc)}</code></div></td>
+      ${rows.map((b, i) => `<tr class="${i >= DR_TOP ? 'more-row hidden' : ''}"><td><b>${esc(brFull(b.p.branch))}</b> <span class="muted">${esc(b.p.kindLbl)}</span><div class="muted" style="font-size:11px"><code>${esc(b.loc)}</code></div></td>
         <td class="num">${fmt(b.q)}</td><td class="num">${b.u ? fmt(b.u, 1) : '<span class="muted">ไม่เบิก</span>'}</td>
         <td class="num ${b.months === null || b.months > keep ? 'bad' : ''}">${b.months === null ? '∞' : fmt(b.months, 1) + ' ด.'}</td>
         <td class="num">${b.ex ? `<b>${fmt(b.ex)}</b>` : '–'}</td><td class="num">${b.exV ? fmtBaht(b.exV) : '–'}</td></tr>`).join('')}
@@ -1959,7 +1960,7 @@ function renderHoardCard(it, r, stock, br) {
 //   · เครื่อง = asset ที่ Running ใน Odoo (บอท asset_sync.py) · สาขา = รหัสใน [ ] ของ analytic = prefix ของ location
 // ผลต่อ "แนะนำสั่ง": ปัดเป็นหัวเต็ม และ**ไม่เกินเพดาน** = เครื่อง × หัวต่อเครื่อง + สำรองคลัง − (ของทุกที่ + PO ค้าง) — ไม่เปลี่ยนสี/Status
 //   ยังไม่มีข้อมูลเครื่อง (บอทรุ่นเก่า) = ไม่คุม · ปิดได้ที่หน้า 🔧 หัว · เครื่อง (S.global.headCap = false)
-const HDR = { co: null, show: '' };
+const HDR = { co: null, show: '', br: '', ra: '', sort: '', dir: -1 };   // br = กรองสาขา · ra = กรองตามสถานะที่ทีมระบุ · sort '' = ลำดับเดิม (เร่งด่วนก่อน)
 const lcs = v => String(v || '').toLowerCase();
 // กฎที่บันทึกไว้ก่อน 7 ต.ค. (headRulesV < 2) ยังไม่มี shots / Ulthera / Volnewmer → เติมจากค่าตั้งต้นให้ (ยังไม่บันทึกจนกด 💾)
 //   จำผลไว้ต่อ object S.global เพื่อให้ rule ตัวเดิม (เทียบ ===) ทั้งรอบ
@@ -2062,7 +2063,7 @@ function renderHeadCard(it, r, stock, br) {
   box.innerHTML = head + `
     <div class="small muted" style="margin:4px 0 6px">${n('none') + n('urgent') ? `<b class="bad">ด่วน ${fmt(n('none') + n('urgent'))} สาขา</b> · ` : ''}${n('soon') ? `เตรียม ${fmt(n('soon'))} · ` : ''}${n('nomachine') ? `ไม่มีเครื่องแต่มีหัว ${fmt(n('nomachine'))} · ` : ''}LT ${fmt(r.lt)} วัน${h.spH ? ` · 1 หัว = ${fmt(h.spH)} ${uom}` : ''}</div>
     <div class="tbl-wrap"><table class="small"><thead><tr><th>สาขา</th><th class="num">เครื่อง</th><th class="num">มีของ (${uom})</th><th class="num">เบิก/เดือน</th><th class="num">พอใช้</th><th>สถานะ</th></tr></thead><tbody>
-    ${rows.map((o, i) => `<tr class="${i >= DR_TOP ? 'more-row hidden' : ''}"><td><b>${esc(o.b)}</b></td><td class="num">${o.m ? fmt(o.m) : '<span class="muted">–</span>'}</td>
+    ${rows.map((o, i) => `<tr class="${i >= DR_TOP ? 'more-row hidden' : ''}"><td><b>${esc(brFull(o.b))}</b></td><td class="num">${o.m ? fmt(o.m) : '<span class="muted">–</span>'}</td>
       <td class="num">${fmt(o.q)}${h.spH && o.q > 0 ? `<div class="muted" style="font-size:11px">${headTxt(o.q, h.spH)}</div>` : ''}</td>
       <td class="num">${o.u ? fmt(o.u, 0) : '<span class="muted">–</span>'}</td><td class="num">${o.days === null ? '–' : fmt(o.days) + ' วัน'}</td>
       <td class="${HEAD_ST[o.st].c}">${HEAD_ST[o.st].t}</td></tr>`).join('')}
@@ -2070,6 +2071,95 @@ function renderHeadCard(it, r, stock, br) {
     <p class="small muted" style="margin:6px 0 0">"มีของ" = Available ที่ location ของสาขา (ไม่รวมคลัง EKW) · ${h.spH ? '"N หัว + M" = หัวเต็ม + Shot ที่เหลือในหัวที่เปิดใช้ (ประมาณจากยอดรวม — Odoo ไม่ได้แยก Shot ต่อหัว) · ' : ''}ด่วน = มีเครื่องแต่ของที่สาขาใช้ได้ไม่ถึง LT</p>`;
   bindMoreRows(box);
 }
+/* ==========================================================================
+   🗂️ สถานะ + ความเห็นรายแถว (6 ต.ค. 2569)
+   เจ้าของ: "แก้ไข Update สถานะได้ พร้อม Comment กด save ได้ — บันทึกด้วยว่าใคร comment เป็น log"
+   ใช้ 3 หน้า: 🔧 หัว·เครื่อง (สาขาที่ต้องจัดการ) · ⏳ วันหมดอายุ · 🏷️ ระบายของใกล้หมดอายุ
+   เก็บที่ตาราง row_actions (server: PUT /api/row-actions) + activity_log (ROW_ACTION: ค่าเดิม→ใหม่ · ผู้ใส่ · ทีมที่ login · เวลา)
+   ไม่แตะการคำนวณ/สี/แนะนำสั่ง — เป็นแค่บันทึกของทีมว่าแถวนี้ "รออะไรอยู่"
+   ========================================================================== */
+const RA_ST = { head: ['ไม่ใช้แล้ว', 'รอโอน/ดึงคืน', 'มี PO แล้ว', 'อื่นๆ'], expiry: ['รอทำลาย', 'รอส่งคืน', 'อื่นๆ'], clear: ['รอทำลาย', 'รอส่งคืน', 'อื่นๆ'] };   // ต้องตรงกับ RA_SCOPES ใน src/index.js
+const RA = { c: {}, t: {}, loading: {} };
+const raK = (co, key) => co + '\u0001' + key;
+const raFresh = scope => !!RA.c[scope] && Date.now() - RA.t[scope] < 60000;
+const raGet = (scope, co, key) => RA.c[scope]?.get(raK(co, key)) || null;
+function raLoad(scope) {
+  if (!RA.loading[scope]) RA.loading[scope] = api(`/api/row-actions?scope=${scope}`).then(d => {
+    const m = new Map(); for (const r of d.rows || []) m.set(raK(r.company, r.key), r); RA.c[scope] = m;
+  }).catch(() => { RA.c[scope] = RA.c[scope] || new Map(); }).finally(() => { RA.t[scope] = Date.now(); delete RA.loading[scope]; });
+  return RA.loading[scope];
+}
+const raDT = ts => { try { return new Date(ts).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return ts || ''; } };
+const raAuthor = () => { try { return localStorage.getItem('dp-note-author') || ''; } catch { return ''; } };
+/** ช่องเลือกชื่อผู้ใส่ความเห็น (ใช้ร่วมกันทั้งหน้า · จำชื่อล่าสุดไว้ในเครื่อง) */
+const raAuthorSel = () => isPlanner() ? `<label class="small">✍️ ผู้ใส่ความเห็น <select class="ra-author"><option value="">— เลือกชื่อ —</option>${noteAuthors().map(a => `<option>${esc(a)}</option>`).join('')}</select></label>` : '';
+/** ตัวกรอง "ทีมระบุ" — '' = ทั้งหมด · '_none' = ยังไม่ระบุ · อื่นๆ = ตรงสถานะนั้น */
+const raFilterSel = (id, scope, cur) => `<select id="${id}" title="กรองตามสถานะที่ทีมระบุไว้"><option value="">ทีมระบุ: ทั้งหมด</option><option value="_none"${cur === '_none' ? ' selected' : ''}>ยังไม่ระบุ</option>${RA_ST[scope].map(k => `<option${cur === k ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>`;
+const raMatch = (scope, co, key, f) => { if (!f) return true; const r = raGet(scope, co, key); return f === '_none' ? !r?.status : r?.status === f; };
+function raCell(scope, co, key, label) {
+  if (!RA.c[scope]) return `<td class="ra-cell small muted">กำลังโหลด…</td>`;
+  const r = raGet(scope, co, key);
+  const by = `<div class="ra-by small muted">${r ? `${esc(r.author || r.team || '')} · ${esc(raDT(r.updated_at))}` : ''}</div>`;
+  if (!isPlanner()) return `<td class="ra-cell small">${r?.status ? `<span class="tag tag-warn">${esc(r.status)}</span>` : '<span class="muted">–</span>'}${r?.note ? `<div>${esc(r.note)}</div>` : ''}${by}</td>`;
+  return `<td class="ra-cell${r?.status ? ' ra-set' : ''}" data-ra-scope="${scope}" data-ra-co="${esc(co)}" data-ra-key="${esc(key)}" data-ra-label="${esc(label)}">
+    <div class="ra-row"><select class="ra-st"><option value="">— สถานะ —</option>${RA_ST[scope].map(k => `<option${r?.status === k ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>
+      <input class="ra-note" maxlength="2000" placeholder="ความเห็น…" value="${esc(r?.note || '')}">
+      <button class="btn btn-sm ra-save" disabled title="บันทึก (Enter ในช่องความเห็นก็ได้)">💾</button>
+      <button class="btn btn-ghost btn-sm ra-hist" title="ดูประวัติว่าใครบันทึกอะไรเมื่อไร">📜</button></div>${by}</td>`;
+}
+function bindRA(root) {
+  const au = $('.ra-author', root);
+  if (au) { au.value = raAuthor(); au.onchange = () => { try { localStorage.setItem('dp-note-author', au.value); } catch {} }; }
+  $$('.ra-cell[data-ra-key]', root).forEach(td => {
+    const { raScope: scope, raCo: co, raKey: key, raLabel: label } = td.dataset;
+    const st = $('.ra-st', td), nt = $('.ra-note', td), sv = $('.ra-save', td), by = $('.ra-by', td);
+    td.onclick = e => e.stopPropagation();   // แถวคลิกแล้วเปิด drawer — ช่องนี้ต้องไม่เปิด
+    st.onchange = () => { sv.disabled = false; }; nt.oninput = () => { sv.disabled = false; };
+    nt.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (!sv.disabled) sv.click(); } };
+    sv.onclick = async () => {
+      const author = ($('.ra-author', root)?.value) || raAuthor();
+      if (!author) { toast('เลือกชื่อ "ผู้ใส่ความเห็น" เหนือตารางก่อน', 3500); return; }
+      sv.disabled = true;
+      try {
+        const res = await api('/api/row-actions', { method: 'PUT', body: { scope, company: co, key, status: st.value, note: nt.value, author, label } });
+        const m = RA.c[scope] || (RA.c[scope] = new Map());
+        if (!st.value && !nt.value.trim()) { m.delete(raK(co, key)); by.textContent = ''; }
+        else if (!res.unchanged) { m.set(raK(co, key), { scope, company: co, key, status: res.status, note: res.note, author, team: res.team, updated_at: res.updated_at }); by.textContent = `${author} · ${raDT(res.updated_at)}`; }
+        td.classList.toggle('ra-set', !!st.value);
+        toast('บันทึกแล้ว ✓');
+      } catch (e) { sv.disabled = false; toast('บันทึกไม่สำเร็จ: ' + e.message, 4500); }
+    };
+    $('.ra-hist', td).onclick = async () => {
+      let rows = []; try { rows = await api(`/api/row-actions/history?scope=${scope}&company=${encodeURIComponent(co)}&key=${encodeURIComponent(key)}`); } catch (e) { toast('โหลดประวัติไม่สำเร็จ: ' + e.message, 4000); return; }
+      const lines = rows.map(r => { let d = {}; try { d = JSON.parse(r.detail); } catch {} const f = d.from || {}, t = d.to || {};
+        return `<tr><td class="small">${esc(raDT(r.ts))}</td><td>${esc(d.author || '–')}<div class="small muted">login: ${esc(r.team || '')}</div></td>
+          <td class="small">${esc(f.status || '–')} → <b>${esc(t.status || '–')}</b></td><td class="small" style="white-space:normal">${f.note ? `<span class="muted">${esc(f.note)}</span><br>↓<br>` : ''}${esc(t.note || '–')}</td></tr>`; }).join('');
+      openModal('📜 ประวัติ — ' + (label || key), rows.length ? `<div class="tbl-wrap" style="max-height:60vh"><table class="small"><thead><tr><th>เมื่อ</th><th>ผู้ใส่</th><th>สถานะ</th><th>ความเห็น (เดิม → ใหม่)</th></tr></thead><tbody>${lines}</tbody></table></div>` : '<p class="muted">ยังไม่เคยมีการบันทึกรายการนี้</p>', [{ label: 'ปิด', ghost: true }]);
+    };
+  });
+}
+
+const HR_COLS = [
+  { k: 'b', label: 'สาขา', get: o => brFull(o.b).toLowerCase() },
+  { k: 'sku', label: 'SKU', get: o => String(o.x.it.code).toLowerCase() },
+  { k: 'm', label: 'เครื่อง', num: true, get: o => o.m },
+  { k: 'q', label: 'มีของ', num: true, get: o => o.q },
+  { k: 'u', label: 'เบิก/เดือน', num: true, get: o => o.u },
+  { k: 'days', label: 'พอใช้', num: true, get: o => o.days ?? 1e9 },
+  { k: 'st', label: 'สถานะ', get: o => -HEAD_ST[o.st].o, title: 'เรียงจากเร่งด่วนมากไปน้อย (กดซ้ำเพื่อกลับด้าน)' },
+];
+const HDS = { sort: '', dir: -1, lv: '' };   // ตาราง "ต่อ SKU (หัว)" · sort '' = ลำดับเดิม (ถูกตัดเพดานก่อน แล้วตามการใช้)
+const HS_COLS = [
+  { k: 'code', label: 'SKU / ชื่อ', get: x => String(x.it.code).toLowerCase() },
+  { k: 'level', label: 'สถานะ', get: x => -(LEVELS[x.r.level]?.order ?? 9), title: 'สีสถานะของ SKU (แดง→เทา) · กดเพื่อเรียงจากวิกฤตก่อน' },
+  { k: 'sp', label: 'Shot/หัว', num: true, get: x => x.r.head.spH || 0 },
+  { k: 'mach', label: 'เครื่อง', num: true, get: x => x.r.head.machines },
+  { k: 'cap', label: 'เพดาน (หัว)', num: true, get: x => x.r.head.machines ? x.r.head.capHeads : -1, title: 'เครื่อง × หัว/เครื่อง + สำรองคลัง' },
+  { k: 'hold', label: 'มีอยู่ ≈ หัว', num: true, get: x => x.r.head.holdHeads ?? -1, title: 'ของทุกที่ (คลัง + สาขา) + PO ค้าง' },
+  { k: 'avg', label: 'ใช้/เดือน', num: true, get: x => x.r.avg },
+  { k: 'from', label: 'แนะนำ (สูตรเดิม)', num: true, get: x => x.r.head.from !== null ? x.r.head.from : x.r.suggestQty },
+  { k: 'buy', label: 'แนะนำ (หัว)', num: true, get: x => x.r.head.buyHeads ?? -1 },
+];
 /** หน้า 🔧 หัว · เครื่อง */
 function viewHeads(el) {
   if (!HDR.co || !companies().includes(HDR.co)) HDR.co = S.f.co !== 'ALL' && companies().includes(S.f.co) ? S.f.co : (companies()[0] || 'SLC');
@@ -2082,7 +2172,18 @@ function viewHeads(el) {
     for (const o of headBranchRows(x.it, x.r, d.s, d.u)) if (o.st !== 'ok') brRows.push({ x, ...o });
   }
   brRows.sort((a, b) => HEAD_ST[a.st].o - HEAD_ST[b.st].o || (a.days ?? 1e9) - (b.days ?? 1e9));
-  const shown = HDR.show ? brRows.filter(o => o.st === HDR.show) : brRows;
+  if (!raFresh('head')) raLoad('head').then(() => { if (location.hash.startsWith('#/heads') && $('#hrCo')) viewHeads(el); });
+  const brKey = o => `${o.x.it.code}|${o.b}`;
+  const brOpts = [...new Set(brRows.map(o => o.b))].sort((a, b) => brFull(a).localeCompare(brFull(b)));
+  if (HDR.br && !brOpts.includes(HDR.br)) HDR.br = '';
+  let shown = brRows.filter(o => (!HDR.show || o.st === HDR.show) && (!HDR.br || o.b === HDR.br) && raMatch('head', co, brKey(o), HDR.ra));
+  const hrc = HR_COLS.find(c => c.k === HDR.sort);
+  if (hrc) shown = [...shown].sort((a, b) => { const p = hrc.get(a), q = hrc.get(b); return (p > q ? 1 : p < q ? -1 : 0) * HDR.dir; });
+  // ตาราง "ต่อ SKU (หัว)": กรองตามสถานะ SKU (สีเดียวกับทั้งเว็บ) หรือ "ถูกตัดเพราะเกินจำนวนเครื่อง" + เรียงตามคอลัมน์
+  let skuList = list.filter(x => !HDS.lv || (HDS.lv === '_cap' ? x.r.head.capped : x.r.level === HDS.lv));
+  const hsc = HS_COLS.find(c => c.k === HDS.sort);
+  skuList = hsc ? skuList.sort((a, b) => { const p = hsc.get(a), q = hsc.get(b); return (p > q ? 1 : p < q ? -1 : 0) * HDS.dir; })
+                : skuList.sort((a, b) => (b.r.head.capped - a.r.head.capped) || (b.r.avg - a.r.avg));
   const urgent = brRows.filter(o => o.st === 'none' || o.st === 'urgent').length;
   const capped = list.filter(x => x.r.head.capped);
   const savedV = capped.reduce((a, x) => a + (x.r.head.wantHeads - x.r.head.buyHeads) * x.r.head.spH * (+x.it.cost || 0), 0);
@@ -2118,30 +2219,49 @@ function viewHeads(el) {
       <label class="chk small"><input type="checkbox" id="hrCap" ${S.global?.headCap !== false ? 'checked' : ''}> คุม "แนะนำสั่ง" ไม่ให้เกินจำนวนเครื่อง × หัว/เครื่อง (ปัดเป็นหัวเต็ม)</label></div>` : ''}
     <details style="margin-top:8px"><summary class="small">ดูรายการเครื่อง Running ของ ${esc(COMPANY_LBL[co] || co)} (${fmt(coAssets.length)})</summary>
       <div class="tbl-wrap" style="max-height:260px"><table class="small"><thead><tr><th>Asset</th><th>ชื่อ</th><th>Profile</th><th>Analytic</th><th>สาขา</th></tr></thead><tbody>
-      ${coAssets.map(a => `<tr><td><code>${esc(a.code)}</code></td><td>${esc(a.name)}</td><td class="muted">${esc(a.profile || '')}</td><td class="muted">${esc(a.analytic || '')}</td><td><b>${esc(a.branch || '?')}</b></td></tr>`).join('')}
+      ${coAssets.map(a => `<tr><td><code>${esc(a.code)}</code></td><td>${esc(a.name)}</td><td class="muted">${esc(a.profile || '')}</td><td class="muted">${esc(a.analytic || '')}</td><td><b>${esc(a.branch ? brFull(a.branch) : '?')}</b></td></tr>`).join('')}
       </tbody></table></div></details></div>
 
-  <div class="card" style="margin-top:12px"><h3>📦 ต่อ SKU (หัว)</h3><div class="tbl-wrap"><table class="small"><thead><tr>
-    <th>SKU / ชื่อ</th><th class="num">Shot/หัว</th><th class="num">เครื่อง</th><th class="num" title="เครื่อง × หัว/เครื่อง + สำรองคลัง">เพดาน (หัว)</th><th class="num" title="ของทุกที่ (คลัง + สาขา) + PO ค้าง">มีอยู่ ≈ หัว</th><th class="num">ใช้/เดือน</th><th class="num">แนะนำ (สูตรเดิม)</th><th class="num">แนะนำ (หัว)</th></tr></thead><tbody>
-    ${list.sort((a, b) => (b.r.head.capped - a.r.head.capped) || (b.r.avg - a.r.avg)).map(x => { const h = x.r.head; return `<tr class="row" data-key="${x.it.company || 'SLC'}|${x.it.whs}|${x.it.code}">
-      <td class="name"><b>${esc(x.it.code)}</b> ${chip(x.r.level)}<br><span class="small muted">${esc(x.it.name)}</span></td>
+  <div class="card" style="margin-top:12px"><h3>📦 ต่อ SKU (หัว) <span class="small muted">${fmt(skuList.length)}${skuList.length !== list.length ? ` / ${fmt(list.length)}` : ''} SKU · กดหัวคอลัมน์เพื่อเรียง</span></h3>
+    <div class="toolbar"><select id="hsLv" title="กรองตามสถานะของ SKU"><option value="">ทุกสถานะ (${fmt(list.length)})</option>
+      ${LEVEL_KEYS.filter(k => list.some(x => x.r.level === k)).map(k => `<option value="${k}"${HDS.lv === k ? ' selected' : ''}>${esc(LEVELS[k].label)} (${fmt(list.filter(x => x.r.level === k).length)})</option>`).join('')}
+      <option value="_cap"${HDS.lv === '_cap' ? ' selected' : ''}>✂ ถูกตัดเพราะเกินจำนวนเครื่อง (${fmt(capped.length)})</option></select>
+      ${HDS.sort || HDS.lv ? '<button class="btn btn-ghost btn-sm" id="hsReset">✕ ล้างการกรอง/เรียง</button>' : ''}</div>
+    <div class="tbl-wrap"><table class="small" id="hsTbl"><thead><tr>
+    ${HS_COLS.map(c => sortTh(c.k, c.label, HDS.sort, HDS.dir, c.num, c.title)).join('')}</tr></thead><tbody>
+    ${skuList.map(x => { const h = x.r.head; return `<tr class="row" data-key="${x.it.company || 'SLC'}|${x.it.whs}|${x.it.code}">
+      <td class="name"><b>${esc(x.it.code)}</b><br><span class="small muted">${esc(x.it.name)}</span></td>
+      <td>${chip(x.r.level)}</td>
       <td class="num">${h.spH ? fmt(h.spH) : '<span class="bad" title="ใส่ขนาดบรรจุของ SKU">?</span>'}${(() => { const p = packOf(x.it); return p?.src === 'head' && p.nameQty && p.nameQty !== p.qty ? `<div class="small warn" title="ใช้ตัวเลขในตาราง (เจ้าของกำหนด) แทนชื่อสินค้า · ถ้า Tip นี้ไม่เท่ากับตัวอื่น ใส่ขนาดบรรจุต่อ SKU ทับได้">ชื่อเขียน ${fmt(p.nameQty)}</div>` : p?.src === 'team' ? '<div class="small muted">ทีมใส่เอง</div>' : ''; })()}</td><td class="num">${fmt(h.machines)}</td>
       <td class="num">${h.machines ? fmt(h.capHeads) : '–'}</td><td class="num">${h.holdHeads === null ? '–' : fmt(h.holdHeads, 1)}</td><td class="num">${fmt(x.r.avg, 0)}</td>
       <td class="num">${h.from !== null ? fmt(h.from) : fmt(x.r.suggestQty)}</td>
-      <td class="num">${h.buyHeads !== null ? `<b>${fmt(h.buyHeads)}</b> หัว${h.capped ? ` <span class="tag tag-warn" title="อยากได้ ${fmt(h.wantHeads)} หัว แต่เกินเพดาน">ตัดจาก ${fmt(h.wantHeads)}</span>` : ''}` : '<span class="muted">–</span>'}</td></tr>`; }).join('') || `<tr><td colspan="8" class="muted">ไม่มี SKU ที่ชื่อตรงกับคำในชื่อหัว</td></tr>`}
+      <td class="num">${h.buyHeads !== null ? `<b>${fmt(h.buyHeads)}</b> หัว${h.capped ? ` <span class="tag tag-warn" title="อยากได้ ${fmt(h.wantHeads)} หัว แต่เกินเพดาน">ตัดจาก ${fmt(h.wantHeads)}</span>` : ''}` : '<span class="muted">–</span>'}</td></tr>`; }).join('') || `<tr><td colspan="9" class="muted">${list.length ? 'ไม่มี SKU ตามสถานะที่เลือก' : 'ไม่มี SKU ที่ชื่อตรงกับคำในชื่อหัว'}</td></tr>`}
   </tbody></table></div></div>
 
   <div class="card" style="margin-top:12px"><h3>🏬 สาขาที่ต้องจัดการ <span class="small muted">(เครื่อง Running · ของที่สาขา · เบิกเฉลี่ย 3 เดือน)</span></h3>
-    <div class="toolbar"><select id="hrShow"><option value="">ทุกสถานะที่ต้องจัดการ (${fmt(brRows.length)})</option>${['none', 'urgent', 'soon', 'nomachine', 'usenomachine'].map(k => `<option value="${k}" ${HDR.show === k ? 'selected' : ''}>${HEAD_ST[k].t} (${fmt(brRows.filter(o => o.st === k).length)})</option>`).join('')}</select></div>
+    <div class="toolbar"><select id="hrShow"><option value="">ทุกสถานะที่ต้องจัดการ (${fmt(brRows.length)})</option>${['none', 'urgent', 'soon', 'nomachine', 'usenomachine'].map(k => `<option value="${k}" ${HDR.show === k ? 'selected' : ''}>${HEAD_ST[k].t} (${fmt(brRows.filter(o => o.st === k).length)})</option>`).join('')}</select>
+      <select id="hrBr" title="กรองตามสาขา"><option value="">ทุกสาขา</option>${brOpts.map(b => `<option value="${esc(b)}"${HDR.br === b ? ' selected' : ''}>${esc(brFull(b))}</option>`).join('')}</select>
+      ${raFilterSel('hrRa', 'head', HDR.ra)}${raAuthorSel()}
+      ${HDR.sort || HDR.show || HDR.br || HDR.ra ? '<button class="btn btn-ghost btn-sm" id="hrReset">✕ ล้างการกรอง/เรียง</button>' : ''}
+      <span class="small muted" style="margin-left:auto">${fmt(shown.length)} แถว</span></div>
     ${!data ? '<p class="muted">กำลังโหลดสต็อกรายสาขา…</p>' : !data.has ? '<p class="muted">ยังไม่มีสต็อกรายสาขา — กด 🔄 ส่งทั้งหมดขึ้น dp อีกครั้ง</p>' : `
-    <div class="tbl-wrap" style="max-height:520px"><table class="small"><thead><tr><th>สาขา</th><th>SKU</th><th class="num">เครื่อง</th><th class="num">มีของ</th><th class="num">เบิก/เดือน</th><th class="num">พอใช้</th><th>สถานะ</th></tr></thead><tbody>
+    <div class="tbl-wrap" style="max-height:520px"><table class="small" id="hrTbl"><thead><tr>${HR_COLS.map(c => sortTh(c.k, c.label, HDR.sort, HDR.dir, c.num, c.title)).join('')}<th title="ทีมระบุสถานะ + ความเห็น แล้วกด 💾 · ระบบบันทึกว่าใครใส่เมื่อไร">สถานะที่ทีมระบุ / ความเห็น</th></tr></thead><tbody>
     ${shown.slice(0, 500).map(o => `<tr class="row" data-key="${o.x.it.company || 'SLC'}|${o.x.it.whs}|${o.x.it.code}"><td><b>${esc(o.b)}</b></td><td><b>${esc(o.x.it.code)}</b> <span class="muted">${esc(o.x.it.name)}</span></td>
       <td class="num">${o.m ? fmt(o.m) : '–'}</td><td class="num">${fmt(o.q)}${o.x.r.head.spH && o.q > 0 ? `<div class="muted" style="font-size:11px">${headTxt(o.q, o.x.r.head.spH)}</div>` : ''}</td>
-      <td class="num">${o.u ? fmt(o.u, 0) : '–'}</td><td class="num">${o.days === null ? '–' : fmt(o.days) + ' วัน'}</td><td class="${HEAD_ST[o.st].c}">${HEAD_ST[o.st].t}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">ไม่มีสาขาที่ต้องจัดการ 👍</td></tr>'}
+      <td class="num">${o.u ? fmt(o.u, 0) : '–'}</td><td class="num">${o.days === null ? '–' : fmt(o.days) + ' วัน'}</td><td class="${HEAD_ST[o.st].c}">${HEAD_ST[o.st].t}</td>
+      ${raCell('head', co, brKey(o), `${o.x.it.code} ${o.x.it.name} @ ${brFull(o.b)}`)}</tr>`).join('') || '<tr><td colspan="8" class="muted">ไม่มีสาขาที่ตรงเงื่อนไข</td></tr>'}
     </tbody></table></div>`}
     <p class="small muted" style="margin:6px 0 0">ด่วน = มีเครื่องแต่ของที่สาขาใช้ได้ไม่ถึง LT ของ SKU · เตรียม = ไม่ถึง LT + 30 วัน · "N หัว + M" ประมาณจากยอดรวม (Odoo ไม่ได้แยก Shot ต่อหัว) · ไม่มีเครื่องแต่มีหัว = ควรดึงคืน/โอนไปสาขาที่มีเครื่อง</p></div>`;
   $('#hrCo', el).onclick = e => { const k = e.target.dataset.k; if (!k) return; HDR.co = k; viewHeads(el); };
   $('#hrShow', el).onchange = e => { HDR.show = e.target.value; viewHeads(el); };
+  $('#hrBr', el).onchange = e => { HDR.br = e.target.value; viewHeads(el); };
+  $('#hrRa', el).onchange = e => { HDR.ra = e.target.value; viewHeads(el); };
+  const _hr = $('#hrReset', el); if (_hr) _hr.onclick = () => { HDR.sort = ''; HDR.show = ''; HDR.br = ''; HDR.ra = ''; viewHeads(el); };
+  $('#hsLv', el).onchange = e => { HDS.lv = e.target.value; viewHeads(el); };
+  const _hs = $('#hsReset', el); if (_hs) _hs.onclick = () => { HDS.sort = ''; HDS.lv = ''; viewHeads(el); };
+  if ($('#hsTbl', el)) bindSortTh($('#hsTbl', el), HDS, () => viewHeads(el));
+  if ($('#hrTbl', el)) bindSortTh($('#hrTbl', el), HDR, () => viewHeads(el));   // ตารางสาขามีเฉพาะเมื่อโหลดสต็อกรายสาขาแล้ว
+  bindRA(el);
   $('#hrUrg', el).onclick = () => { HDR.show = HDR.show === 'urgent' ? '' : 'urgent'; viewHeads(el); };
   $$('tr[data-key]', el).forEach(r => r.onclick = () => openDrawer(r.dataset.key));
   if (ed) {
@@ -2227,14 +2347,10 @@ function viewHoard(el) {
     <div class="kpi" id="hdPoK" title="กดเพื่อดูเฉพาะตัวที่มี PO ค้างซ้อน"><div class="n">${fmt(po.length)} <small class="muted">SKU</small></div><div class="l">มี PO ค้างซ้อนกับของเกินที่สาขา ≈ <b>${fmtBaht(poV)}</b> — ตรวจว่ายังต้องรับจริงไหม</div></div>
   </div>
   ${data && !data.has ? `<div class="callout warn" style="margin:12px 0">ยังไม่มีสต็อก<b>รายสาขา</b>ของ ${esc(COMPANY_LBL[HD.co] || HD.co)} — รายการด้านล่างคิดจากยอดรวมสาขาได้แล้ว แต่ยังบอกไม่ได้ว่าสาขาไหนถือของ · เปิด <b>RUN.bat</b> (Auto_Approve_Odoo รุ่น 5 ต.ค. 2569) ให้ส่งข้อมูลรอบใหม่ 1 ครั้ง</div>` : ''}
-  ${brList.length ? `<div class="card" style="margin-top:12px"><h3>🏬 สาขาที่ถือของเกินมากที่สุด <span class="small muted">(เฉพาะ SKU ที่ติดป้าย · เกินกว่าการเบิก ${fmt(keep)} เดือนของสาขานั้นเอง) · กดสาขา/หัวคอลัมน์เพื่อกรองและเรียง</span></h3>
-    <div class="tbl-wrap" style="max-height:260px"><table class="small" id="hdBrTbl"><thead><tr>${HD_BR_COLS.map(c => sortTh(c.k, c.label, HD_BR.sort, HD_BR.dir, c.num)).join('')}</tr></thead><tbody>
-    ${brList.slice(0, 30).map(b => `<tr class="row ${HD_BR.pick === b.k ? 'sel' : ''}" data-br="${esc(b.k)}" style="cursor:pointer"><td><b>${esc(b.k)}</b></td><td class="muted">${esc([...b.kind].filter(Boolean).join(', '))}</td><td class="num">${fmt(b.skus)}</td><td class="num"><b>${fmtBaht(b.v)}</b></td></tr>`).join('')}
-    ${brList.length > 30 ? `<tr><td colspan="4" class="muted">…และอีก ${fmt(brList.length - 30)} สาขา</td></tr>` : ''}
-    </tbody></table></div></div>` : ''}
+  ${hoardBrCard(brList, keep)}
   <div class="toolbar" style="margin-top:12px"><input id="hdQ" placeholder="ค้นหา SKU / ชื่อ / ผู้ขาย" value="${esc(HD.q)}" style="min-width:240px">
     <label class="chk small"><input type="checkbox" id="hdPo" ${HD.po ? 'checked' : ''}> เฉพาะที่มี PO ค้างซ้อน</label>
-    ${HD_BR.pick ? `<span class="tag" id="hdBrTag">🏬 ${esc(HD_BR.pick)}</span><button class="btn btn-ghost btn-sm" id="hdClearBr">✕ ล้าง</button>` : ''}
+    ${HD_BR.pick ? `<span class="tag" id="hdBrTag">🏬 ${esc(brFull(HD_BR.pick))}</span><button class="btn btn-ghost btn-sm" id="hdClearBr">✕ ล้าง</button>` : ''}
     <span class="small muted">${fmt(filteredList.length)} รายการ · กดสาขาเพื่อกรอง</span></div>
   <div class="card"><div class="tbl-wrap"><table><thead><tr>${cols.map(c => `<th class="sortable${c.num ? ' num' : ''}" data-k="${c.k}"${c.title ? ` title="${esc(c.title)}"` : ''}>${esc(c.label)}${HD.sort === c.k ? (HD.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>
     ${filteredList.slice(0, 400).map(x => { const h = x.r.hoard, uom = esc(x.it.uom || '');
@@ -2246,7 +2362,7 @@ function viewHoard(el) {
       <td class="num"><b>${fmt(h.excess)}</b> ${uom}</td><td class="num">${fmtBaht(h.excessValue)}</td>
       <td class="num"><b>${fmt(h.move)}</b> ${uom}</td>
       <td class="num">${h.poDup ? `${fmt(h.poDup)}<br><span class="small">${fmtBaht(h.poDupValue)}</span>` : '–'}</td>
-      <td>${x.top ? `<b>${esc(x.top.p.branch)}</b> <span class="small muted">${esc(x.top.p.kindLbl)}</span><br><span class="small">${fmt(x.top.q)} · ${x.top.months === null ? 'ไม่เบิก' : fmt(x.top.months, 1) + ' ด.'}</span>` : `<span class="small muted">${data ? (data.has ? '–' : 'รอข้อมูลรายสาขา') : 'กำลังโหลด…'}</span>`}</td></tr>`; }).join('') || `<tr><td colspan="${cols.length}" class="muted">ไม่มี SKU ที่เข้าเงื่อนไข 🎉</td></tr>`}
+      <td>${x.top ? `<b>${esc(brFull(x.top.p.branch))}</b> <span class="small muted">${esc(x.top.p.kindLbl)}</span><br><span class="small">${fmt(x.top.q)} · ${x.top.months === null ? 'ไม่เบิก' : fmt(x.top.months, 1) + ' ด.'}</span>` : `<span class="small muted">${data ? (data.has ? '–' : 'รอข้อมูลรายสาขา') : 'กำลังโหลด…'}</span>`}</td></tr>`; }).join('') || `<tr><td colspan="${cols.length}" class="muted">ไม่มี SKU ที่เข้าเงื่อนไข 🎉</td></tr>`}
     ${filteredList.length > 400 ? `<tr><td colspan="${cols.length}" class="muted">แสดง 400 จาก ${fmt(filteredList.length)} — ค้นหาเพื่อกรอง</td></tr>` : ''}
   </tbody></table></div></div>
   <div class="callout" style="margin-top:12px"><b>วิธีคิด</b> (ตัวเดียวกับป้าย ⚖️ ทั้งเว็บ · <code>calc.js → r.hoard</code>): ติดป้ายเมื่อ <b>คลังหลัก ÷ ใช้ต่อวัน &lt; LT</b> และ <b>สาขารวม ÷ ใช้ต่อวัน &gt; ${fmt(keep)} เดือน</b>
@@ -2263,7 +2379,9 @@ function viewHoard(el) {
   //   (เรียงหัวตาราง/กดแถว/โหลดสต็อกรายสาขา → คอลัมน์ "สาขาที่ถือมากสุด" ค้าง "กำลังโหลด…") — แก้ 6 ต.ค. 2569
   const _clr = $('#hdClearBr', el); if (_clr) _clr.onclick = () => { HD_BR.pick = null; viewHoard(el); };
   // branch summary table sorting + filtering
-  if ($('#hdBrTbl', el)) bindSortTh($('#hdBrTbl', el), HD_BR, () => viewHoard(el));   // ตารางสาขามีเฉพาะเมื่อมีสต็อกรายสาขา
+  if ($('#hdBrTbl', el)) bindSortTh($('#hdBrTbl', el), HD_BR, () => viewHoard(el));
+  const _bt = $('#hdBrToggle', el); if (_bt) _bt.onclick = () => { HD_BR.hide = !HD_BR.hide; try { localStorage.setItem('dp-hdbr-hide', HD_BR.hide ? '1' : '0'); } catch {} viewHoard(el); };
+  const _bm = $('#hdBrMore', el); if (_bm) _bm.onclick = () => { HD_BR.full = !HD_BR.full; viewHoard(el); };   // ตารางสาขามีเฉพาะเมื่อมีสต็อกรายสาขา
   $$('tr[data-br]', el).forEach(r => r.onclick = () => { HD_BR.pick = r.dataset.br; viewHoard(el); });
   // SKU table
   bindSortTh(el, HD, () => viewHoard(el));
@@ -2289,9 +2407,25 @@ function viewBranches(el) {
   $('#brCo', el).onclick = e => { const k = e.target.dataset.k; if (!k) return; BR.co = k; BR.pick = null; BR.detail = null; viewBranches(el); };
   renderBranches(el);
 }
+/** การ์ด "สาขาที่ถือของเกินมากที่สุด" — ยืด/หุบได้ (6 ต.ค. 2569: เจ้าของว่า "ดูห่างจนน่ากลัว ทำให้ ยืด หุบ ได้")
+ *  ค่าเริ่มต้นโชว์ 8 สาขาแรก ตารางแคบชิดซ้าย · ▾ แสดงทั้งหมด = 30 สาขา (เลื่อนในกรอบ) · ▾ หุบ = เหลือแต่หัวการ์ด (จำไว้ในเครื่อง) */
+function hoardBrCard(brList, keep) {
+  if (!brList.length) return '';
+  const hide = HD_BR.hide, full = HD_BR.full, cap = full ? 30 : 8, tot = brList.reduce((a, b) => a + b.v, 0);
+  return `<div class="card hd-br-card" style="margin-top:12px">
+    <div class="hd-br-head"><h3 style="margin:0">🏬 สาขาที่ถือของเกินมากที่สุด</h3>
+      <span class="small muted">${fmt(brList.length)} สาขา · รวม ${fmtBaht(tot)}</span><span class="spacer"></span>
+      ${!hide && brList.length > 8 ? `<button class="btn btn-ghost btn-sm" id="hdBrMore">${full ? '▴ แสดงน้อยลง' : `▾ แสดงทั้งหมด (${Math.min(30, brList.length)})`}</button>` : ''}
+      <button class="btn btn-ghost btn-sm" id="hdBrToggle" title="หุบ/ขยายการ์ดนี้">${hide ? '▸ ขยาย' : '▾ หุบ'}</button></div>
+    ${hide ? '' : `<p class="small muted" style="margin:4px 0 6px">เฉพาะ SKU ที่ติดป้าย · เกินกว่าการเบิก ${fmt(keep)} เดือนของสาขานั้นเอง · กดสาขาเพื่อกรองรายการด้านล่าง · กดหัวคอลัมน์เพื่อเรียง</p>
+    <div class="tbl-wrap" style="max-height:${full ? '420px' : 'none'}"><table class="small hd-br-tbl" id="hdBrTbl"><thead><tr>${HD_BR_COLS.map(c => sortTh(c.k, c.label, HD_BR.sort, HD_BR.dir, c.num)).join('')}</tr></thead><tbody>
+    ${brList.slice(0, cap).map(b => `<tr class="row ${HD_BR.pick === b.k ? 'sel' : ''}" data-br="${esc(b.k)}" style="cursor:pointer"><td><b>${esc(brFull(b.k))}</b>${brHasName(b.k) ? ` <span class="muted small">${esc(b.k)}</span>` : ''}</td><td class="muted">${esc([...b.kind].filter(Boolean).join(', '))}</td><td class="num">${fmt(b.skus)}</td><td class="num"><b>${fmtBaht(b.v)}</b></td></tr>`).join('')}
+    ${brList.length > cap ? `<tr><td colspan="4" class="muted">…และอีก ${fmt(brList.length - cap)} สาขา</td></tr>` : ''}
+    </tbody></table></div>`}</div>`;
+}
 /** branch hoard (⚖️ สาขาตุน) table columns for sorting */
 const HD_BR_COLS = [
-  { k: 'k', label: 'สาขา', get: r => r.k.toLowerCase() },
+  { k: 'k', label: 'สาขา', get: r => brFull(r.k).toLowerCase() },
   { k: 'kind', label: 'ประเภท', get: r => [...r.kind].filter(Boolean).join(', ').toLowerCase() },
   { k: 'skus', label: 'SKU', num: true, get: r => r.skus },
   { k: 'v', label: 'มูลค่า', num: true, get: r => r.v },
@@ -2332,7 +2466,7 @@ async function renderBranches(el) {
   <div class="kpi-grid" style="margin-bottom:12px">
     <div class="kpi-card"><div class="l">สาขา/จุดที่มีการเบิก</div><div class="v">${fmt(rows.length)}</div><div class="s muted">${kinds.map(k => `${BR_KIND[k] || k} ${rows.filter(r => r.p.kind === k).length}`).join(' · ')}</div></div>
     <div class="kpi-card"><div class="l">มูลค่าที่เบิกออก ${fmt(months.length)} เดือน</div><div class="v">${fmtBaht(totV)}</div><div class="s muted">${fmtYM(months[0])} – ${fmtYM(months[months.length - 1])}</div></div>
-    <div class="kpi-card"><div class="l">สาขาอันดับ 1</div><div class="v" style="font-size:20px">${esc([...rows].sort((a, b) => b.value - a.value)[0]?.name || '–')}</div><div class="s muted">${fmt([...rows].sort((a, b) => b.value - a.value)[0]?.value / totV * 100)}% ของมูลค่าทั้งหมด</div></div>
+    <div class="kpi-card"><div class="l">สาขาอันดับ 1</div><div class="v" style="font-size:20px">${esc(brFull([...rows].sort((a, b) => b.value - a.value)[0]?.p.branch || '–'))}</div><div class="s muted">${fmt([...rows].sort((a, b) => b.value - a.value)[0]?.value / totV * 100)}% ของมูลค่าทั้งหมด</div></div>
     <div class="kpi-card"><div class="l">ข้อมูลรอบล่าสุด</div><div class="v" style="font-size:20px">${fmtDate(d.summary.ts)}</div><div class="s muted">จาก ${fmt(d.summary.skuRows)} SKU ที่มีข้อมูลรายสาขา</div></div>
   </div>
   <div class="card" style="margin-bottom:12px"><h3>มูลค่าการเบิกรายเดือน — 8 สาขาแรก</h3><div style="height:260px"><canvas id="brChart"></canvas></div></div>
@@ -2340,7 +2474,7 @@ async function renderBranches(el) {
     <div class="card-head"><h3>ทุกสาขา <span class="muted">${fmt(rows.length)}</span></h3><span class="spacer"></span><span class="small muted">กดชื่อสาขาเพื่อดู SKU ที่เบิก · กดหัวคอลัมน์เพื่อเรียง</span></div>
     <div class="tbl-wrap"><table><thead><tr>${BR_COLS.map(c => sortTh(c.k, c.label, BR.sort, BR.dir, c.num, c.title)).join('')}</tr></thead><tbody>
       ${rows.map(r => `<tr class="row ${BR.pick === r.name ? 'sel' : ''}" data-br="${esc(r.name)}" style="cursor:pointer">
-        <td><b>${esc(r.p.branch)}</b> <span class="muted small"><code>${esc(r.name)}</code></span></td>
+        <td><b>${esc(brFull(r.p.branch))}</b> <span class="muted small"><code>${esc(r.name)}</code></span></td>
         <td>${esc(r.p.kindLbl || '–')}</td>
         <td class="num">${fmt(r.skus)}</td><td class="num">${fmt(r.qty)}</td>
         <td class="num"><b>${fmtBaht(r.value)}</b></td><td class="num">${fmtBaht(r.l3)}</td>
@@ -2361,7 +2495,7 @@ function drawBranchChart(rows, months) {
   const palette = ['#2eaeca', '#f07b4f', '#8e6bd6', '#3fb27f', '#e0b13a', '#d65a8e', '#5b7fd6', '#8a8f98'];
   S.charts.br = new Chart(ctx, {
     type: 'bar',
-    data: { labels: months.map(fmtYM), datasets: top.map((r, i) => ({ label: r.p.branch + (r.p.kind ? '-' + r.p.kind : ''), data: r.valArr, backgroundColor: palette[i % palette.length], stack: 's' })) },
+    data: { labels: months.map(fmtYM), datasets: top.map((r, i) => ({ label: brFull(r.p.branch) + (r.p.kind ? '-' + r.p.kind : ''), data: r.valArr, backgroundColor: palette[i % palette.length], stack: 's' })) },
     options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
       plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmtBaht(c.raw)}` } } },
       scales: { x: { stacked: true, grid: { display: false }, ticks: { color: '#898781', font: { size: 11 } } }, y: { stacked: true, beginAtZero: true, grid: { color: '#e1e0d9' }, border: { display: false }, ticks: { color: '#898781', callback: v => fmt(v / 1000) + 'K' } } } },
@@ -2383,7 +2517,7 @@ async function renderBranchDetail(el) {
   const totV = rows.reduce((a, r) => a + r.val, 0);
   const p = brParse(d.branch), lbl = months.slice(-3).map(fmtYM);
   box.innerHTML = `<div class="card" style="border-left:3px solid var(--brand)">
-    <div class="card-head"><h3>🏬 ${esc(p.branch)} <span class="muted">${esc(p.kindLbl)} · <code>${esc(d.branch)}</code></span> — ${fmt(rows.length)} SKU · ${fmtBaht(totV)}</h3>
+    <div class="card-head"><h3>🏬 ${esc(brFull(p.branch))} <span class="muted">${esc(p.kindLbl)} · <code>${esc(d.branch)}</code></span> — ${fmt(rows.length)} SKU · ${fmtBaht(totV)}</h3>
       <span class="spacer"></span><button class="btn btn-ghost btn-sm" id="brClose">✕ ปิด</button></div>
     <p class="small muted" style="margin:0 0 8px">กดชื่อสินค้าเพื่อเปิดหน้า SKU (ROP / trend) · "สัดส่วนของ SKU" = สาขานี้กินกี่ % ของยอดใช้ทั้งหมดของ SKU นั้น (สูง = สาขานี้คือผู้ใช้หลัก ถ้าสต็อกที่นี่ขาด ยอดรวมจะหายไปด้วย)</p>
     <div class="tbl-wrap"><table><thead><tr><th>สินค้า</th><th class="num">${esc(lbl[0] || '')}</th><th class="num">${esc(lbl[1] || '')}</th><th class="num">${esc(lbl[2] || '')}</th>
@@ -2510,7 +2644,7 @@ async function renderBranchSvcList(box, co) {
   box.innerHTML = `<div class="card"><h3>🩺 บริการรายสาขาจาก JO Master <span class="muted small">อัปเดต ${fmtDate(d.meta?.ts)}</span></h3>
     <p class="small muted">ข้อมูลเบิกจาก Odoo ยังไม่มา — ดูบริการของแต่ละสาขาไปก่อนได้ (กดชื่อสาขา) · ส่วนเทียบกับของที่เบิกจะขึ้นเองหลังบอทส่งข้อมูล</p>
     <div class="tbl-wrap"><table><thead><tr><th>สาขา</th><th class="num">บริการ</th><th class="num">หน่วยบริการ</th></tr></thead><tbody>
-    ${rows.map(r => `<tr class="row" data-bsv="${esc(r.branch)}" style="cursor:pointer"><td><b>${esc(r.branch)}</b> <span class="muted small">${esc(r.name)}</span></td><td class="num">${fmt(r.n_services)}</td><td class="num">${fmt(r.sessions)}</td></tr>`).join('')}
+    ${rows.map(r => `<tr class="row" data-bsv="${esc(r.branch)}" style="cursor:pointer"><td><b>${esc(brFull(r.branch))}</b> <span class="muted small">${esc(r.branch)}${r.name && r.name !== r.branch ? ' · ' + esc(r.name) : ''}</span></td><td class="num">${fmt(r.n_services)}</td><td class="num">${fmt(r.sessions)}</td></tr>`).join('')}
     </tbody></table></div><div id="brSvc" style="margin-top:12px"></div></div>`;
   $$('tr[data-bsv]', box).forEach(tr => tr.onclick = () => { $$('tr[data-bsv]', box).forEach(x => x.classList.toggle('sel', x === tr)); renderBranchServices($('#brSvc', box), co, tr.dataset.bsv); });
 }
@@ -3371,7 +3505,7 @@ function renderDealCalc(v) {
 // ============================================================
 //  VIEW: Expiry — แท็บ "⏳ วันหมดอายุ" (lot ทุกตัวจาก sku_lots ที่ใกล้หมดอายุ)
 // ============================================================
-const XP = { co: null, days: '180', loc: '', q: '', risk: false, cache: null, year: '' };   // year = ปีที่หมดอายุ (พ.ศ. แสดงผล / ค.ศ. ในข้อมูล) · '' = ทุกปี   // state ของแท็บ (คงอยู่ระหว่างสลับหน้า) · cache = ผลล่าสุดจาก /api/lots
+const XP = { co: null, days: '180', loc: '', q: '', risk: false, cache: null, year: '', ra: '' };   // ra = กรองตามสถานะที่ทีมระบุ (รอทำลาย/รอส่งคืน/อื่นๆ)   // year = ปีที่หมดอายุ (พ.ศ. แสดงผล / ค.ศ. ในข้อมูล) · '' = ทุกปี   // state ของแท็บ (คงอยู่ระหว่างสลับหน้า) · cache = ผลล่าสุดจาก /api/lots
 const XP_DAYS = [['expired', 'หมดอายุแล้วเท่านั้น'], ['30', '≤ 30 วัน'], ['90', `≤ ${LOT_WARN_DAYS} วัน`], ['180', `≤ ${LOT_WATCH_DAYS} วัน`], ['365', '≤ 1 ปี'], ['all', 'ทุก lot']];
 // หา SKU ใน dp ที่ตรงกับแถว lot — code (SLC-MASTER-INV) ก่อน ไม่เจอค่อย inv_id (= product_code ของ Odoo)
 function rowOfLot(l) {
@@ -4745,7 +4879,7 @@ function findingDialog(el, r) {
 const BOT_NAME = 'AURA';
 const BOT_FULL = 'AURA — Aesthetic Unified Resource Advisor';
 const CLEAR_TO = ['louis.ns@slc-group.com', 'kwan.kt@slc-group.com', 'koi.tt@slc-group.com', 'katai.su@slc-group.com'];
-const CL = { sel: new Set(), horizon: 180, year: '', sort: 'value', dir: -1 };   // year = ปีที่หมดอายุ · '' = ใช้ช่วงวันแทน
+const CL = { sel: new Set(), horizon: 180, year: '', sort: 'value', dir: -1, ra: '' };   // ra = กรองตามสถานะที่ทีมระบุ   // year = ปีที่หมดอายุ · '' = ใช้ช่วงวันแทน
 
 // คอลัมน์ของตารางระบายของ — ใช้ทั้งวาดหัวตารางและกำหนดตัวเรียง (ลำดับต้องตรงกับที่วาดในแถว)
 const CL_COLS = [
@@ -4840,18 +4974,20 @@ function viewClearance(el) {
 
 function renderClearance(el) {
   const body = $('#clBody', el);
-  const co = S.f.co, rows = clearanceRows(co);
-  const totVal = rows.reduce((a, r) => a + r.value, 0);
+  if (!raFresh('clear')) raLoad('clear').then(() => { if (location.hash.startsWith('#/clearance') && $('#clBody')) renderClearance(el); });
+  const co = S.f.co, rowsAll = clearanceRows(co);
+  const rows = CL.ra ? rowsAll.filter(r => raMatch('clear', r.it.company || 'SLC', r.it.code, CL.ra)) : rowsAll;   // KPI ด้านบนนับทุกรายการเสมอ · ตัวกรองมีผลกับตารางเท่านั้น
+  const totVal = rowsAll.reduce((a, r) => a + r.value, 0);
   const selRows = rows.filter(r => CL.sel.has(selKey(r.it)));
   body.innerHTML = `
   <div class="kpi-grid" style="margin-bottom:14px">
     <div class="kpi-card ${totVal > 0 ? 'bad' : ''}"><div class="l">💸 มูลค่าที่จะเสียถ้าไม่ทำอะไร</div>
-      <div class="v">${fmtBaht(totVal)}</div><div class="s muted">${fmt(rows.length)} รายการที่ใช้ไม่ทัน</div></div>
+      <div class="v">${fmtBaht(totVal)}</div><div class="s muted">${fmt(rowsAll.length)} รายการที่ใช้ไม่ทัน</div></div>
     <div class="kpi-card"><div class="l">⏳ หมดอายุแล้ว</div>
-      <div class="v">${fmtBaht(rows.reduce((a, r) => a + r.expired * (+r.it.cost || 0), 0))}</div>
+      <div class="v">${fmtBaht(rowsAll.reduce((a, r) => a + r.expired * (+r.it.cost || 0), 0))}</div>
       <div class="s muted">ของที่เลยวันหมดอายุไปแล้ว — ต้องตัดจำหน่าย ไม่ใช่ระบาย</div></div>
     <div class="kpi-card"><div class="l">🎯 ระบายได้ทัน</div>
-      <div class="v">${fmtBaht(rows.filter(r => (r.days || 0) > 0).reduce((a, r) => a + r.value, 0))}</div>
+      <div class="v">${fmtBaht(rowsAll.filter(r => (r.days || 0) > 0).reduce((a, r) => a + r.value, 0))}</div>
       <div class="s muted">ยังไม่หมดอายุ — ถ้าเริ่มคุยกับทีมขายตอนนี้ยังทัน</div></div>
   </div>
 
@@ -4863,15 +4999,16 @@ function renderClearance(el) {
         <option value="">— ใช้ช่วงวัน —</option>
         ${clearanceYears(co).map(y => `<option value="${y}"${CL.year === y ? ' selected' : ''}>พ.ศ. ${+y + 543}</option>`).join('')}
       </select></label>
+    ${raFilterSel('clRa', 'clear', CL.ra)}${raAuthorSel()}
     <span class="spacer"></span>
-    <span class="muted small">เลือกไว้ ${fmt(selRows.length)} รายการ · ${fmtBaht(selRows.reduce((a, r) => a + r.value, 0))}</span>
+    <span class="muted small">${CL.ra ? `แสดง ${fmt(rows.length)}/${fmt(rowsAll.length)} · ` : ''}เลือกไว้ ${fmt(selRows.length)} รายการ · ${fmtBaht(selRows.reduce((a, r) => a + r.value, 0))}</span>
     <button class="btn" id="clAll">เลือกทั้งหมด</button>
     <button class="btn btn-primary planner-only" id="clMail" ${selRows.length ? '' : 'disabled'}>✉️ ร่างอีเมลถึงผู้บริหาร</button>
   </div>
 
   ${rows.length ? `<div class="card"><div class="tbl-wrap"><table><thead><tr>
     <th style="width:34px"></th>${CL_COLS.map(c => sortTh(c.k, c.label, CL.sort, CL.dir, c.num, c.title)).join('')}
-    <th>ข้อเสนอ</th></tr></thead><tbody>
+    <th>ข้อเสนอ</th><th title="ทีมระบุสถานะ (รอทำลาย/รอส่งคืน/อื่นๆ) + ความเห็น แล้วกด 💾 · ระบบบันทึกว่าใครใส่เมื่อไร">สถานะที่ทีมระบุ / ความเห็น</th></tr></thead><tbody>
     ${rows.slice(0, 200).map(r => { const a = clearanceAdvice(r); const k = selKey(r.it); return `<tr class="${r.days !== null && r.days < 0 ? 'row-bad' : ''}">
       <td><input type="checkbox" class="cl-sel" data-k="${esc(k)}"${CL.sel.has(k) ? ' checked' : ''}></td>
       <td><b>${esc((r.it.name || r.it.code).slice(0, 46))}</b>
@@ -4884,8 +5021,8 @@ function renderClearance(el) {
       <td class="num muted">${fmt(r.willUse)}</td>
       <td class="num"><b>${fmt(r.atRisk)}</b></td>
       <td class="num bad"><b>${fmtBaht(r.value)}</b></td>
-      <td class="small"><span class="chip">${esc(a.kind)}</span><div class="muted" style="margin-top:3px">${esc(a.what)}</div>
-        <div style="margin-top:3px">👉 ${esc(a.do)}</div></td></tr>`; }).join('')}
+      <td class="small" style="white-space:normal;min-width:190px;max-width:240px"><span class="chip">${esc(a.kind)}</span><div class="muted" style="margin-top:3px">${esc(a.what)}</div>
+        <div style="margin-top:3px">👉 ${esc(a.do)}</div></td>${raCell('clear', r.it.company || 'SLC', r.it.code, `${r.it.code} ${r.it.name || ''}`)}</tr>`; }).join('')}
     </tbody></table></div>
     <p class="small muted" style="margin-top:8px">“จะใช้ทัน” = ใช้เฉลี่ยต่อวัน × วันที่เหลือก่อนหมดอายุ ·
       “เหลือค้าง” = ของที่มี − จะใช้ทัน · มูลค่าเสี่ยง = เหลือค้าง × ต้นทุนต่อหน่วย ·
@@ -4896,6 +5033,8 @@ function renderClearance(el) {
   $$('.planner-only', body).forEach(x => x.classList.toggle('hidden', !isPlanner()));
   $('#clHz', body).onchange = e => { CL.horizon = +e.target.value; renderClearance(el); };
   $('#clYear', body).onchange = e => { CL.year = e.target.value; CL.sel.clear(); renderClearance(el); };
+  $('#clRa', body).onchange = e => { CL.ra = e.target.value; renderClearance(el); };
+  bindRA(body);
   bindSortTh(body, CL, () => renderClearance(el));
   $('#clAll', body).onclick = () => { rows.forEach(r => CL.sel.add(selKey(r.it))); renderClearance(el); };
   $$('.cl-sel', body).forEach(c => c.onchange = () => {
@@ -6268,7 +6407,7 @@ async function viewExpiry(el) {
   const wasTyping = document.activeElement?.id === 'xpQ';   // re-render ระหว่างพิมพ์ค้นหา → คืน focus ให้ช่องค้นหา
   el.innerHTML = `<div class="page-head"><div><h2>⏳ วันหมดอายุ</h2><p class="muted">กำลังโหลดข้อมูล lot…</p></div></div>`;
   const q = `/api/lots?company=${encodeURIComponent(XP.co)}&days=${XP.days === 'expired' ? '0' : XP.days}`;
-  let d; try { d = await api(q); } catch (e) { el.innerHTML = `<div class="callout crit">${esc(e.message)}</div>`; return; }
+  let d; try { [d] = await Promise.all([api(q), raFresh('expiry') ? null : raLoad('expiry')]); } catch (e) { el.innerHTML = `<div class="callout crit">${esc(e.message)}</div>`; return; }
   if (!$('h2', el) || !location.hash.startsWith('#/expiry')) return;   // ผู้ใช้เปลี่ยนหน้าไปแล้วระหว่างรอ
   XP.cache = d;
   const today = d.today || new Date().toISOString().slice(0, 10);
@@ -6281,6 +6420,7 @@ async function viewExpiry(el) {
     arr.sort((a, b) => a.days - b.days); let cum = 0;
     for (const l of arr) { cum += l.qty || 0; const daily = l.row.r.avg / 30; const canUse = l.days > 0 ? daily * l.days : 0; l.cum = cum; l.canUse = canUse; l.risk = l.days >= 0 && l.row.r.avg > 0 && cum > canUse; }
   }
+  const raKeyLot = l => `${l.code}|${l.product_code || ''}|${l.lot || ''}|${l.location || ''}`;
   const locs = uniq(all.map(l => l.location));
   const qq = XP.q.trim().toLowerCase();
   // ปีที่หมดอายุ — เจ้าของขอเอง 19 ก.ย. 2569 ("ขอ Filter ปีหน่อย")
@@ -6288,7 +6428,7 @@ async function viewExpiry(el) {
   const years = uniq(all.map(l => (l.exp || '').slice(0, 4)).filter(Boolean)).sort();
   if (XP.year && !years.includes(XP.year)) XP.year = '';          // ปีที่เลือกไว้ไม่มีในชุดข้อมูลปัจจุบันแล้ว
   const rows = all.filter(l => (XP.days !== 'expired' || l.lv === 'expired') && (!XP.loc || l.location === XP.loc) && (!XP.risk || l.risk || l.lv === 'expired')
-    && (!XP.year || (l.exp || '').slice(0, 4) === XP.year)
+    && (!XP.year || (l.exp || '').slice(0, 4) === XP.year) && raMatch('expiry', l.company, raKeyLot(l), XP.ra)
     && (!qq || `${l.code} ${l.product_code} ${l.product} ${l.lot} ${l.location} ${l.row?.it.name || ''}`.toLowerCase().includes(qq)));
   const sum = lv => { const a = all.filter(l => l.lv === lv); return { n: a.length, qty: a.reduce((s, l) => s + (l.qty || 0), 0), sku: new Set(a.map(l => l.product_code || l.code)).size }; };
   const T = { expired: sum('expired'), soon: sum('soon'), watch: sum('watch') };
@@ -6313,11 +6453,12 @@ async function viewExpiry(el) {
       ${years.map(y => `<option value="${y}"${XP.year === y ? ' selected' : ''}>พ.ศ. ${+y + 543} (${fmt(all.filter(l => (l.exp || '').slice(0, 4) === y).length)} lot)</option>`).join('')}
     </select>
     <label class="small"><input type="checkbox" id="xpRisk" ${XP.risk ? 'checked' : ''}> ⚠ เฉพาะเสี่ยงใช้ไม่ทัน / หมดอายุแล้ว</label>
+    ${raFilterSel('xpRa', 'expiry', XP.ra)}${raAuthorSel()}
     <input id="xpQ" placeholder="ค้นหา รหัส / ชื่อ / lot / location" value="${esc(XP.q)}" style="min-width:240px">
     <span class="small muted" style="margin-left:auto">${fmt(rows.length)} แถว (lot × location) · ${fmt(rows.reduce((s, l) => s + (l.qty || 0), 0))} ชิ้น</span>
   </div>
-  <div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>สถานะ</th><th class="num">เหลือ (วัน)</th><th>หมดอายุ</th><th>รหัส</th><th>สินค้า</th><th>Lot</th><th>Location</th><th class="num">จำนวน</th><th class="num">จองแล้ว</th><th class="num" title="AVG/เดือน ของ SKU จาก dp (ทุก lot รวมกัน)">ใช้/เดือน</th><th>ความเสี่ยง</th><th>รับเข้า</th></tr></thead><tbody>
-    ${ORDER.filter(lv => rows.some(l => l.lv === lv)).map(lv => `<tr class="grp"><td colspan="12"><b>${LOT_LBL[lv]}</b> · ${fmt(rows.filter(l => l.lv === lv).length)} แถว · ${fmt(rows.filter(l => l.lv === lv).reduce((s, l) => s + (l.qty || 0), 0))} ชิ้น</td></tr>` +
+  <div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>สถานะ</th><th class="num">เหลือ (วัน)</th><th>หมดอายุ</th><th>รหัส</th><th>สินค้า</th><th>Lot</th><th>Location</th><th class="num">จำนวน</th><th class="num">จองแล้ว</th><th class="num" title="AVG/เดือน ของ SKU จาก dp (ทุก lot รวมกัน)">ใช้/เดือน</th><th>ความเสี่ยง</th><th>รับเข้า</th><th title="ทีมระบุสถานะ (รอทำลาย/รอส่งคืน/อื่นๆ) + ความเห็น แล้วกด 💾 · ระบบบันทึกว่าใครใส่เมื่อไร">สถานะที่ทีมระบุ / ความเห็น</th></tr></thead><tbody>
+    ${ORDER.filter(lv => rows.some(l => l.lv === lv)).map(lv => `<tr class="grp"><td colspan="13"><b>${LOT_LBL[lv]}</b> · ${fmt(rows.filter(l => l.lv === lv).length)} แถว · ${fmt(rows.filter(l => l.lv === lv).reduce((s, l) => s + (l.qty || 0), 0))} ชิ้น</td></tr>` +
       rows.filter(l => l.lv === lv).map(l => {
         const cls = lv === 'expired' ? 'tag-crit' : lv === 'soon' ? 'tag-warn' : lv === 'watch' ? 'tag-po' : lv === 'ok' ? 'tag-ok' : '';
         const key = l.row ? `${l.company}|${l.row.it.whs}|${l.row.it.code}` : '';
@@ -6326,8 +6467,8 @@ async function viewExpiry(el) {
         return `<tr class="${key ? 'row' : ''}" ${key ? `data-key="${key}"` : ''} title="${key ? 'คลิกดูรายละเอียด SKU' : 'ไม่พบ SKU นี้ในไฟล์ Master ของ dp'}"><td><span class="tag ${cls}">${lv === 'expired' ? 'หมดแล้ว' : lv === 'soon' ? 'ใกล้หมด' : lv === 'watch' ? 'เฝ้าระวัง' : lv === 'ok' ? 'ปกติ' : '–'}</span></td><td class="num">${left}</td><td>${fmtDate(l.exp)}</td>
           <td><b>${esc(l.code || '–')}</b>${l.product_code ? `<br><span class="small muted">${esc(l.product_code)}</span>` : ''}${XP.co === 'ALL' ? ` <span class="tag tag-co">${esc(COMPANY_LBL[l.company] || l.company)}</span>` : ''}</td>
           <td class="name" title="${esc(l.product)}">${esc(l.row?.it.name || l.product)}${l.row ? '' : ' <span class="small muted">(ไม่อยู่ใน Master)</span>'}</td><td>${esc(l.lot)}</td><td>${esc(l.location)}</td>
-          <td class="num"><b>${fmt(l.qty)}</b></td><td class="num">${l.reserved ? fmt(l.reserved) : '<span class="muted">–</span>'}</td><td class="num">${l.row ? fmt(l.row.r.avg, 1) : '<span class="muted">–</span>'}</td><td>${risk}</td><td class="small muted">${fmtDate(l.in_date)}</td></tr>`;
-      }).join('')).join('') || `<tr><td colspan="12" class="muted">ไม่มี lot ตามเงื่อนไขที่เลือก${XP.days === 'expired' ? ' — ไม่มีของหมดอายุค้างในระบบ 🎉' : ''}</td></tr>`}
+          <td class="num"><b>${fmt(l.qty)}</b></td><td class="num">${l.reserved ? fmt(l.reserved) : '<span class="muted">–</span>'}</td><td class="num">${l.row ? fmt(l.row.r.avg, 1) : '<span class="muted">–</span>'}</td><td>${risk}</td><td class="small muted">${fmtDate(l.in_date)}</td>${raCell('expiry', l.company, raKeyLot(l), `${l.code} ${l.row?.it.name || l.product || ''} · lot ${l.lot || '-'} · ${l.location || ''}`)}</tr>`;
+      }).join('')).join('') || `<tr><td colspan="13" class="muted">ไม่มี lot ตามเงื่อนไขที่เลือก${XP.days === 'expired' ? ' — ไม่มีของหมดอายุค้างในระบบ 🎉' : ''}</td></tr>`}
   </tbody></table></div>
   <p class="small muted" style="margin-top:10px">ที่มา: Odoo › Inventory › Stock on hand (1 แถว = สินค้า × location × lot) ผ่านโปรแกรม Auto_Approve_Odoo · <b>ใช้/เดือน</b> = AVG ของ SKU ใน dp (จากไฟล์ Master) · <b>⚠ ใช้ไม่ทัน</b> = ประมาณการแบบ FEFO (ใช้ lot ที่หมดก่อนให้หมดก่อน) รวมทุก location — ถ้าของอยู่คนละสาขากันจริงอาจต่างจากนี้ · ดูรายละเอียดในคู่มือ</p>`;
   bindCoSeg(el, () => { XP.co = S.f.co; viewExpiry(el); });
@@ -6335,6 +6476,8 @@ async function viewExpiry(el) {
   $('#xpLoc', el).onchange = e => { XP.loc = e.target.value; viewExpiry(el); };
   $('#xpYear', el).onchange = e => { XP.year = e.target.value; viewExpiry(el); };
   $('#xpRisk', el).onchange = e => { XP.risk = e.target.checked; viewExpiry(el); };
+  $('#xpRa', el).onchange = e => { XP.ra = e.target.value; viewExpiry(el); };
+  bindRA(el);
   let t; $('#xpQ', el).oninput = e => { XP.q = e.target.value; clearTimeout(t); t = setTimeout(() => viewExpiry(el), 250); };
   $$('.tile[data-days]', el).forEach(x => x.onclick = () => { XP.days = x.dataset.days; XP.risk = false; viewExpiry(el); });
   $('.tile[data-risk]', el).onclick = () => { XP.risk = !XP.risk; viewExpiry(el); };

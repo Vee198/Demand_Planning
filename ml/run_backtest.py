@@ -6,7 +6,13 @@ from load import save_df, load_df
 from panel import build_cached
 long = build_cached()
 for c in ('whs','cls_letter','prefix','uom'): long[c] = long[c].astype('category')
-CLOSED = sorted(long['m'].unique()); ORIGINS = list(range(6,13))
+CLOSED = sorted(long['m'].unique())
+# 7 รอบทดสอบ = 7 เดือนล่าสุดที่ปิดแล้ว (เดิมตายตัว 6..12 ซึ่งพังเงียบถ้ามีไม่ถึง 13 เดือน เช่นข้อมูลจาก dp 12 เดือน)
+_N = len(CLOSED)
+if _N < 4:
+    raise SystemExit(f"❌ มีเดือนที่ปิดแล้วแค่ {_N} เดือน ({', '.join(map(str, CLOSED))}) — ทดสอบย้อนหลังไม่ได้ ต้องมีอย่างน้อย 4 เดือน")
+ORIGINS = list(range(max(2, _N - 7), _N))
+print(f"ทดสอบย้อนหลัง {len(ORIGINS)} รอบ: {CLOSED[ORIGINS[0]]} → {CLOSED[ORIGINS[-1]]} (ข้อมูล {CLOSED[0]} → {CLOSED[-1]})")
 parts, gain = [], None
 for o in ORIGINS:
     tr = long[(long['t']<o)&(long['t']>0)]; te = long[long['t']==o].copy()

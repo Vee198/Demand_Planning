@@ -450,3 +450,42 @@ python push_to_dp.py --pin 111111 --company Lumie --month YYYY-MM
 - dp อ่านไฟล์นิ่งตรงๆ (รันในเครื่องแล้ว ไม่ต้อง deploy) · เช็ค `_meta.company` ต้องตรงบริษัท
 - บอท `monthly_forecast.py` ไม่ต้องแก้ — run_all ของแต่ละบริษัทส่งออกให้เอง (ขั้น 6 ของ SLC ที่เรียก export ซ้ำไม่เสียหาย)
 - ⚠️ Lumie ประวัติสั้น (มิ.ย. 2569 →) ผลทดสอบส่วนใหญ่เป็นเดือนที่ยังไม่มีการใช้ — dp ติดป้าย "ประวัติสั้น" ไว้แล้ว อย่าเอาไปอ้างเทียบกับ SLC
+
+
+---
+
+## 🐛 4 ต.ค. 2569 — บั๊กที่ทำให้ "ผล Lumie = ผล SLC" และ "SLC ไม่เคยเห็นเดือนใหม่" (แก้แล้ว) + run_all --company + เดือนในไฟล์ผล
+
+### สิ่งที่พบ (ตรวจจากไฟล์บนเครื่องเจ้าของ 2 ต.ค. 2569)
+- `dp/public/data/backtest_detail_lumie.json` กับ `backtest_detail.json` (SLC) **ข้อมูลรายสินค้าเหมือนกันทุกตัว** (1,239 SKU · ม.ค.–ก.ค. 2026) ต่างแค่ป้าย `_meta.company`
+- สาเหตุ: **`panel.build_cached()` ใช้ `panel.pkl` ที่มีอยู่แล้วโดยไม่ดูว่ามาจากข้อมูลชุดไหน** → `run_backtest.py` ของ Lumie (DP_SOURCE=master_lumie.pkl) ได้ panel ของ SLC ชุดเก่า (Excel ถึง ก.ค. 2026 · panel.pkl ลงวันที่ ~25 ก.ย.) · `forecast.py` เรียก `build()` ตรงจึงใช้ข้อมูลถูก แต่ calibration/ABC/ผลทดสอบมาจาก SLC เก่า · บอท `monthly_forecast.py` ก็โดนเหมือนกัน
+- SLC รัน `run_all.py` **โดยไม่ตั้ง DP_SOURCE** → อ่านไฟล์ Excel Master (หยุดที่ ก.ค. 2026) → พยากรณ์เดือน **ส.ค.** แต่เจ้าของ push เป็น `--month 2026-10` (ตามคำแนะนำของ Claude ที่ผิด — Claude บอกว่า SLC ไม่ต้องตั้ง DP_SOURCE · ที่ถูกคือบอทตั้ง `DP_SOURCE=master_slc.pkl` ให้ทุกบริษัท) → **ต้องรัน SLC ใหม่ตามขั้นตอนข้างล่างแล้ว push ทับ**
+- แฝงอีก 2 ตัว: `CLOSED = mon[:13]` (panel/eda) = 13 เดือน**แรก** — พอประวัติจาก dp ยาวเกิน 13 เดือน โมเดลจะเรียนแต่เดือนเก่า · `run_backtest.py ORIGINS = range(6,13)` ตายตัว = ข้อมูล 12 เดือนจาก dp ได้รอบสุดท้ายว่าง
+
+### สิ่งที่แก้
+| ไฟล์ | อะไร |
+|---|---|
+| `load.py` | `closed_months(mon)` — มี DP_SOURCE = 13 เดือน**ล่าสุด** · Excel = 13 เดือนแรก (ตัดเดือนที่ยังไม่ปิด) · `source_sig()` = path + mtime ของข้อมูลตั้งต้น |
+| `panel.py` | `build_cached()` จำลายเซ็นใน **`panel.sig`** ไม่ตรง = สร้าง panel ใหม่ (พิมพ์ "สร้าง panel ใหม่จากข้อมูลตั้งต้น …") · ใช้ `closed_months` |
+| `eda.py` | ใช้ `closed_months` |
+| `run_backtest.py` | 7 รอบ = 7 เดือนล่าสุดที่ปิด (`range(max(2, N−7), N)`) · มีไม่ถึง 4 เดือน = หยุดพร้อมข้อความ · พิมพ์ช่วงรอบทดสอบ |
+| `forecast.py` | คอลัมน์ใหม่ **`month`** ใน `forecast_next_month.csv` = เดือนที่พยากรณ์จริง (เดือนล่าสุดที่ปิด + 1) |
+| `push_to_dp.py` | อ่านเดือนจากคอลัมน์ `month` เอง · `--month` ไม่ตรงกับไฟล์ = **หยุด** · เดือนในไฟล์ผ่านไปแล้ว = ถามยืนยัน (ไม่มีคนตอบ/บอท = ไม่ส่ง) |
+| `run_all.py` | **`--company`** (SLC/Lumie) · ไม่ได้ตั้ง DP_SOURCE → ใช้ `master_<บริษัท>.pkl` เองถ้ามี (บริษัทอื่นไม่มีไฟล์ = หยุดบอกให้ pull) · SLC ไม่มีไฟล์ = Excel + คำเตือน · พิมพ์ข้อมูลตั้งต้น (ไฟล์ · SKU · ช่วงเดือน · อายุไฟล์ เตือนถ้า >3 วัน) · ท้ายรอบพิมพ์ "เดือนที่พยากรณ์" + ⚠ ถ้าเก่ากว่าเดือนปัจจุบัน · `--company` ต่างจาก env DP_COMPANY ที่ค้างในหน้าต่าง = ใช้ --company และทิ้ง DP_SOURCE ของบริษัทเดิม |
+- บอท `monthly_forecast.py` ไม่ต้องแก้ (ตั้ง env เอง · regex "เดือนที่พยากรณ์" ยังเจอบรรทัดแรกของ forecast.py · ส่ง --month ตรงกับไฟล์)
+
+### ขั้นตอนมาตรฐานใหม่ (ต้นเดือน · Lumie ก่อน SLC · หน้าต่างเดียวได้)
+```powershell
+cd "C:\Users\user\Desktop\SLC\vee_Backup\Project\Demand_Planning_Dashbaord\Demand_Planning\ml"
+python pull_from_dp.py --pin <PIN> --company Lumie
+python run_all.py --company Lumie
+python push_to_dp.py --pin <PIN> --company Lumie
+python pull_from_dp.py --pin <PIN> --company SLC
+python run_all.py --company SLC
+python push_to_dp.py --pin <PIN> --company SLC
+```
+- รอบแรกหลังอัปเดตจะเห็น "สร้าง panel ใหม่จากข้อมูลตั้งต้น" ทุกบริษัท (ช้ากว่าเดิม ~นาที — ปกติ)
+- 🏆 dp เก็บสำเนาทุกครั้งที่ push (`fc_history`) → หน้า **กระดานคะแนน AI** เทียบกับของจริงเมื่อเดือนนั้นปิด
+
+### ทดสอบ (ในเครื่อง Claude ด้วยข้อมูลสังเคราะห์ — ไม่มีข้อมูลบริษัท)
+SLC (150 SKU · 12 เดือน 2025-10→2026-09): ทดสอบ 2026-03→09 · พยากรณ์ 2026-10 · backtest_detail.json · แล้ว Lumie ในโฟลเดอร์เดียวกัน (env DP_COMPANY=SLC ค้าง + `--company Lumie`): สร้าง panel ใหม่ "ไฟล์เปลี่ยน" · backtest_detail_lumie.json **SKU ต่างจาก SLC** · ไฟล์ 15 เดือน: ใช้ 13 เดือนล่าสุด (2025-09→2026-09) · `push_to_dp --dry --month 2026-11` กับไฟล์เดือน 2026-10 → ปฏิเสธ · ไม่ใส่ --month → 2026-10

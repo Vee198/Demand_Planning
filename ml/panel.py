@@ -1,12 +1,12 @@
 """สร้าง panel รายเดือน (SKU × เดือน) + ฟีเจอร์ — ใช้ร่วมกันทั้ง backtest และ forecast จริง"""
 import pandas as pd, numpy as np, re
-from load import load_master, load_jo, save_df, load_df
+from load import load_master, load_jo, save_df, load_df, closed_months, source_sig
 
 MAXLAG = 12
 
 def build():
     df, mon = load_master()
-    CLOSED = mon[:13]                     # ก.ค.2025 → ก.ค.2026 (ส.ค. ยังไม่ปิดเดือน ตัดทิ้ง)
+    CLOSED = closed_months(mon)           # Excel = 13 เดือนแรก (ตัดเดือนที่ยังไม่ปิด) · จาก dp = 13 เดือนล่าสุด (ดู load.closed_months)
     act = df[df['whs'].isin(['EKW','TLH','Both','ยาควบคุม'])].copy()
     act = act.drop_duplicates(subset=['code','whs'])
     key = act['whs'].astype(str) + '|' + act['code'].astype(str)
@@ -87,9 +87,21 @@ FEATS = ['lag1','lag2','lag3','lag6','lag12','ma3','ma6','ma12','sd3','sd6','sd1
 
 def build_cached():
     """สร้าง panel ครั้งเดียวแล้วเก็บแคชไว้ — สคริปต์อื่นเรียกตัวนี้ จะได้ไม่ต้องคำนวณซ้ำทุกไฟล์"""
-    import os
-    if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'panel.pkl')):
+    # ⚠️ 4 ต.ค. 2569: เดิมถ้ามี panel.pkl อยู่แล้วจะใช้เลยโดยไม่ดูว่ามาจากข้อมูลชุดไหน
+    #    → run_all ของ Lumie (DP_SOURCE=master_lumie.pkl) ได้ผลทดสอบย้อนหลังของ SLC ชุดเก่า (ก.ค. 2026) มาแปะป้าย Lumie
+    #      และ SLC ก็ไม่เคยเห็นเดือนใหม่ที่ดึงจาก dp · ตอนนี้จำลายเซ็นของข้อมูลไว้ใน panel.sig ต่างกัน = สร้างใหม่
+    import os, json
+    here = os.path.dirname(os.path.abspath(__file__))
+    pk, sp = os.path.join(here, 'panel.pkl'), os.path.join(here, 'panel.sig')
+    sig = source_sig()
+    try:
+        old = json.load(open(sp, encoding='utf-8')).get('sig') if os.path.exists(sp) else None
+    except Exception:
+        old = None
+    if os.path.exists(pk) and old == sig:
         return load_df('panel')
+    print(f"สร้าง panel ใหม่จากข้อมูลตั้งต้น ({'ไฟล์เปลี่ยน' if old else 'ยังไม่มีลายเซ็น'}): {sig.split('|')[0]}")
     long, meta, CLOSED = build()
     save_df(long, 'panel')
+    json.dump({'sig': sig, 'months': [str(m) for m in CLOSED]}, open(sp, 'w', encoding='utf-8'), ensure_ascii=False)
     return long

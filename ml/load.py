@@ -76,6 +76,33 @@ def load_df(name: str):
         f"   (ดูขั้นตอนเต็มใน วิธีใช้.md)\n")
 
 
+def closed_months(mon):
+    """เดือนที่ปิดแล้วที่ใช้เทรน (สูงสุด 13 เดือน) — 4 ต.ค. 2569
+
+    ไฟล์ Excel Master: หัวตาราง 14 เดือน (ก.ค.2025 → ส.ค.2026) เดือนสุดท้ายยังไม่ปิดและถูก prorate → เอา 13 เดือน**แรก**
+    ไฟล์จาก dp (DP_SOURCE · pull_from_dp.py): มีแต่เดือนที่ปิดแล้ว และยาวขึ้นทุกเดือน → ต้องเอา 13 เดือน**ล่าสุด**
+    ⚠️ เดิมทุกไฟล์ใช้ mon[:13] — พอประวัติจาก dp ยาวเกิน 13 เดือน โมเดลจะเรียนแต่เดือนเก่าแล้วทายเดือนที่ผ่านไปแล้ว
+    """
+    return list(mon[-13:]) if os.environ.get('DP_SOURCE', '').strip() else list(mon[:13])
+
+
+def source_sig():
+    """ลายเซ็นของข้อมูลตั้งต้นรอบนี้ (ไฟล์ไหน + แก้ล่าสุดเมื่อไร) — panel.build_cached() ใช้ตัดสินว่า panel.pkl ยังใช้ได้ไหม"""
+    src = os.environ.get('DP_SOURCE', '').strip()
+    if src:
+        path = src if os.path.isabs(src) else os.path.join(HERE, src)
+    else:
+        try:
+            path = master_path()
+        except SystemExit:
+            path = 'excel-master'
+    try:
+        mt = int(os.path.getmtime(path))
+    except OSError:
+        mt = 0
+    return f"{os.path.abspath(path) if os.path.exists(path) else path}|{mt}"
+
+
 def load_master():
     """ตารางตั้งต้นของโมเดล
 

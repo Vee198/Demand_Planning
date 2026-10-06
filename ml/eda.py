@@ -1,7 +1,7 @@
 import pandas as pd, numpy as np, json
-from load import load_master, load_jo, save_df, load_df
+from load import load_master, load_jo, save_df, load_df, closed_months
 df, mon = load_master()
-CLOSED = mon[:13]          # ก.ค.2025 → ก.ค.2026 (ตัดคอลัมน์ ส.ค. ที่ยังไม่ปิดเดือนและถูก prorate)
+CLOSED = closed_months(mon)   # Excel = 13 เดือนแรก (ตัดเดือนที่ยังไม่ปิด) · จาก dp = 13 เดือนล่าสุด
 act = df[df['whs'].isin(['EKW','TLH','Both','ยาควบคุม'])].copy()
 U = act[CLOSED].fillna(0).to_numpy(float)
 

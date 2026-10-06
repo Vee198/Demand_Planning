@@ -60,7 +60,7 @@ chk('log บอกช่องที่เปลี่ยน', Array.isArray(r.j
 
 let items = (await api('/api/items?all=1')).j.items;
 let a = items.find(x => x.code === 'IN0001');
-chk('ค่าที่แก้ถูกเก็บจริง', a.class === 'AR1' && a.lt_days === 45 && a.moq === 100 && a.mult === 10 && a.whs_max === 2000 && a.remark === 'สั่งล่วงหน้า 2 เดือน', JSON.stringify(a));
+chk('ค่าที่แก้ถูกเก็บจริง', a.class === 'AR1' && a.lt_days === 45 && a.moq === 100 && a.mult === 10 && a.whs_max === 2000 && (a.remark === 'สั่งล่วงหน้า 2 เดือน' || a.nt?.text === 'สั่งล่วงหน้า 2 เดือน'), JSON.stringify(a));
 chk('ช่องว่าง = ล้างเป็น null', a.capacity === null && a.update_note === null, `capacity=${a.capacity} update_note=${a.update_note}`);
 
 // 4. validation
@@ -91,14 +91,15 @@ chk('ย้ายกลับไป EKW ได้', moved, JSON.stringify(r.j));
 r = await api('/api/items/SLC/EKW/IN0002/fields', { method: 'PUT', body: { fields: {}, whs: 'ไม่มีจริง' } });
 chk('ปฏิเสธ Type นอกรายการ', r.status === 400, JSON.stringify(r.j));
 
-// 7. แก้หลายตัวพร้อมกัน
+// 7. แก้หลายตัวพร้อมกัน (4 ต.ค. 2569: นับเฉพาะ 3 รหัสทดสอบ — DB จริงมีแถว class C + moq 50 อยู่แล้ว)
+// หมายเหตุชีท (remark) ถูกย้ายเข้า sku_notes ตั้งแต่ 3 ต.ค. 2569 → ข้อที่เช็ค remark ยอมรับ it.nt.text ด้วย
 r = await api('/api/items/fields-bulk', { method: 'POST', body: { keys: [
   { company: 'SLC', whs: 'EKW', code: 'IN0001' }, { company: 'SLC', whs: 'EKW', code: 'IN0002' }, { company: 'SLC', whs: 'EKW', code: 'IN0003' }
 ], fields: { class: 'C', moq: 50 } } });
 chk('bulk สำเร็จ 3 แถว', r.status === 200 && r.j.updated === 3, JSON.stringify(r.j));
 items = (await api('/api/items?all=1')).j.items;
-chk('bulk เขียนค่าถูกทุกแถว', items.filter(x => x.class === 'C' && x.moq === 50).length === 3, JSON.stringify(items.map(x=>[x.code,x.class,x.moq])));
-chk('bulk ไม่แตะช่องที่ไม่ได้เลือก', items.find(x=>x.code==='IN0001').lt_days === 45 && items.find(x=>x.code==='IN0001').remark === 'สั่งล่วงหน้า 2 เดือน', '');
+chk('bulk เขียนค่าถูกทุกแถว', items.filter(x => ['IN0001','IN0002','IN0003'].includes(x.code) && x.company === 'SLC' && x.class === 'C' && x.moq === 50).length === 3, JSON.stringify(items.map(x=>[x.code,x.class,x.moq])));
+chk('bulk ไม่แตะช่องที่ไม่ได้เลือก', items.find(x=>x.code==='IN0001').lt_days === 45 && (x => x.remark === 'สั่งล่วงหน้า 2 เดือน' || x.nt?.text === 'สั่งล่วงหน้า 2 เดือน')(items.find(x=>x.code==='IN0001')), '');
 r = await api('/api/items/fields-bulk', { method: 'POST', body: { keys: [{ company: 'SLC', whs: 'EKW', code: 'IN0001' }], fields: {} } });
 chk('bulk ว่าง = 400', r.status === 400, JSON.stringify(r.j));
 r = await api('/api/items/fields-bulk', { method: 'POST', body: { keys: [], fields: { class: 'A' } } });
@@ -108,7 +109,7 @@ chk('bulk ไม่เลือก SKU = 400', r.status === 400, JSON.stringify(
 const s2 = new Date().toISOString();
 await api('/api/import/odoo-master', { method: 'POST', body: { company: 'SLC', rows: rows.map(x => ({ ...x, soh_ekw: (x.soh_ekw||0) + 1 })), replace: true, final: true, totals: { rows: 3 }, months, startedAt: s2 } });
 items = (await api('/api/items?all=1')).j.items; a = items.find(x => x.code === 'IN0001');
-chk('import รอบใหม่: ค่าทีมยังอยู่', a.class === 'C' && a.moq === 50 && a.lt_days === 45 && a.remark === 'สั่งล่วงหน้า 2 เดือน', JSON.stringify(a));
+chk('import รอบใหม่: ค่าทีมยังอยู่', a.class === 'C' && a.moq === 50 && a.lt_days === 45 && (a.remark === 'สั่งล่วงหน้า 2 เดือน' || a.nt?.text === 'สั่งล่วงหน้า 2 เดือน'), JSON.stringify(a));
 chk('import รอบใหม่: ตัวเลข Odoo อัปเดต', a.soh_ekw === 501, String(a.soh_ekw));
 chk('replace ล้าง exp_qty/soh_tlh_branch', a.exp_qty === 0 && a.soh_tlh_branch === 0, JSON.stringify({e:a.exp_qty, t:a.soh_tlh_branch}));
 

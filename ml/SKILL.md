@@ -109,3 +109,11 @@ sklearn รุ่นใหม่พังถ้าฟีเจอร์ไหน
 
 ## 🎯 3 ต.ค. 2569 — ผลทดสอบย้อนหลังรายสินค้าต่อบริษัท
 `run_all.py` ส่งออก `backtest_detail.json` (SLC) / `backtest_detail_<co>.json` (อื่น) ให้ dp เองทุกรอบ + เขียน `bt_final.company` · `export_backtest_detail.py` ปฏิเสธถ้าบริษัทไม่ตรง marker (ต้อง `--force`) — รายละเอียดใน CLAUDE.md
+
+
+## 🐛 4 ต.ค. 2569 — cache panel ข้ามบริษัท (แก้แล้ว) · run_all --company · เดือนในไฟล์ผล
+- `panel.build_cached()` เคยใช้ `panel.pkl` เก่าโดยไม่ดูแหล่ง → ผล Lumie 2 ต.ค. 2569 = ผล SLC เก่า · ตอนนี้จำ `panel.sig` (path+mtime ของข้อมูลตั้งต้น) ไม่ตรง = สร้างใหม่
+- `load.closed_months()`: จาก dp = 13 เดือนล่าสุด · Excel = 13 เดือนแรก · `run_backtest` 7 รอบ = 7 เดือนล่าสุด (ไม่ fix 6..12)
+- `run_all.py --company X` ใช้ `master_x.pkl` เอง (ไม่ต้องตั้ง env) · พิมพ์ข้อมูลตั้งต้น + เดือนที่พยากรณ์ + ⚠ ถ้าเก่า
+- `forecast_next_month.csv` มีคอลัมน์ `month` · `push_to_dp.py` อ่านเดือนจากไฟล์ · `--month` ไม่ตรง = หยุด
+- ขั้นตอน: `pull_from_dp → run_all --company → push_to_dp` · Lumie ก่อน SLC · รายละเอียดใน CLAUDE.md

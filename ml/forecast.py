@@ -73,7 +73,8 @@ out['vs_avg12_pct']=((out['forecast_next_month']/out['avg12_now'].replace(0,np.n
 out['growth_factor'] = _g['factor']
 out['growth_why'] = _g['why']
 out['company'] = COMPANY
-out = out[['company','whs','code','inv_id','name','cls','abc','seg','uom','lt','avg12_now','forecast_raw','growth_factor',
+out['month'] = str(nm)          # 4 ต.ค. 2569: เดือนที่พยากรณ์จริง (= เดือนล่าสุดที่ปิด + 1) — push_to_dp.py ใช้เป็นค่า --month เอง กันส่งผิดเดือน
+out = out[['company','month','whs','code','inv_id','name','cls','abc','seg','uom','lt','avg12_now','forecast_raw','growth_factor',
            'forecast_next_month','vs_avg12_pct','safety_multiplier','safety_days','order_up_to','growth_why']].sort_values('forecast_next_month',ascending=False)
 out.to_csv('forecast_next_month.csv', index=False)
 print("เดือนที่พยากรณ์:", nm, "| SKU:", len(out))

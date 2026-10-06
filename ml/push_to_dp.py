@@ -49,6 +49,7 @@ def main():
     rows = []
     row_co = []
     csv_companies = set()
+    csv_months = set()
     with open(a.csv, encoding='utf-8-sig') as f:
         for r in csv.DictReader(f):
             code = (r.get('code') or '').strip()
@@ -56,6 +57,8 @@ def main():
                 continue
             if r.get('company'):
                 csv_companies.add(r['company'].strip())
+            if r.get('month'):
+                csv_months.add(r['month'].strip()[:7])
             fc = r.get('forecast_next_month')
             row_co.append((r.get('company') or '').strip())
             rows.append({'code': code,
@@ -88,6 +91,25 @@ def main():
 
     # ---- เดือน: ไฟล์ชื่อ forecast_next_month = ค่าของ "เดือนถัดไป" เสมอ ----
     # ⚠️ เดิมค่าปริยายเป็น '' ทำให้ dp เก็บ fc_month เป็นค่าว่าง แล้วหน้า "เสนอซื้อ (AI)" ตัดทุกแถวทิ้งจนว่างทั้งหน้า
+    # 4 ต.ค. 2569: forecast.py เขียนคอลัมน์ month (= เดือนล่าสุดที่ปิด + 1) แล้ว → ใช้ค่านั้นเป็นหลัก
+    #   เคสจริง 2 ต.ค. 2569: ไฟล์เป็นค่าพยากรณ์เดือน ส.ค. (ข้อมูล Excel เก่า) แต่ถูกส่งเป็น --month 2026-10 → กระดานคะแนนจะเทียบผิดเดือน
+    if len(csv_months) == 1:
+        fm = csv_months.pop()
+        if a.month and a.month[:7] != fm:
+            raise SystemExit(f"❌ สั่งส่งเป็นเดือน {a.month} แต่ไฟล์นี้เป็นค่าพยากรณ์ของเดือน {fm}\n"
+                             f"   (คอลัมน์ month ที่ forecast.py เขียน = เดือนล่าสุดที่ปิดในข้อมูล + 1)\n"
+                             f"   ถ้าข้อมูลเก่า ให้รัน pull_from_dp.py แล้ว run_all.py ใหม่ก่อน · ไม่ต้องใส่ --month ระบบอ่านจากไฟล์เอง")
+        a.month = fm
+        cur = date.today().strftime('%Y-%m')
+        if fm < cur:
+            print(f"⚠ ค่าพยากรณ์ในไฟล์เป็นของเดือน {fm} ซึ่งผ่านไปแล้ว (เดือนนี้ {cur}) — ข้อมูลตั้งต้นยังไม่มีเดือนที่เพิ่งปิด")
+            if not a.dry:
+                try:
+                    ok = input("   ยังจะส่งต่อไหม? พิมพ์ y แล้ว Enter เพื่อส่ง: ").strip().lower() == 'y'
+                except EOFError:          # รันจากบอท/ไม่มีคนตอบ = ไม่ส่ง
+                    ok = False
+                if not ok:
+                    raise SystemExit("ยกเลิก — รัน pull_from_dp.py แล้ว run_all.py ใหม่ก่อน")
     if not a.month:
         t = date.today()
         a.month = f"{t.year + (t.month == 12):04d}-{(t.month % 12) + 1:02d}"
