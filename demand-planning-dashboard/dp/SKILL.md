@@ -574,3 +574,5 @@ dropdown `#prAuto` "Auto PO + ทั่วไป / เฉพาะ non-Auto PO /
 
 ## 15 ต.ค. — หน้า 🔧 หัว · เครื่อง: ตัวเลือกของหมดอายุ
 - `HDR.exp` ('' รวม / 'excl' ไม่รวม) ผ่าน `hdStock(co, code, s)` หัก lot หมดอายุ (จาก `/api/lots?days=0`, cache `HD.lots`) ออกจากสต็อกรายสาขา · ใช้กับตารางสาขา/การ์ดกางสาขา/hint เท่านั้น ไม่แตะ applyHeadCap
+
+## 15 ต.ค. (บ่าย) — ตารางสาขา: ตัวกรอง SKU แบบ multi-select (`HDR.pick`, id `hrPick`) ใช้ helper msDropdown/bindMsf เดียวกับตาราง "ต่อ SKU"

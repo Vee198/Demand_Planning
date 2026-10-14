@@ -2205,3 +2205,6 @@ dp: `public/js/calc.js` · `src/index.js` · `public/js/app.js` · `public/index
 - เจ้าของยืนยัน: 19K ที่ CEV คือหัว 1.5 mm lot IN000001979 ที่**หมดอายุแล้ว** (exp 26/08/2023) → ไม่ใช่บั๊ก · U03009 (20000 SH, Depth 2.0) ที่ CEV มีแค่ 200 reserved
 - เพิ่ม select `รวมของหมดอายุ / ไม่รวมของหมดอายุ` (`HDR.exp` '' | 'excl') ทั้งตาราง "ต่อ SKU" (`#hsExp`) และ "สาขาที่ต้องจัดการ" (`#hrExp`) ใช้ร่วมกัน · ไม่รวม = โหลด `/api/lots?days=0` (exp ≤ วันนี้) แล้วหัก (qty − reserved) ออกจากสต็อกรายสาขา (`loadExpLots`, `hdStock`, cache `HD.lots[co]` ล้างพร้อม HD.data) · กระทบ: แถวสาขา, การ์ดกางสาขาต่อ SKU, hint "หัวรุ่นอื่น" · **ไม่กระทบ** เพดาน/แนะนำสั่ง (applyHeadCap) · ค่าเริ่มต้น = รวม (เหมือนเดิม) ไม่จำข้ามรีเฟรช
 - แก้เฉพาะ public/ → Ctrl+F5
+
+## 🏬 รอบ 15 ต.ค. (บ่าย) — ตารางสาขา: เลือกหลาย SKU (APP_BUILD 2026-10-15b / sw dp-v62)
+- เพิ่ม multi-select "ทุก SKU" (`msDropdown('hrPick')` + `bindMsf(el,'hrPick',HDR,'pick',…)`) ในตาราง "🏬 สาขาที่ต้องจัดการ" · `HDR.pick[]` กรอง `o.x.it.code` · ตัดรหัสที่ไม่อยู่ในบริษัทปัจจุบันทิ้ง · ปุ่ม ✕ ล้างการกรอง ล้าง pick ด้วย · CSS `.msf[data-msf-id=hrPick]` ใช้ขนาดเดียวกับ hsPick · ใช้ร่วมกับตัวกรองสถานะ/สาขา/ของหมดอายุได้ · แก้เฉพาะ public/ → Ctrl+F5
