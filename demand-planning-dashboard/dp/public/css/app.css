@@ -141,6 +141,18 @@ tr.lot-row.open td{background:var(--blue-100)}
 tr.lot-row .caret{display:inline-block;width:14px;color:var(--blue-550);font-size:11px}
 tr.lot-row .caret-sp{display:inline-block;width:14px}
 tr.lot-sub td{background:#fafcfd;border-top-color:#eef4f6}
+/* 14 ต.ค. 2569 — การ์ด Lot หุบ/ขยายได้ · หน้าหัว·เครื่อง กางสาขาต่อ SKU + เลือกหลาย SKU */
+.lot-hd{cursor:pointer;user-select:none}
+.lot-hd .caret,tr.lot-grp .caret{display:inline-block;width:14px;color:var(--blue-550);font-size:12px}
+tr.lot-grp{cursor:pointer} tr.lot-grp:hover td{filter:brightness(.97)}
+.grp-off{display:none!important}
+.hs-x{width:34px;padding-left:6px!important;padding-right:0!important}
+.hs-tg{padding:0 7px;min-width:26px;line-height:22px}
+tr.hs-sub>td{background:#fafcfd;padding:8px 12px 12px;border-top-color:#eef4f6}
+tr.hs-sub>td:nth-child(2){border-left:3px solid var(--blue-250)}
+.hs-subtbl{width:100%}
+.msf[data-msf-id=hsPick] .msf-btn{max-width:260px}
+.msf[data-msf-id=hsPick] .msf-pop{min-width:340px;max-width:min(520px,90vw)}
 tr.lot-sub td:first-child{border-left:3px solid var(--blue-250)}
 /* 23 ก.ย. 2569 — เจ้าของ: "ชื่อที่แสดงมันสั้นๆ อยากได้ชื่อเต็ม เข็มไซส์ไหน" → เลิกตัดชื่อด้วย ellipsis ให้ขึ้นบรรทัดใหม่จนครบ (ชื่อจาก Odoo มีขนาด/ความยาวอยู่ในวงเล็บท้ายชื่ออยู่แล้ว) */
 td.name{max-width:380px;min-width:220px;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}

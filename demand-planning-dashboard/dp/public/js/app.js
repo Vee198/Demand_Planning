@@ -9,7 +9,7 @@ import { SC_MODELS, SC_LBL, SC_SHORT, SC_WINDOW, SC_MARGIN, SC_SKU_MARGIN, SC_SK
 
 // เวอร์ชันของโค้ดหน้าเว็บ — โชว์ที่แถบซ้ายล่างและหน้า "ตั้งค่า" เพื่อเช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหนอยู่
 // (8 ก.ย. 2569: เคยเจอเบราว์เซอร์แคช app.js เก่าไว้ ทำให้ดูเหมือนโค้ดใหม่ไม่ทำงาน)
-const APP_BUILD = '2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
+const APP_BUILD = '2026-10-14a · 📦 Lot ยืด/หุบ · 🔧 เลือกหลาย SKU + กางดูสาขาต่อ SKU · จำนวนเครื่องกำหนดเอง (MPT SLC 21 / Lumie 5) · 2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -1473,6 +1473,9 @@ loadDrLogs();
     };
   }
 }
+// 14 ต.ค. 2569 (เจ้าของ: "ตรง lot ทำให้ ยืด/หุบได้หน่อย") — กดหัวการ์ดหุบทั้งการ์ด · กดหัวกลุ่ม (หมดอายุแล้ว/ใกล้หมดอายุ/…) หุบทีละกลุ่ม · จำไว้ในเครื่อง
+const LOT_UI = (() => { let hide = false, grp = {}; try { hide = localStorage.getItem('dp-lots-hide') === '1'; grp = JSON.parse(localStorage.getItem('dp-lots-grp') || '{}') || {}; } catch { } return { hide, grp }; })();
+const lotUiSave = () => { try { localStorage.setItem('dp-lots-hide', LOT_UI.hide ? '1' : ''); localStorage.setItem('dp-lots-grp', JSON.stringify(LOT_UI.grp)); } catch { } };
 // ตาราง lot รายละเอียดใน drawer — ดึงสดจาก /api/items/.../lots (จับคู่ด้วย code หรือ inv_id) แยกกลุ่มตามสถานะหมดอายุ
 async function renderLots(it, coPath, whs, code) {
   const box = $('#drLots'); if (!box) return;
@@ -1505,30 +1508,54 @@ async function renderLots(it, coPath, whs, code) {
   const total = rows.reduce((a, l) => a + (+l.qty || 0), 0);
   const chipOf = lv => `<span class="tag ${lv === 'expired' ? 'tag-crit' : lv === 'soon' ? 'tag-warn' : lv === 'watch' ? 'tag-po' : lv === 'ok' ? 'tag-ok' : ''}">${LOT_LBL[lv]}</span>`;
   const leftCell = d => d == null ? '<span class="muted">–</span>' : d < 0 ? `<b class="tr-down">-${-d}</b>` : d <= LOT_WARN_DAYS ? `<b style="color:var(--serious)">${d}</b>` : String(d);
-  let html = head + `<div class="small muted" style="margin:4px 0 8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+  const headT = `<h3 id="drLotsHd" class="lot-hd" title="กดเพื่อหุบ/ขยายการ์ดนี้"><span class="caret">${LOT_UI.hide ? '▸' : '▾'}</span> ⏳ Lot / วันหมดอายุ <span class="small muted">(จาก Odoo Stock on hand ทุก location)</span>
+    <span id="drLotsSum" class="small muted${LOT_UI.hide ? '' : ' hidden'}">· ${lots.length} lot · รวม ${fmt(total)} ${esc(it.uom || '')}${grouped.expired ? ` · <b class="tr-down">หมดอายุแล้ว ${grouped.expired.length} lot</b>` : ''}</span></h3>`;
+  let html = headT + `<div id="drLotsBody"${LOT_UI.hide ? ' class="hidden"' : ''}><div class="small muted" style="margin:4px 0 8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <span>${lots.length} lot · ${rows.length} บรรทัด (lot × location) · รวม ${fmt(total)} ${esc(it.uom || '')}${meta ? ` · ข้อมูล lot ณ ${fmtDate(meta.ts)}` : ''} · นับวันจากวันนี้</span>
-      <button class="btn" id="drLotsAll" style="margin-left:auto">▾ กางทุก lot</button></div>
+      <button class="btn" id="drLotsGrp" style="margin-left:auto" title="หุบ/กางทุกกลุ่มสถานะ">▴ หุบทุกกลุ่ม</button>
+      <button class="btn" id="drLotsAll">▾ กางทุก lot</button></div>
     <div class="tbl-wrap"><table><thead><tr><th>Lot</th><th>Location</th><th class="num">จำนวน</th><th>วันผลิต</th><th>วันหมดอายุ</th><th class="num">เหลือ (วัน)</th><th>รับเข้า</th></tr></thead><tbody>`;
   let k = 0;
   for (const lv of ['expired', 'soon', 'watch', 'ok', 'none']) {
     const g = grouped[lv]; if (!g) continue;
-    html += `<tr><td colspan="7" style="background:var(--surface-2,#f3f7f9)">${chipOf(lv)} <span class="small muted">${g.length} lot · ${fmt(g.reduce((a, x) => a + x.qty, 0))} ชิ้น</span></td></tr>`;
+    const off = !!LOT_UI.grp[lv];
+    html += `<tr class="lot-grp" data-g="${lv}" title="กดเพื่อหุบ/กางกลุ่มนี้"><td colspan="7" style="background:var(--surface-2,#f3f7f9)"><span class="caret">${off ? '▸' : '▾'}</span> ${chipOf(lv)} <span class="small muted">${g.length} lot · ${fmt(g.reduce((a, x) => a + x.qty, 0))} ชิ้น</span></td></tr>`;
     for (const L of g) {
       const many = L.locs.length > 1; const key = 'lk' + (k++);
       const inTxt = !L.inFrom ? '' : L.inFrom === L.inTo ? fmtDate(L.inFrom) : `${fmtDate(L.inFrom)} – ${fmtDate(L.inTo)}`;
-      html += `<tr class="lot-row${many ? ' can-open' : ''}" data-lk="${key}" title="${many ? 'คลิกเพื่อดูรายสาขา' : esc(L.locs[0].location)}">
+      html += `<tr class="lot-row${many ? ' can-open' : ''}${off ? ' grp-off' : ''}" data-g="${lv}" data-lk="${key}" title="${many ? 'คลิกเพื่อดูรายสาขา' : esc(L.locs[0].location)}">
         <td>${many ? '<span class="caret">▸</span> ' : '<span class="caret-sp"></span>'}<b>${esc(L.lot)}</b>${L.mixed ? ' <span class="tag tag-warn small" title="lot นี้มีวันหมดอายุไม่ตรงกันในแต่ละสาขา">วันหมดอายุไม่ตรงกัน</span>' : ''}</td>
         <td>${many ? `<span class="tag">${L.locs.length} location</span>` : `<span class="tag">${esc(L.locs[0].location)}</span>`}</td>
         <td class="num"><b>${fmt(L.qty)}</b>${L.reserved ? `<br><span class="small muted">จอง ${fmt(L.reserved)}</span>` : ''}</td>
         <td class="small">${fmtDate(L.mfg)}</td><td class="small">${fmtDate(L.exp)}</td><td class="num">${leftCell(L.days)}</td><td class="small muted">${inTxt}</td></tr>`;
       if (many) for (const l of L.locs) {
-        html += `<tr class="lot-sub hidden" data-lk="${key}"><td class="small muted" style="padding-left:26px">↳</td>
+        html += `<tr class="lot-sub hidden${off ? ' grp-off' : ''}" data-g="${lv}" data-lk="${key}"><td class="small muted" style="padding-left:26px">↳</td>
           <td><span class="tag">${esc(l.location)}</span></td><td class="num">${fmt(l.qty)}${l.reserved ? `<br><span class="small muted">จอง ${fmt(l.reserved)}</span>` : ''}</td>
           <td class="small">${fmtDate(l.mfg)}</td><td class="small">${fmtDate(l.exp)}</td><td class="num small muted">${lotDays(l.exp) ?? '–'}</td><td class="small muted">${fmtDate(l.in_date)}</td></tr>`;
       }
     }
   }
-  box.innerHTML = html + '</tbody></table></div>';
+  box.innerHTML = html + '</tbody></table></div></div>';
+  {
+    const hdEl = $('#drLotsHd'), bodyEl = $('#drLotsBody'), sumEl = $('#drLotsSum');
+    if (hdEl) hdEl.onclick = () => {
+      LOT_UI.hide = !LOT_UI.hide; lotUiSave();
+      bodyEl.classList.toggle('hidden', LOT_UI.hide); sumEl.classList.toggle('hidden', !LOT_UI.hide);
+      hdEl.querySelector('.caret').textContent = LOT_UI.hide ? '▸' : '▾';
+    };
+    const lvs = Object.keys(grouped), grpBtn = $('#drLotsGrp');
+    const syncGrp = lv => {
+      const off = !!LOT_UI.grp[lv];
+      $$(`#drLots tr[data-g="${lv}"]:not(.lot-grp)`).forEach(tr => tr.classList.toggle('grp-off', off));
+      const c = $(`#drLots tr.lot-grp[data-g="${lv}"] .caret`); if (c) c.textContent = off ? '▸' : '▾';
+      if (grpBtn) grpBtn.textContent = lvs.every(l => LOT_UI.grp[l]) ? '▾ กางทุกกลุ่ม' : '▴ หุบทุกกลุ่ม';
+    };
+    $$('#drLots tr.lot-grp').forEach(tr => tr.onclick = () => { const lv = tr.dataset.g; LOT_UI.grp[lv] = !LOT_UI.grp[lv]; lotUiSave(); syncGrp(lv); });
+    if (grpBtn) {
+      grpBtn.textContent = lvs.every(l => LOT_UI.grp[l]) ? '▾ กางทุกกลุ่ม' : '▴ หุบทุกกลุ่ม';
+      grpBtn.onclick = () => { const off = !lvs.every(l => LOT_UI.grp[l]); lvs.forEach(l => { LOT_UI.grp[l] = off; }); lotUiSave(); lvs.forEach(syncGrp); };
+    }
+  }
   const setOpen = (key, open) => {
     $$(`#drLots tr.lot-sub[data-lk="${key}"]`).forEach(tr => tr.classList.toggle('hidden', !open));
     const c = $(`#drLots tr.lot-row[data-lk="${key}"] .caret`); if (c) { c.textContent = open ? '▾' : '▸'; c.parentElement.parentElement.classList.toggle('open', open); }
@@ -1978,6 +2005,21 @@ function allHeadRules() {
   }
   // V3 (8 ต.ค.): เจ้าของแก้ MPT จาก 20,800 (พิมพ์ผิด) เป็น 20,080 — กฎที่บันทึก 20,800 ไว้ก่อนหน้า แก้ให้เอง
   if ((+g.headRulesV || 0) < 3) for (const r of list) if (lcs(r.head).includes('mpt') && +r.shots === 20800) r.shots = 20080;
+  // V4 (14 ต.ค.): เจ้าของระบุจำนวนเครื่อง MPT จริง (Odoo นับไม่ตรง ยังหาสาเหตุอยู่) → SLC 21 · Lumie 5 ใส่ในช่อง fix ต่อบริษัท
+  //   กฎ MPT ที่ยังไม่มี fix: ไม่ระบุบริษัท → แยกเป็น SLC + Lumie · ระบุบริษัทแล้ว → ใส่ fix ให้ · มีกฎบริษัทเดียว → เติมอีกบริษัทให้ (ลบ/แก้ได้ที่หน้า 🔧)
+  if ((+g.headRulesV || 0) < 4) {
+    const FIX = { SLC: 21, Lumie: 5 }, out = [];
+    for (const r of list) {
+      if (lcs(r.head).includes('mpt') && !(+r.fix > 0)) {
+        if (!r.co) { for (const k of Object.keys(FIX)) out.push({ ...r, co: k, fix: FIX[k] }); continue; }
+        if (FIX[r.co]) { out.push({ ...r, fix: FIX[r.co] }); continue; }
+      }
+      out.push(r);
+    }
+    const mpt = out.filter(r => lcs(r.head).includes('mpt'));
+    for (const k of Object.keys(FIX)) if (mpt.length && !mpt.some(r => r.co === k)) out.push({ ...mpt[0], co: k, fix: FIX[k] });
+    list = out;
+  }
   _hrMemo = { g, list };
   return list;
 }
@@ -1997,11 +2039,12 @@ function applyHeadCap(it, r) {
   const rule = headRuleOf(it); if (!rule) return r;
   const co = it.company || 'SLC', ms = machinesOf(rule, co), spH = shotsPerHead(it);
   const per = Math.max(0, +rule.per || 0), spare = Math.max(0, +rule.spare || 0);
+  const fixed = +rule.fix > 0, nMach = fixed ? Math.round(+rule.fix) : ms.length;   // fix = จำนวนเครื่องที่เจ้าของกำหนด (ทับจำนวนที่พบใน Odoo)
   const byBr = {}; for (const a of ms) { const b = String(a.branch || '').toUpperCase() || '?'; byBr[b] = (byBr[b] || 0) + 1; }
   const hold = r.sohAll + r.po;
-  const h = { rule, spH, machines: ms.length, byBr, branches: Object.keys(byBr).filter(b => b !== '?').length, per, spare,
-    capHeads: ms.length * per + spare, holdHeads: spH ? hold / spH : null, wantHeads: null, buyHeads: null, from: null, capped: false,
-    active: !!(spH && ms.length && S.global?.headCap !== false) };
+  const h = { rule, spH, machines: nMach, found: ms.length, fixed, byBr, branches: Object.keys(byBr).filter(b => b !== '?').length, per, spare,
+    capHeads: nMach * per + spare, holdHeads: spH ? hold / spH : null, wantHeads: null, buyHeads: null, from: null, capped: false,
+    active: !!(spH && nMach && S.global?.headCap !== false) };
   if (h.active && r.suggestQty > 0) {
     const want = Math.ceil(r.suggestQty / spH - 1e-9);
     const room = Math.max(0, Math.floor((h.capHeads * spH - hold) / spH + 1e-9));
@@ -2046,7 +2089,7 @@ function headCallout(it, r) {
   const h = r.head; if (!h) return '';
   if (!h.machines) return `<div class="callout warn" style="margin-top:8px">🔧 <b>หัว · เครื่อง</b> (${esc(h.rule.machine)}) — ยังไม่พบเครื่องที่ Running ใน Odoo ${S.assets?.length ? 'ที่ตรงกับคำค้นในตาราง 🔧 หัว · เครื่อง' : '(บอทยังไม่ได้ส่งรายการเครื่อง — กด 🔄 ส่งทั้งหมดขึ้น dp อีกครั้ง ด้วยบอทรุ่นใหม่)'} · ยังไม่คุมจำนวนหัว</div>`;
   if (!h.spH) return `<div class="callout warn" style="margin-top:8px">🔧 <b>หัว · เครื่อง</b> — มีเครื่อง ${fmt(h.machines)} เครื่อง แต่ยังไม่รู้ว่า 1 หัวกี่ Shot (ชื่อสินค้าไม่มี "Volume: … SH") — ใส่ที่ช่อง "ขนาดบรรจุ" ของ SKU นี้</div>`;
-  return `<div class="callout ${h.capped ? 'warn' : ''}" style="margin-top:8px">🔧 <b>หัว · เครื่อง</b> — 1 หัว = ${fmt(h.spH)} ${esc(it.uom || 'Shot')} · เครื่อง Running <b>${fmt(h.machines)}</b> เครื่อง ใน ${fmt(h.branches)} สาขา
+  return `<div class="callout ${h.capped ? 'warn' : ''}" style="margin-top:8px">🔧 <b>หัว · เครื่อง</b> — 1 หัว = ${fmt(h.spH)} ${esc(it.uom || 'Shot')} · เครื่อง Running <b>${fmt(h.machines)}</b> เครื่อง${h.fixed ? ` <span class="tag tag-warn" title="เจ้าของกำหนดจำนวนเครื่องเอง (ทับจำนวนที่พบใน Odoo Assets) — แก้ที่หน้า 🔧 หัว · เครื่อง ช่อง 'เครื่อง (กำหนดเอง)'">กำหนดเอง · Odoo พบ ${fmt(h.found)}</span>` : ` ใน ${fmt(h.branches)} สาขา`}
     · เพดาน ${fmt(h.machines)} × ${fmt(h.per)}${h.spare ? ` + สำรองคลัง ${fmt(h.spare)}` : ''} = <b>${fmt(h.capHeads)} หัว</b> · มีอยู่ (ทุกที่ + PO) ≈ <b>${fmt(h.holdHeads, 1)} หัว</b>
     ${h.from !== null ? `<br>แนะนำสั่ง: สูตรเดิม ${fmt(h.from)} ≈ ${fmt(h.wantHeads)} หัว → <b>${fmt(h.buyHeads)} หัว</b> (${fmt(h.buyHeads * h.spH)})${h.capped ? ' — <b>ตัดลงเพราะเกินจำนวนเครื่อง</b>' : ''}` : ''}
     ${!h.active ? '<br><span class="small muted">ปิดการคุมจำนวนหัวอยู่ (หน้า 🔧 หัว · เครื่อง)</span>' : ''}</div>`;
@@ -2148,7 +2191,7 @@ const HR_COLS = [
   { k: 'days', label: 'พอใช้', num: true, get: o => o.days ?? 1e9 },
   { k: 'st', label: 'สถานะ', get: o => -HEAD_ST[o.st].o, title: 'เรียงจากเร่งด่วนมากไปน้อย (กดซ้ำเพื่อกลับด้าน)' },
 ];
-const HDS = { sort: '', dir: -1, lv: '' };   // ตาราง "ต่อ SKU (หัว)" · sort '' = ลำดับเดิม (ถูกตัดเพดานก่อน แล้วตามการใช้)
+const HDS = { sort: '', dir: -1, lv: '', pick: [], open: new Set() };   // pick = เลือก SKU เฉพาะตัว (หลายตัวได้) · open = SKU ที่กางดูสาขาอยู่   // ตาราง "ต่อ SKU (หัว)" · sort '' = ลำดับเดิม (ถูกตัดเพดานก่อน แล้วตามการใช้)
 const HS_COLS = [
   { k: 'code', label: 'SKU / ชื่อ', get: x => String(x.it.code).toLowerCase() },
   { k: 'level', label: 'สถานะ', get: x => -(LEVELS[x.r.level]?.order ?? 9), title: 'สีสถานะของ SKU (แดง→เทา) · กดเพื่อเรียงจากวิกฤตก่อน' },
@@ -2180,7 +2223,9 @@ function viewHeads(el) {
   const hrc = HR_COLS.find(c => c.k === HDR.sort);
   if (hrc) shown = [...shown].sort((a, b) => { const p = hrc.get(a), q = hrc.get(b); return (p > q ? 1 : p < q ? -1 : 0) * HDR.dir; });
   // ตาราง "ต่อ SKU (หัว)": กรองตามสถานะ SKU (สีเดียวกับทั้งเว็บ) หรือ "ถูกตัดเพราะเกินจำนวนเครื่อง" + เรียงตามคอลัมน์
-  let skuList = list.filter(x => !HDS.lv || (HDS.lv === '_cap' ? x.r.head.capped : x.r.level === HDS.lv));
+  HDS.pick = HDS.pick.filter(c => list.some(x => x.it.code === c));      // 14 ต.ค.: เลือก SKU เฉพาะตัว (เปลี่ยนบริษัทแล้วรหัสที่ไม่อยู่ในบริษัทนี้ถูกตัดทิ้ง)
+  const pickOpts = [...list].sort((p, q) => String(p.it.code).localeCompare(String(q.it.code))).map(x => ({ value: x.it.code, label: `${x.it.code} · ${x.it.name}` }));
+  let skuList = list.filter(x => (!HDS.pick.length || HDS.pick.includes(x.it.code)) && (!HDS.lv || (HDS.lv === '_cap' ? x.r.head.capped : x.r.level === HDS.lv)));
   const hsc = HS_COLS.find(c => c.k === HDS.sort);
   skuList = hsc ? skuList.sort((a, b) => { const p = hsc.get(a), q = hsc.get(b); return (p > q ? 1 : p < q ? -1 : 0) * HDS.dir; })
                 : skuList.sort((a, b) => (b.r.head.capped - a.r.head.capped) || (b.r.avg - a.r.avg));
@@ -2189,6 +2234,22 @@ function viewHeads(el) {
   const savedV = capped.reduce((a, x) => a + (x.r.head.wantHeads - x.r.head.buyHeads) * x.r.head.spH * (+x.it.cost || 0), 0);
   const coAssets = (S.assets || []).filter(a => (a.company || 'SLC') === co);
   const ed = isPlanner();
+  // 14 ต.ค.: กดแถว SKU (ปุ่ม ▸) กางดูว่า SKU นี้มีของ/เครื่องอยู่สาขาไหนบ้าง — ใช้ข้อมูลเดียวกับการ์ดรายสาขาใน drawer (headBranchRows)
+  const hsSubBody = x => {
+    if (!data) return '<span class="muted">กำลังโหลดสต็อกรายสาขา…</span>';
+    if (!data.has) return '<span class="muted">ยังไม่มีสต็อกรายสาขา — กด 🔄 ส่งทั้งหมดขึ้น dp อีกครั้ง</span>';
+    const d = data.rows?.[x.it.code], h = x.r.head, uom = esc(x.it.uom || 'Shot');
+    const rs = d ? headBranchRows(x.it, x.r, d.s, d.u).sort((p, q) => q.q - p.q || q.m - p.m) : [];
+    if (!rs.length) return '<span class="muted">SKU นี้ไม่มีของ/เครื่อง/การเบิกที่สาขาไหนเลย (ของทั้งหมดอยู่คลังหลัก)</span>';
+    const have = rs.filter(o => o.q > 0), tot = have.reduce((s, o) => s + o.q, 0);
+    return `<div class="small muted" style="margin:2px 0 6px">มีของที่ <b>${fmt(have.length)}</b> สาขา · รวม ${fmt(tot)} ${uom}${h.spH ? ` ≈ ${headTxt(tot, h.spH)}` : ''} · พบเครื่อง Running ใน Odoo ${fmt(rs.filter(o => o.m).length)} สาขา${h.fixed ? ` · จำนวนเครื่องที่ใช้คิด <b>${fmt(h.machines)}</b> (กำหนดเอง)` : ''}</div>
+    <table class="small hs-subtbl"><thead><tr><th>สาขา</th><th class="num">เครื่อง</th><th class="num">มีของ (${uom})</th><th class="num">เบิก/เดือน</th><th class="num">พอใช้</th><th>สถานะ</th></tr></thead><tbody>
+    ${rs.map(o => `<tr><td><b>${esc(brFull(o.b))}</b></td><td class="num">${o.m ? fmt(o.m) : '<span class="muted">–</span>'}</td>
+      <td class="num">${o.q > 0 ? fmt(o.q) : '<span class="muted">0</span>'}${h.spH && o.q > 0 ? `<div class="muted" style="font-size:11px">${headTxt(o.q, h.spH)}</div>` : ''}</td>
+      <td class="num">${o.u ? fmt(o.u, 0) : '<span class="muted">–</span>'}</td><td class="num">${o.days === null ? '–' : fmt(o.days) + ' วัน'}</td>
+      <td class="${HEAD_ST[o.st].c}">${HEAD_ST[o.st].t}</td></tr>`).join('')}</tbody></table>`;
+  };
+  const hsSub = x => `<tr class="hs-sub"><td></td><td colspan="9">${hsSubBody(x)}</td></tr>`;
   const ruleRow = (r, i) => `<tr data-i="${i}">
     <td><select data-f="co" ${ed ? '' : 'disabled'}><option value="">ทุกบริษัท</option>${companies().map(k => `<option ${r.co === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></td>
     <td><input data-f="machine" value="${esc(r.machine || '')}" placeholder="เช่น MPT" ${ed ? '' : 'disabled'}></td>
@@ -2197,7 +2258,8 @@ function viewHeads(el) {
     <td><input data-f="shots" type="number" min="0" step="1" value="${esc(r.shots ?? '')}" placeholder="จากชื่อ" style="width:90px" ${ed ? '' : 'disabled'}></td>
     <td><input data-f="per" type="number" min="0" step="1" value="${esc(r.per ?? 2)}" style="width:70px" ${ed ? '' : 'disabled'}></td>
     <td><input data-f="spare" type="number" min="0" step="1" value="${esc(r.spare ?? 0)}" style="width:70px" ${ed ? '' : 'disabled'}></td>
-    <td class="num">${(() => { const ms = machinesOf(r, r.co || co); return `<b>${fmt(ms.length)}</b> <span class="muted small">/ ${fmt(new Set(ms.map(a => a.branch).filter(Boolean)).size)} สาขา</span>`; })()}</td>
+    <td><input data-f="fix" type="number" min="0" step="1" value="${esc(r.fix ?? '')}" placeholder="ตาม Odoo" style="width:84px" ${ed ? '' : 'disabled'}></td>
+    <td class="num">${(() => { const ms = machinesOf(r, r.co || co), f = +r.fix > 0; return `<b>${fmt(ms.length)}</b> <span class="muted small">/ ${fmt(new Set(ms.map(a => a.branch).filter(Boolean)).size)} สาขา</span>${f && ms.length !== +r.fix ? `<div class="small warn" title="ระบบใช้ ${fmt(+r.fix)} เครื่อง (กำหนดเอง) · Odoo นับได้ ${fmt(ms.length)}">Odoo ${ms.length < +r.fix ? 'น้อยกว่า' : 'มากกว่า'}ที่กำหนด ${fmt(Math.abs(ms.length - r.fix))}</div>` : ''}`; })()}</td>
     <td class="num">${fmt(S.rows.filter(x => x.r.head?.rule === r).length)}</td>
     <td>${ed ? `<button class="btn btn-ghost btn-sm" data-del="${i}">✕</button>` : ''}</td></tr>`;
   el.innerHTML = `
@@ -2213,8 +2275,8 @@ function viewHeads(el) {
   </div>
 
   <div class="card" style="margin-top:12px"><h3>🔗 จับคู่เครื่อง ↔ หัว <span class="small muted">(คำค้นไม่สนตัวพิมพ์ · หัว = คำในชื่อ SKU · เครื่อง = คำในชื่อ Asset)</span></h3>
-    <div class="tbl-wrap"><table class="small" id="hrRules"><thead><tr><th>บริษัท</th><th>คำในชื่อเครื่อง</th><th title="กรองเพิ่มด้วย Asset Profile เช่น MEDICAL — กันอุปกรณ์เสริมที่ชื่อคล้ายกัน">Profile มีคำว่า</th><th>คำในชื่อหัว (SKU)</th><th class="num" title="ว่าง = อ่านจากชื่อสินค้า · ทีมใส่ขนาดบรรจุต่อ SKU ทับได้">Shot/หัว</th><th class="num" title="ต่อเครื่อง ต่อ SKU (ต่อ Depth) · 2 = ใช้อยู่ 1 + สำรอง 1">หัว/เครื่อง</th><th class="num" title="หัวสำรองที่คลังเพิ่มจากเพดาน (ต่อ SKU)">สำรองคลัง</th><th class="num">เครื่องที่พบ</th><th class="num">SKU</th><th></th></tr></thead>
-    <tbody>${rules.map(ruleRow).join('') || `<tr><td colspan="10" class="muted">ยังไม่มีกฎ</td></tr>`}</tbody></table></div>
+    <div class="tbl-wrap"><table class="small" id="hrRules"><thead><tr><th>บริษัท</th><th>คำในชื่อเครื่อง</th><th title="กรองเพิ่มด้วย Asset Profile เช่น MEDICAL — กันอุปกรณ์เสริมที่ชื่อคล้ายกัน">Profile มีคำว่า</th><th>คำในชื่อหัว (SKU)</th><th class="num" title="ว่าง = อ่านจากชื่อสินค้า · ทีมใส่ขนาดบรรจุต่อ SKU ทับได้">Shot/หัว</th><th class="num" title="ต่อเครื่อง ต่อ SKU (ต่อ Depth) · 2 = ใช้อยู่ 1 + สำรอง 1">หัว/เครื่อง</th><th class="num" title="หัวสำรองที่คลังเพิ่มจากเพดาน (ต่อ SKU)">สำรองคลัง</th><th class="num" title="จำนวนเครื่องที่เจ้าของระบุเอง — ถ้าใส่ ระบบใช้ตัวเลขนี้คิดเพดานแทนจำนวนที่พบใน Odoo (ว่าง = ใช้ตาม Odoo) · ใช้ระหว่างรอแก้ข้อมูลเครื่องใน Odoo">เครื่อง (กำหนดเอง)</th><th class="num">เครื่องที่พบใน Odoo</th><th class="num">SKU</th><th></th></tr></thead>
+    <tbody>${rules.map(ruleRow).join('') || `<tr><td colspan="11" class="muted">ยังไม่มีกฎ</td></tr>`}</tbody></table></div>
     ${ed ? `<div class="toolbar" style="margin-top:8px"><button class="btn btn-ghost btn-sm" id="hrAdd">＋ เพิ่มเครื่อง</button><button class="btn btn-primary btn-sm" id="hrSave">💾 บันทึก</button>
       <label class="chk small"><input type="checkbox" id="hrCap" ${S.global?.headCap !== false ? 'checked' : ''}> คุม "แนะนำสั่ง" ไม่ให้เกินจำนวนเครื่อง × หัว/เครื่อง (ปัดเป็นหัวเต็ม)</label></div>` : ''}
     <details style="margin-top:8px"><summary class="small">ดูรายการเครื่อง Running ของ ${esc(COMPANY_LBL[co] || co)} (${fmt(coAssets.length)})</summary>
@@ -2223,19 +2285,21 @@ function viewHeads(el) {
       </tbody></table></div></details></div>
 
   <div class="card" style="margin-top:12px"><h3>📦 ต่อ SKU (หัว) <span class="small muted">${fmt(skuList.length)}${skuList.length !== list.length ? ` / ${fmt(list.length)}` : ''} SKU · กดหัวคอลัมน์เพื่อเรียง</span></h3>
-    <div class="toolbar"><select id="hsLv" title="กรองตามสถานะของ SKU"><option value="">ทุกสถานะ (${fmt(list.length)})</option>
+    <div class="toolbar">${msDropdown('hsPick', pickOpts, HDS.pick, 'ทุก SKU')}<select id="hsLv" title="กรองตามสถานะของ SKU"><option value="">ทุกสถานะ (${fmt(list.length)})</option>
       ${LEVEL_KEYS.filter(k => list.some(x => x.r.level === k)).map(k => `<option value="${k}"${HDS.lv === k ? ' selected' : ''}>${esc(LEVELS[k].label)} (${fmt(list.filter(x => x.r.level === k).length)})</option>`).join('')}
       <option value="_cap"${HDS.lv === '_cap' ? ' selected' : ''}>✂ ถูกตัดเพราะเกินจำนวนเครื่อง (${fmt(capped.length)})</option></select>
-      ${HDS.sort || HDS.lv ? '<button class="btn btn-ghost btn-sm" id="hsReset">✕ ล้างการกรอง/เรียง</button>' : ''}</div>
+      ${HDS.sort || HDS.lv || HDS.pick.length ? '<button class="btn btn-ghost btn-sm" id="hsReset">✕ ล้างการกรอง/เรียง</button>' : ''}
+      <button class="btn btn-ghost btn-sm" id="hsOpenAll" title="กาง/หุบการ์ดสาขาของทุกแถวที่แสดง" style="margin-left:auto">↕ กาง/หุบสาขาทุกแถว</button></div>
     <div class="tbl-wrap"><table class="small" id="hsTbl"><thead><tr>
-    ${HS_COLS.map(c => sortTh(c.k, c.label, HDS.sort, HDS.dir, c.num, c.title)).join('')}</tr></thead><tbody>
+    <th class="hs-x" title="กดลูกศรเพื่อดูว่าอยู่สาขาไหนบ้าง"></th>${HS_COLS.map(c => sortTh(c.k, c.label, HDS.sort, HDS.dir, c.num, c.title)).join('')}</tr></thead><tbody>
     ${skuList.map(x => { const h = x.r.head; return `<tr class="row" data-key="${x.it.company || 'SLC'}|${x.it.whs}|${x.it.code}">
+      <td class="hs-x"><button type="button" class="btn btn-ghost btn-sm hs-tg" data-code="${esc(x.it.code)}" title="ดูว่า SKU นี้อยู่สาขาไหนบ้าง">${HDS.open.has(String(x.it.code)) ? '▾' : '▸'}</button></td>
       <td class="name"><b>${esc(x.it.code)}</b><br><span class="small muted">${esc(x.it.name)}</span></td>
       <td>${chip(x.r.level)}</td>
       <td class="num">${h.spH ? fmt(h.spH) : '<span class="bad" title="ใส่ขนาดบรรจุของ SKU">?</span>'}${(() => { const p = packOf(x.it); return p?.src === 'head' && p.nameQty && p.nameQty !== p.qty ? `<div class="small warn" title="ใช้ตัวเลขในตาราง (เจ้าของกำหนด) แทนชื่อสินค้า · ถ้า Tip นี้ไม่เท่ากับตัวอื่น ใส่ขนาดบรรจุต่อ SKU ทับได้">ชื่อเขียน ${fmt(p.nameQty)}</div>` : p?.src === 'team' ? '<div class="small muted">ทีมใส่เอง</div>' : ''; })()}</td><td class="num">${fmt(h.machines)}</td>
       <td class="num">${h.machines ? fmt(h.capHeads) : '–'}</td><td class="num">${h.holdHeads === null ? '–' : fmt(h.holdHeads, 1)}</td><td class="num">${fmt(x.r.avg, 0)}</td>
       <td class="num">${h.from !== null ? fmt(h.from) : fmt(x.r.suggestQty)}</td>
-      <td class="num">${h.buyHeads !== null ? `<b>${fmt(h.buyHeads)}</b> หัว${h.capped ? ` <span class="tag tag-warn" title="อยากได้ ${fmt(h.wantHeads)} หัว แต่เกินเพดาน">ตัดจาก ${fmt(h.wantHeads)}</span>` : ''}` : '<span class="muted">–</span>'}</td></tr>`; }).join('') || `<tr><td colspan="9" class="muted">${list.length ? 'ไม่มี SKU ตามสถานะที่เลือก' : 'ไม่มี SKU ที่ชื่อตรงกับคำในชื่อหัว'}</td></tr>`}
+      <td class="num">${h.buyHeads !== null ? `<b>${fmt(h.buyHeads)}</b> หัว${h.capped ? ` <span class="tag tag-warn" title="อยากได้ ${fmt(h.wantHeads)} หัว แต่เกินเพดาน">ตัดจาก ${fmt(h.wantHeads)}</span>` : ''}` : '<span class="muted">–</span>'}</td></tr>${HDS.open.has(String(x.it.code)) ? hsSub(x) : ''}`; }).join('') || `<tr><td colspan="10" class="muted">${list.length ? 'ไม่มี SKU ตามสถานะที่เลือก' : 'ไม่มี SKU ที่ชื่อตรงกับคำในชื่อหัว'}</td></tr>`}
   </tbody></table></div></div>
 
   <div class="card" style="margin-top:12px"><h3>🏬 สาขาที่ต้องจัดการ <span class="small muted">(เครื่อง Running · ของที่สาขา · เบิกเฉลี่ย 3 เดือน)</span></h3>
@@ -2258,7 +2322,19 @@ function viewHeads(el) {
   $('#hrRa', el).onchange = e => { HDR.ra = e.target.value; viewHeads(el); };
   const _hr = $('#hrReset', el); if (_hr) _hr.onclick = () => { HDR.sort = ''; HDR.show = ''; HDR.br = ''; HDR.ra = ''; viewHeads(el); };
   $('#hsLv', el).onchange = e => { HDS.lv = e.target.value; viewHeads(el); };
-  const _hs = $('#hsReset', el); if (_hs) _hs.onclick = () => { HDS.sort = ''; HDS.lv = ''; viewHeads(el); };
+  const _hs = $('#hsReset', el); if (_hs) _hs.onclick = () => { HDS.sort = ''; HDS.lv = ''; HDS.pick = []; viewHeads(el); };
+  bindMsf(el, 'hsPick', HDS, 'pick', 'ทุก SKU', pickOpts, () => viewHeads(el));
+  {
+    const hsX = new Map(skuList.map(x => [String(x.it.code), x]));
+    $$('.hs-tg', el).forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      const code = b.dataset.code, tr = b.closest('tr'), nxt = tr.nextElementSibling, x = hsX.get(code); if (!x) return;
+      if (HDS.open.has(code)) { HDS.open.delete(code); if (nxt?.classList.contains('hs-sub')) nxt.remove(); b.textContent = '▸'; }
+      else { HDS.open.add(code); tr.insertAdjacentHTML('afterend', hsSub(x)); b.textContent = '▾'; }
+    });
+    const _oa = $('#hsOpenAll', el);
+    if (_oa) _oa.onclick = () => { const all = skuList.length && skuList.every(x => HDS.open.has(String(x.it.code))); for (const x of skuList) all ? HDS.open.delete(String(x.it.code)) : HDS.open.add(String(x.it.code)); viewHeads(el); };
+  }
   if ($('#hsTbl', el)) bindSortTh($('#hsTbl', el), HDS, () => viewHeads(el));
   if ($('#hrTbl', el)) bindSortTh($('#hrTbl', el), HDR, () => viewHeads(el));   // ตารางสาขามีเฉพาะเมื่อโหลดสต็อกรายสาขาแล้ว
   bindRA(el);
@@ -2267,14 +2343,14 @@ function viewHeads(el) {
   if (ed) {
     const readRules = () => $$('#hrRules tbody tr[data-i]', el).map(tr => {
       const g = f => $(`[data-f="${f}"]`, tr).value.trim();
-      return { co: g('co'), machine: g('machine'), profile: g('profile'), head: g('head'), shots: +g('shots') > 0 ? +g('shots') : null, per: Math.max(0, +g('per') || 0), spare: Math.max(0, +g('spare') || 0) };
+      return { co: g('co'), machine: g('machine'), profile: g('profile'), head: g('head'), shots: +g('shots') > 0 ? +g('shots') : null, per: Math.max(0, +g('per') || 0), spare: Math.max(0, +g('spare') || 0), fix: +g('fix') > 0 ? Math.round(+g('fix')) : null };
     });
-    const tmp = rs => { S.global = { ...S.global, headRules: rs, headRulesV: 3 }; viewHeads(el); };
-    $('#hrAdd', el).onclick = () => tmp([...readRules(), { co, machine: '', profile: '', head: '', shots: null, per: 2, spare: 0 }]);
+    const tmp = rs => { S.global = { ...S.global, headRules: rs, headRulesV: 4 }; viewHeads(el); };
+    $('#hrAdd', el).onclick = () => tmp([...readRules(), { co, machine: '', profile: '', head: '', shots: null, per: 2, spare: 0, fix: null }]);
     $$('[data-del]', el).forEach(b => b.onclick = () => { const rs = readRules(); rs.splice(+b.dataset.del, 1); tmp(rs); });
     $('#hrSave', el).onclick = async () => {
       const rs = readRules().filter(r => r.machine && r.head);
-      try { const r = await api('/api/settings', { method: 'PUT', body: { headRules: rs, headRulesV: 3, headCap: $('#hrCap', el).checked } }); S.global = r.global; recompute(); toast('บันทึกแล้ว ✓ คำนวณแนะนำสั่งใหม่'); viewHeads(el); }
+      try { const r = await api('/api/settings', { method: 'PUT', body: { headRules: rs, headRulesV: 4, headCap: $('#hrCap', el).checked } }); S.global = r.global; recompute(); toast('บันทึกแล้ว ✓ คำนวณแนะนำสั่งใหม่'); viewHeads(el); }
       catch (e) { toast('บันทึกไม่สำเร็จ: ' + e.message, 4000); }
     };
   }

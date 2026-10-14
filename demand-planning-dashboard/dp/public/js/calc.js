@@ -18,8 +18,10 @@ export const DEFAULT_SETTINGS = {
   headCap: true,            // 🔧 หัว · เครื่อง (6 ต.ค. 2569): แนะนำสั่งของที่ซื้อเป็นหัว ปัดเป็นหัวเต็ม + ไม่เกิน เครื่อง Running × หัว/เครื่อง
   // จับคู่เครื่อง↔หัว — แก้ที่หน้า 🔧 หัว · เครื่อง · shots = Shot ต่อหัวที่เจ้าของกำหนด (7 ต.ค. 2569) มาก่อนตัวเลขในชื่อสินค้า
   //   (เจ้าของยืนยัน 8 ต.ค.: MPT 20,080 = ตรงกับชื่อใน Odoo (เคยพิมพ์ผิดเป็น 20,800) · Volnewmer 3,040 (ชื่อ F Tip 4,040 / I Tip 6,040 ขัดกัน) · Ulthera 2,400)
+  //   fix = จำนวนเครื่องที่เจ้าของกำหนดเอง (14 ต.ค. 2569: Odoo นับเครื่อง MPT ไม่ตรง — SLC 21 เครื่อง · Lumie 5 เครื่อง) · ว่าง = ใช้จำนวนที่พบใน Odoo Assets
   headRules: [
-    { co: 'SLC', machine: 'MPT', profile: 'MEDICAL', head: 'Cartridge MPT', shots: 20080, per: 2, spare: 0 },
+    { co: 'SLC', machine: 'MPT', profile: 'MEDICAL', head: 'Cartridge MPT', shots: 20080, per: 2, spare: 0, fix: 21 },
+    { co: 'Lumie', machine: 'MPT', profile: 'MEDICAL', head: 'Cartridge MPT', shots: 20080, per: 2, spare: 0, fix: 5 },
     { co: 'SLC', machine: 'Ulthera', profile: 'MEDICAL', head: 'Ulthera Tip', shots: 2400, per: 2, spare: 0 },
     { co: 'SLC', machine: 'Volnewmer', profile: 'MEDICAL', head: 'Volnewmer', shots: 3040, per: 2, spare: 0 },
   ],   // (headRulesV ไม่อยู่ในค่าตั้งต้นโดยเจตนา — app.js ใช้ดูว่ากฎที่บันทึกไว้เป็นรุ่นก่อนมี shots หรือยัง)

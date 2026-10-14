@@ -560,3 +560,9 @@ dropdown `#prAuto` "Auto PO + ทั่วไป / เฉพาะ non-Auto PO /
 - แสดงสาขาเป็นชื่อเต็มเสมอ: `brFull(code)` จาก `public/js/branches.js` (รหัสที่ไม่มีใน Branch_Mapping.xlsx เช่น EKW = แสดงรหัสเดิม ห้ามเดา) — สาขาใหม่ให้เติมใน branches.js
 - แถวที่ทีมต้องใส่สถานะ/ความเห็นเอง (หัว·เครื่อง "สาขาที่ต้องจัดการ" · ⏳ วันหมดอายุ · 🏷️ ระบายของ) ใช้ตัวช่วยกลาง `raCell/bindRA/raFilterSel/raMatch` + API `/api/row-actions` (ตาราง `row_actions` + log `ROW_ACTION`) — อย่าสร้างกล่องความเห็นใหม่ซ้ำ ให้เพิ่ม scope ใน `RA_SCOPES` (server) กับ `RA_ST` (web) แล้วเรียก `raCell(scope, company, key, label)` + `bindRA(root)`
 - การ์ดสาขาตุนยืด/หุบ (`hoardBrCard`) · หัว·เครื่องกรอง+เรียงได้ทุกตาราง (`HDS`/`HDR`)
+
+## 14 ต.ค. 2569 — Lot หุบ/ขยาย · หัว·เครื่อง เลือกหลาย SKU + กางสาขา · จำนวนเครื่องกำหนดเอง — `APP_BUILD 2026-10-14a` · `sw dp-v59` (รายละเอียดใน CLAUDE.md หัวข้อเดียวกัน)
+- การ์ด Lot ใน drawer: กดหัวการ์ดหุบทั้งการ์ด · กดหัวกลุ่มหุบทีละกลุ่ม · ปุ่มหุบ/กางทุกกลุ่ม · จำใน localStorage (`LOT_UI`) · ใช้ `.grp-off` ไม่ใช่ `.hidden` (แถวย่อยรายสาขาใช้ `.hidden` อยู่)
+- หน้า 🔧 ตาราง "ต่อ SKU (หัว)": เลือกหลาย SKU ด้วย `msDropdown('hsPick')` (`HDS.pick`) · ลูกศร ▸ หน้าแถวกางดูรายสาขา (`hsSub` ใช้ `headBranchRows` ตัวเดียวกับ drawer · state `HDS.open`)
+- `headRules[].fix` = จำนวนเครื่องที่เจ้าของกำหนดเอง ทับจำนวนที่พบใน Odoo (MPT SLC 21 · Lumie 5) · `applyHeadCap` เก็บ `h.machines` (ที่ใช้คิด) + `h.found` (Odoo) + `h.fixed` · ว่าง = ตาม Odoo · migration V4 ใน `allHeadRules` · บันทึก `headRulesV: 4` · fix คุมแค่เพดานรวม รายสาขายังตาม asset ของ Odoo
+- แก้เฉพาะ public/ → Ctrl+F5 พอ (ไม่ต้อง restart) · Oligio X 3.50 เป็นเรื่องของ BOM_COGS (รอจัดซื้อ) ไม่ได้แก้ในรอบนี้
