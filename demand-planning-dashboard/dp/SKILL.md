@@ -576,3 +576,5 @@ dropdown `#prAuto` "Auto PO + ทั่วไป / เฉพาะ non-Auto PO /
 - `HDR.exp` ('' รวม / 'excl' ไม่รวม) ผ่าน `hdStock(co, code, s)` หัก lot หมดอายุ (จาก `/api/lots?days=0`, cache `HD.lots`) ออกจากสต็อกรายสาขา · ใช้กับตารางสาขา/การ์ดกางสาขา/hint เท่านั้น ไม่แตะ applyHeadCap
 
 ## 15 ต.ค. (บ่าย) — ตารางสาขา: ตัวกรอง SKU แบบ multi-select (`HDR.pick`, id `hrPick`) ใช้ helper msDropdown/bindMsf เดียวกับตาราง "ต่อ SKU"
+
+## 15 ต.ค. (เย็น) — ตารางสาขา: `HDR.ok` (checkbox #hrOk) แสดงแถวสถานะ ok ด้วย (`brOk`/`brAll`) ค่าเริ่มต้นปิด · KPI ด่วนไม่เปลี่ยน
