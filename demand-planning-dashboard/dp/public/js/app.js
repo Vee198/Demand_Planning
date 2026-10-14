@@ -9,7 +9,7 @@ import { SC_MODELS, SC_LBL, SC_SHORT, SC_WINDOW, SC_MARGIN, SC_SKU_MARGIN, SC_SK
 
 // เวอร์ชันของโค้ดหน้าเว็บ — โชว์ที่แถบซ้ายล่างและหน้า "ตั้งค่า" เพื่อเช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหนอยู่
 // (8 ก.ย. 2569: เคยเจอเบราว์เซอร์แคช app.js เก่าไว้ ทำให้ดูเหมือนโค้ดใหม่ไม่ทำงาน)
-const APP_BUILD = '2026-10-14a · 📦 Lot ยืด/หุบ · 🔧 เลือกหลาย SKU + กางดูสาขาต่อ SKU · จำนวนเครื่องกำหนดเอง (MPT SLC 21 / Lumie 5) · 2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
+const APP_BUILD = '2026-10-14b · 🏬 สาขาที่ต้องจัดการ: เอาตัวกรองทีมระบุ/ผู้ใส่ความเห็นออก + บอกหัว Depth อื่นที่สาขามี · 📦 Lot ยืด/หุบ · 🔧 เลือกหลาย SKU + กางดูสาขาต่อ SKU · จำนวนเครื่องกำหนดเอง (MPT SLC 21 / Lumie 5) · 2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -1987,7 +1987,7 @@ function renderHoardCard(it, r, stock, br) {
 //   · เครื่อง = asset ที่ Running ใน Odoo (บอท asset_sync.py) · สาขา = รหัสใน [ ] ของ analytic = prefix ของ location
 // ผลต่อ "แนะนำสั่ง": ปัดเป็นหัวเต็ม และ**ไม่เกินเพดาน** = เครื่อง × หัวต่อเครื่อง + สำรองคลัง − (ของทุกที่ + PO ค้าง) — ไม่เปลี่ยนสี/Status
 //   ยังไม่มีข้อมูลเครื่อง (บอทรุ่นเก่า) = ไม่คุม · ปิดได้ที่หน้า 🔧 หัว · เครื่อง (S.global.headCap = false)
-const HDR = { co: null, show: '', br: '', ra: '', sort: '', dir: -1 };   // br = กรองสาขา · ra = กรองตามสถานะที่ทีมระบุ · sort '' = ลำดับเดิม (เร่งด่วนก่อน)
+const HDR = { co: null, show: '', br: '', sort: '', dir: -1 };   // br = กรองสาขา · sort '' = ลำดับเดิม (เร่งด่วนก่อน)
 const lcs = v => String(v || '').toLowerCase();
 // กฎที่บันทึกไว้ก่อน 7 ต.ค. (headRulesV < 2) ยังไม่มี shots / Ulthera / Volnewmer → เติมจากค่าตั้งต้นให้ (ยังไม่บันทึกจนกด 💾)
 //   จำผลไว้ต่อ object S.global เพื่อให้ rule ตัวเดิม (เทียบ ===) ทั้งรอบ
@@ -2150,6 +2150,17 @@ function raCell(scope, co, key, label) {
       <button class="btn btn-sm ra-save" disabled title="บันทึก (Enter ในช่องความเห็นก็ได้)">💾</button>
       <button class="btn btn-ghost btn-sm ra-hist" title="ดูประวัติว่าใครบันทึกอะไรเมื่อไร">📜</button></div>${by}</td>`;
 }
+/** ถามชื่อผู้ใส่ความเห็น (ใช้เมื่อหน้านั้นไม่มีช่องเลือกชื่อ) — จำไว้ใน localStorage dp-note-author */
+function raAskAuthor() {
+  return new Promise(res => {
+    let done = false; const fin = v => { if (!done) { done = true; res(v); } };
+    openModal('✍️ ใครเป็นผู้ใส่ความเห็น?', `<p class="small muted">เลือกชื่อของคุณ (ระบบจำไว้ในเครื่องนี้ ไม่ถามอีก)</p><select id="raAskSel" style="width:100%"><option value="">— เลือกชื่อ —</option>${noteAuthors().map(a => `<option>${esc(a)}</option>`).join('')}</select>`, [
+      { label: 'ยกเลิก', ghost: true, run: async () => fin('') },
+      { label: 'ตกลง', primary: true, run: async () => { const v = document.getElementById('raAskSel')?.value || ''; if (!v) throw new Error('เลือกชื่อก่อน'); try { localStorage.setItem('dp-note-author', v); } catch {} fin(v); } },
+    ]);
+    const mo = new MutationObserver(() => { if (!document.getElementById('raAskSel')) { mo.disconnect(); fin(''); } }); mo.observe(document.body, { childList: true, subtree: true });   // ปิดกล่อง (Esc/คลิกนอก) = ยกเลิก
+  });
+}
 function bindRA(root) {
   const au = $('.ra-author', root);
   if (au) { au.value = raAuthor(); au.onchange = () => { try { localStorage.setItem('dp-note-author', au.value); } catch {} }; }
@@ -2160,8 +2171,9 @@ function bindRA(root) {
     st.onchange = () => { sv.disabled = false; }; nt.oninput = () => { sv.disabled = false; };
     nt.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (!sv.disabled) sv.click(); } };
     sv.onclick = async () => {
-      const author = ($('.ra-author', root)?.value) || raAuthor();
-      if (!author) { toast('เลือกชื่อ "ผู้ใส่ความเห็น" เหนือตารางก่อน', 3500); return; }
+      let author = ($('.ra-author', root)?.value) || raAuthor();
+      if (!author) author = await raAskAuthor();   // 14 ต.ค.: ตารางสาขาไม่มีช่องเลือกชื่อแล้ว → ถามครั้งเดียวตอนบันทึก แล้วจำไว้
+      if (!author) return;
       sv.disabled = true;
       try {
         const res = await api('/api/row-actions', { method: 'PUT', body: { scope, company: co, key, status: st.value, note: nt.value, author, label } });
@@ -2219,7 +2231,7 @@ function viewHeads(el) {
   const brKey = o => `${o.x.it.code}|${o.b}`;
   const brOpts = [...new Set(brRows.map(o => o.b))].sort((a, b) => brFull(a).localeCompare(brFull(b)));
   if (HDR.br && !brOpts.includes(HDR.br)) HDR.br = '';
-  let shown = brRows.filter(o => (!HDR.show || o.st === HDR.show) && (!HDR.br || o.b === HDR.br) && raMatch('head', co, brKey(o), HDR.ra));
+  let shown = brRows.filter(o => (!HDR.show || o.st === HDR.show) && (!HDR.br || o.b === HDR.br));
   const hrc = HR_COLS.find(c => c.k === HDR.sort);
   if (hrc) shown = [...shown].sort((a, b) => { const p = hrc.get(a), q = hrc.get(b); return (p > q ? 1 : p < q ? -1 : 0) * HDR.dir; });
   // ตาราง "ต่อ SKU (หัว)": กรองตามสถานะ SKU (สีเดียวกับทั้งเว็บ) หรือ "ถูกตัดเพราะเกินจำนวนเครื่อง" + เรียงตามคอลัมน์
@@ -2248,6 +2260,20 @@ function viewHeads(el) {
       <td class="num">${o.q > 0 ? fmt(o.q) : '<span class="muted">0</span>'}${h.spH && o.q > 0 ? `<div class="muted" style="font-size:11px">${headTxt(o.q, h.spH)}</div>` : ''}</td>
       <td class="num">${o.u ? fmt(o.u, 0) : '<span class="muted">–</span>'}</td><td class="num">${o.days === null ? '–' : fmt(o.days) + ' วัน'}</td>
       <td class="${HEAD_ST[o.st].c}">${HEAD_ST[o.st].t}</td></tr>`).join('')}</tbody></table>`;
+  };
+  // 14 ต.ค.: แถว 🔴 (ไม่มีของ Depth นี้) → บอกว่าสาขานี้ยังมีหัวเครื่องเดียวกันที่ Depth อื่นอยู่เท่าไร (กรณี CEV: Odoo เห็นหัว 19K แต่เป็น Depth 1.5 ไม่ใช่ 2.0/3.0/4.5 ที่ถูกเบิก)
+  const depthOf = x => (String(x.it.name).match(/Depth:\s*([\d.]+\s*\w*)/i) || [])[1] || String(x.it.code);
+  const otherDepth = o => {
+    if (!data?.rows || (o.st !== 'none' && o.st !== 'urgent')) return '';
+    const parts = [];
+    for (const y of list) {
+      if (y.it.code === o.x.it.code || y.r.head.rule !== o.x.r.head.rule) continue;
+      const d = data.rows[y.it.code]; if (!d) continue;
+      let q = 0; for (const [loc, v] of Object.entries(d.s || {})) if (brParse(loc).branch.toUpperCase() === o.b) q += +v || 0;
+      if (q > 0) parts.push({ lbl: depthOf(y), q });
+    }
+    if (!parts.length) return '';
+    return `<div class="small warn" style="margin-top:3px" title="ของเครื่องเดียวกัน แต่เป็นคนละ Depth/รุ่น — ใช้แทนกันไม่ได้ถ้าหัวคนละ Depth">ℹ️ สาขานี้มีหัวรุ่นอื่น: ${parts.sort((a, b) => b.q - a.q).map(p => `${esc(p.lbl)} ${fmt(p.q)}`).join(' · ')} ${esc(o.x.it.uom || 'Shot')}</div>`;
   };
   const hsSub = x => `<tr class="hs-sub"><td></td><td colspan="9">${hsSubBody(x)}</td></tr>`;
   const ruleRow = (r, i) => `<tr data-i="${i}">
@@ -2305,12 +2331,11 @@ function viewHeads(el) {
   <div class="card" style="margin-top:12px"><h3>🏬 สาขาที่ต้องจัดการ <span class="small muted">(เครื่อง Running · ของที่สาขา · เบิกเฉลี่ย 3 เดือน)</span></h3>
     <div class="toolbar"><select id="hrShow"><option value="">ทุกสถานะที่ต้องจัดการ (${fmt(brRows.length)})</option>${['none', 'urgent', 'soon', 'nomachine', 'usenomachine'].map(k => `<option value="${k}" ${HDR.show === k ? 'selected' : ''}>${HEAD_ST[k].t} (${fmt(brRows.filter(o => o.st === k).length)})</option>`).join('')}</select>
       <select id="hrBr" title="กรองตามสาขา"><option value="">ทุกสาขา</option>${brOpts.map(b => `<option value="${esc(b)}"${HDR.br === b ? ' selected' : ''}>${esc(brFull(b))}</option>`).join('')}</select>
-      ${raFilterSel('hrRa', 'head', HDR.ra)}${raAuthorSel()}
-      ${HDR.sort || HDR.show || HDR.br || HDR.ra ? '<button class="btn btn-ghost btn-sm" id="hrReset">✕ ล้างการกรอง/เรียง</button>' : ''}
+      ${HDR.sort || HDR.show || HDR.br ? '<button class="btn btn-ghost btn-sm" id="hrReset">✕ ล้างการกรอง/เรียง</button>' : ''}
       <span class="small muted" style="margin-left:auto">${fmt(shown.length)} แถว</span></div>
     ${!data ? '<p class="muted">กำลังโหลดสต็อกรายสาขา…</p>' : !data.has ? '<p class="muted">ยังไม่มีสต็อกรายสาขา — กด 🔄 ส่งทั้งหมดขึ้น dp อีกครั้ง</p>' : `
     <div class="tbl-wrap" style="max-height:520px"><table class="small" id="hrTbl"><thead><tr>${HR_COLS.map(c => sortTh(c.k, c.label, HDR.sort, HDR.dir, c.num, c.title)).join('')}<th title="ทีมระบุสถานะ + ความเห็น แล้วกด 💾 · ระบบบันทึกว่าใครใส่เมื่อไร">สถานะที่ทีมระบุ / ความเห็น</th></tr></thead><tbody>
-    ${shown.slice(0, 500).map(o => `<tr class="row" data-key="${o.x.it.company || 'SLC'}|${o.x.it.whs}|${o.x.it.code}"><td><b>${esc(o.b)}</b></td><td><b>${esc(o.x.it.code)}</b> <span class="muted">${esc(o.x.it.name)}</span></td>
+    ${shown.slice(0, 500).map(o => `<tr class="row" data-key="${o.x.it.company || 'SLC'}|${o.x.it.whs}|${o.x.it.code}"><td><b>${esc(o.b)}</b></td><td><b>${esc(o.x.it.code)}</b> <span class="muted">${esc(o.x.it.name)}</span>${otherDepth(o)}</td>
       <td class="num">${o.m ? fmt(o.m) : '–'}</td><td class="num">${fmt(o.q)}${o.x.r.head.spH && o.q > 0 ? `<div class="muted" style="font-size:11px">${headTxt(o.q, o.x.r.head.spH)}</div>` : ''}</td>
       <td class="num">${o.u ? fmt(o.u, 0) : '–'}</td><td class="num">${o.days === null ? '–' : fmt(o.days) + ' วัน'}</td><td class="${HEAD_ST[o.st].c}">${HEAD_ST[o.st].t}</td>
       ${raCell('head', co, brKey(o), `${o.x.it.code} ${o.x.it.name} @ ${brFull(o.b)}`)}</tr>`).join('') || '<tr><td colspan="8" class="muted">ไม่มีสาขาที่ตรงเงื่อนไข</td></tr>'}
@@ -2319,8 +2344,7 @@ function viewHeads(el) {
   $('#hrCo', el).onclick = e => { const k = e.target.dataset.k; if (!k) return; HDR.co = k; viewHeads(el); };
   $('#hrShow', el).onchange = e => { HDR.show = e.target.value; viewHeads(el); };
   $('#hrBr', el).onchange = e => { HDR.br = e.target.value; viewHeads(el); };
-  $('#hrRa', el).onchange = e => { HDR.ra = e.target.value; viewHeads(el); };
-  const _hr = $('#hrReset', el); if (_hr) _hr.onclick = () => { HDR.sort = ''; HDR.show = ''; HDR.br = ''; HDR.ra = ''; viewHeads(el); };
+  const _hr = $('#hrReset', el); if (_hr) _hr.onclick = () => { HDR.sort = ''; HDR.show = ''; HDR.br = ''; viewHeads(el); };
   $('#hsLv', el).onchange = e => { HDS.lv = e.target.value; viewHeads(el); };
   const _hs = $('#hsReset', el); if (_hs) _hs.onclick = () => { HDS.sort = ''; HDS.lv = ''; HDS.pick = []; viewHeads(el); };
   bindMsf(el, 'hsPick', HDS, 'pick', 'ทุก SKU', pickOpts, () => viewHeads(el));

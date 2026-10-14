@@ -566,3 +566,8 @@ dropdown `#prAuto` "Auto PO + ทั่วไป / เฉพาะ non-Auto PO /
 - หน้า 🔧 ตาราง "ต่อ SKU (หัว)": เลือกหลาย SKU ด้วย `msDropdown('hsPick')` (`HDS.pick`) · ลูกศร ▸ หน้าแถวกางดูรายสาขา (`hsSub` ใช้ `headBranchRows` ตัวเดียวกับ drawer · state `HDS.open`)
 - `headRules[].fix` = จำนวนเครื่องที่เจ้าของกำหนดเอง ทับจำนวนที่พบใน Odoo (MPT SLC 21 · Lumie 5) · `applyHeadCap` เก็บ `h.machines` (ที่ใช้คิด) + `h.found` (Odoo) + `h.fixed` · ว่าง = ตาม Odoo · migration V4 ใน `allHeadRules` · บันทึก `headRulesV: 4` · fix คุมแค่เพดานรวม รายสาขายังตาม asset ของ Odoo
 - แก้เฉพาะ public/ → Ctrl+F5 พอ (ไม่ต้อง restart) · Oligio X 3.50 เป็นเรื่องของ BOM_COGS (รอจัดซื้อ) ไม่ได้แก้ในรอบนี้
+
+## 14 ต.ค. (ค่ำ) — หน้า 🔧 หัว · เครื่อง: ตาราง "สาขาที่ต้องจัดการ"
+- ไม่มีตัวกรอง "ทีมระบุ" / ช่อง "ผู้ใส่ความเห็น" แล้ว (HDR.ra ถูกลบ) · บันทึกความเห็นครั้งแรกจะถามชื่อด้วย `raAskAuthor()` แล้วจำใน `dp-note-author` · expiry/clear ยังใช้ `raFilterSel`/`raAuthorSel`
+- แถว 🔴 ไม่มีหัว/ด่วน แสดงหัวรุ่น (Depth) อื่นของเครื่องเดียวกันที่สาขานั้นมีอยู่ (`otherDepth`) — หัวคนละ Depth ไม่ใช้แทนกัน แต่ช่วยอธิบายเวลา Odoo เห็นหัวที่สาขา
+- CEV: 19K = Depth 1.5 mm (ไม่มีการเบิก) ส่วน 2.0/3.0/4.5 หมดจริงตามบอท (บอทตัด quant ติดลบเป็น 0) · U03009 (20000 SH) ยังไม่เข้ากฎ MPT รอยืนยัน
