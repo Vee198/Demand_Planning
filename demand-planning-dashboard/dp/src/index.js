@@ -191,7 +191,13 @@ app.get('/api/items', async c => {
   // 🔧 เครื่องที่ Running ต่อสาขา (6 ต.ค. 2569) — ตารางเล็ก (หลักร้อย) ส่งไปพร้อมกันเลย หน้าเว็บใช้คุมจำนวนหัว
   let assets = [];
   try { await ensureAssetsTable(c.env); assets = (await c.env.DB.prepare('SELECT company, code, name, profile, analytic, branch, start, ts FROM assets ORDER BY company, name, code').all()).results || []; } catch {}
-  return c.json({ assets, asOf: s.asOf || null, months: s.months || [], monthsBy: { SLC: s.months || [], ...(s.monthsBy || {}) }, global: { ...DEFAULT_SETTINGS, ...(s.global || {}) }, items,
+  // 16 ต.ค.: SKU ที่ทีมตั้งเป็น INACTIVE แต่ยังมีของ/มีการเบิกใน Odoo — ปกติหน้า SKU ซ่อนทั้งหมด ค้นหารหัสแล้ว "ไม่พบ" ทั้งที่มีสต็อก → ส่งรายการย่อไปให้หน้าเว็บเตือน/ค้นเจอ
+  let inactiveHint = [];
+  if (activeOnly) try {
+    const ih = (await c.env.DB.prepare(`SELECT company, code, name, soh_ekw, soh_branch, soh_tlh, soh_tlh_branch, soh_phm, soh_rho, usage_json FROM items WHERE active = 'INACTIVE' AND (COALESCE(soh_ekw,0)+COALESCE(soh_branch,0)+COALESCE(soh_tlh,0)+COALESCE(soh_tlh_branch,0)+COALESCE(soh_phm,0)+COALESCE(soh_rho,0)) > 0`).all()).results || [];
+    inactiveHint = ih.map(r => { let u = []; try { u = JSON.parse(r.usage_json || '[]'); } catch {} return { company: r.company, code: r.code, name: r.name, stock: (+r.soh_ekw || 0) + (+r.soh_branch || 0) + (+r.soh_tlh || 0) + (+r.soh_tlh_branch || 0) + (+r.soh_phm || 0) + (+r.soh_rho || 0), use3: u.slice(-3).reduce((a, x) => a + (+x || 0), 0) }; });
+  } catch {}
+  return c.json({ assets, inactiveHint, asOf: s.asOf || null, months: s.months || [], monthsBy: { SLC: s.months || [], ...(s.monthsBy || {}) }, global: { ...DEFAULT_SETTINGS, ...(s.global || {}) }, items,
     lots, lotsMeta: s.lotsMeta || null, fcMeta: s.fcMeta || null, companions, lastImport: s.lastImport || null, odooLast });
 });
 // รายละเอียดรายล็อตของ SKU เดียว — จับคู่ด้วย code (SLC-MASTER-INV) หรือ product_code (= inv_id ส่งมาใน ?inv=)
