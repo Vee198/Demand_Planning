@@ -9,7 +9,7 @@ import { SC_MODELS, SC_LBL, SC_SHORT, SC_WINDOW, SC_MARGIN, SC_SKU_MARGIN, SC_SK
 
 // เวอร์ชันของโค้ดหน้าเว็บ — โชว์ที่แถบซ้ายล่างและหน้า "ตั้งค่า" เพื่อเช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหนอยู่
 // (8 ก.ย. 2569: เคยเจอเบราว์เซอร์แคช app.js เก่าไว้ ทำให้ดูเหมือนโค้ดใหม่ไม่ทำงาน)
-const APP_BUILD = '2026-10-16a · 🔎 ค้นเจอ SKU ที่ INACTIVE แต่ยังมีของ · 🟢 ตารางสาขา: แสดงแถวที่ปกติด้วย · 🏬 ตารางสาขา: เลือกหลาย SKU · 🔧 ตัวเลือก รวม/ไม่รวมของหมดอายุ (หน้าหัว·เครื่อง) · 🏬 สาขาที่ต้องจัดการ: เอาตัวกรองทีมระบุ/ผู้ใส่ความเห็นออก + บอกหัว Depth อื่นที่สาขามี · 📦 Lot ยืด/หุบ · 🔧 เลือกหลาย SKU + กางดูสาขาต่อ SKU · จำนวนเครื่องกำหนดเอง (MPT SLC 21 / Lumie 5) · 2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
+const APP_BUILD = '2026-10-20a · 🧴 ซ่อนซิลิโคน (Mentor Smooth/Motiva = Make-to-order) ในรายการ SKU · 🔎 หน้าเสนอซื้อ AI: แจงเหตุผลที่วิกฤต/ระวังไม่ถูกเสนอ · 🔎 ค้นเจอ SKU ที่ INACTIVE แต่ยังมีของ · 🟢 ตารางสาขา: แสดงแถวที่ปกติด้วย · 🏬 ตารางสาขา: เลือกหลาย SKU · 🔧 ตัวเลือก รวม/ไม่รวมของหมดอายุ (หน้าหัว·เครื่อง) · 🏬 สาขาที่ต้องจัดการ: เอาตัวกรองทีมระบุ/ผู้ใส่ความเห็นออก + บอกหัว Depth อื่นที่สาขามี · 📦 Lot ยืด/หุบ · 🔧 เลือกหลาย SKU + กางดูสาขาต่อ SKU · จำนวนเครื่องกำหนดเอง (MPT SLC 21 / Lumie 5) · 2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -478,10 +478,15 @@ function covBar(r) {
   const max = Math.max(r.yellowDays * 1.5, 30); const pct = Math.min(100, r.covDays / max * 100);
   return `<div style="display:flex;align-items:center;gap:6px"><div class="bar" style="width:70px"><i style="width:${pct}%;background:${LEVELS[r.level].color}"></i></div><span class="tnum">${fmt(r.covMonths, 1)} ด.</span></div>`;
 }
-function filteredRows() {
-  const f = S.f; const q = f.q.trim().toLowerCase();
+/** 20 ต.ค.: ซิลิโคนเต้านม (Mentor Smooth / Motiva) = Make-to-order — LT สั้น ของแพง ไม่สต็อก → ซ่อนจากรายการ SKU (ติ๊กเปิด/ปิดได้ จำค่าในเครื่อง) */
+const MTO_PATS = ['mentor smooth', 'motiva'];
+const isMto = it => { const n = String(it?.name || '').toLowerCase(); return MTO_PATS.some(p => n.includes(p)); };
+const mtoHide = () => { try { return localStorage.getItem('dp-hide-mto') !== '0'; } catch { return true; } };   // ค่าเริ่มต้น = ซ่อน
+function filteredRows(forSkus = false) {
+  const f = S.f; const hideMto = forSkus && mtoHide(); const q = f.q.trim().toLowerCase();
   return S.rows.filter(({ it, r, eff }) => {
     if (f.co !== 'ALL' && (it.company || 'SLC') !== f.co) return false;
+    if (hideMto && isMto(it)) return false;
     if (f.whs !== 'ALL' && it.whs !== f.whs) return false;
     if (f.cls.length && !f.cls.includes(it.class)) return false;
     if (f.level.length && !f.level.includes(r.level)) return false;
@@ -769,6 +774,7 @@ function viewSkus(el) {
     ${msDropdown('sCls', uniq(S.rows.map(x => x.it.class)), f.cls, 'ทุก Class')}
     ${advToggle('skus', skuAdvCount(f))}
     <button class="btn btn-sm btn-ghost" id="fClear">ล้างตัวกรอง</button>
+    <label class="chk small" title="Mentor Smooth / Motiva (ซิลิโคนเต้านม) สั่งทำตามออเดอร์ (Make-to-order) ไม่สต็อก — ซ่อนไว้ไม่ให้ปนกับของที่ต้องเติม"><input type="checkbox" id="fMto"${mtoHide() ? ' checked' : ''}> ซ่อนซิลิโคน (Make-to-order)<span class="muted" id="fMtoN"></span></label>
   </div>
   <div class="toolbar adv-filters${advOpen('skus', skuAdvCount(f)) ? '' : ' hidden'}" id="advF">
     <select id="fPattern"><option value="">ทุกรูปแบบ</option>${Object.entries(PATTERN_LABEL).map(([k, v]) => `<option value="${k}" ${f.pattern === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
@@ -816,12 +822,14 @@ function viewSkus(el) {
   $('#fAbcClear', el) && ($('#fAbcClear', el).onclick = e => { e.preventDefault(); f.abc = ''; viewSkus(el); });
   $('#fClear', el).onclick = () => { S.f = { co: S.f.co, whs: 'ALL', q: '', cls: [], level: [], status: [], pattern: '', supplier: [], branchOnly: false, poLate: false, usageGap: false, trend: '', auto: '', abc: '' }; viewSkus(el); };
   $('#chkAll', el).onchange = async e => { S.showAll = e.target.checked; await loadData(); viewSkus(el); };
+  { const n = S.rows.filter(x => (f.co === 'ALL' || (x.it.company || 'SLC') === f.co) && isMto(x.it)).length; const sp = $('#fMtoN', el); if (sp) sp.textContent = n ? ` (${fmt(n)})` : ''; }
+  $('#fMto', el).onchange = e => { try { localStorage.setItem('dp-hide-mto', e.target.checked ? '1' : '0'); } catch {} rerender(); const n = $('#fMtoN', el); void n; };
   $('#btnCsv', el).onclick = () => exportCsv(sortedRows());
   renderTable(el); renderIna();
 }
 function sortedRows() {
   const col = COLS.find(c => c.key === S.sort.key) || COLS[8];
-  const rows = filteredRows();
+  const rows = filteredRows(true);
   rows.sort((a, b) => { const va = col.get(a), vb = col.get(b); if (va !== vb) return (va > vb ? 1 : -1) * S.sort.dir; const ca = a.r.covDays ?? 1e9, cb = b.r.covDays ?? 1e9; if (ca !== cb) return ca - cb; return b.r.value - a.r.value; });
   return rows;
 }
@@ -899,13 +907,13 @@ function renderSelBar(el) {
   const bar = $('#selBar', el); if (!bar) return;
   const n = S.sel.size;
   if (!n || !isPlanner()) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
-  const total = filteredRows().length;
+  const total = filteredRows(true).length;
   bar.classList.remove('hidden');
   bar.innerHTML = `<span>เลือกไว้ <b>${fmt(n)}</b> รายการ</span>
     <button class="btn btn-sm" id="selAllFiltered">เลือกทั้งหมดที่กรองไว้ (${fmt(total)})</button>
     <button class="btn btn-sm btn-ghost" id="selClear">ล้างที่เลือก</button>
     <button class="btn btn-sm btn-primary" id="selEdit" style="margin-left:auto">✏️ แก้ค่าหลายตัว (${fmt(n)})</button>`;
-  $('#selAllFiltered', el).onclick = () => { for (const x of filteredRows()) S.sel.add(selKey(x.it)); renderTable(el); };
+  $('#selAllFiltered', el).onclick = () => { for (const x of filteredRows(true)) S.sel.add(selKey(x.it)); renderTable(el); };
   $('#selClear', el).onclick = () => { S.sel.clear(); renderTable(el); };
   $('#selEdit', el).onclick = () => openBulkEdit(el);
 }
@@ -6309,6 +6317,37 @@ function prEmptyWhy() {
   if (PR.conf === 'good') return `มี ${fmt(mine)} SKU ที่มีค่าพยากรณ์ แต่ตัวที่ผ่านเกณฑ์ความมั่นใจยังมีของพอใช้ทุกตัว — ถ้าอยากเห็นตัวที่โมเดลไม่ค่อยมั่นใจด้วย เลือก “ทั้งหมด”`;
   return `มี ${fmt(mine)} SKU ที่มีค่าพยากรณ์ และทุกตัวยังมีของพอใช้ตามที่โมเดลคาด — ไม่มีอะไรต้องสั่งรอบนี้`;
 }
+/** 19 ต.ค.: "ทำไมวิกฤต/ระวังในหน้า SKU ไม่อยู่ในหน้านี้" — จัดกลุ่มตามเหตุผลที่ถูกกรอง (เดิมไทล์ วิกฤต 0 ทั้งที่หน้า SKU เป็นสีแดง ทำให้ดูเหมือนหน้าเสีย) */
+function prSkipped(inRows) {
+  const co = PR.co || S.f.co, have = new Set(inRows.map(x => x.it));
+  const G = {};   // เหตุผล → [{it, r(ai), ol(old level)}]
+  const add = (k, o) => (G[k] ||= []).push(o);
+  for (const x of S.rows) {
+    const it = x.it, lv = x.r.level;
+    if (lv !== 'red' && lv !== 'orange') continue;
+    if (co !== 'ALL' && (it.company || 'SLC') !== co) continue;
+    if (it.active === 'INACTIVE' || have.has(it)) continue;
+    const cf = confOf(it), r = aiEval(it), o = { it, lv, cf, r, old: x.r };
+    if (teamOvrOf(it)) add('ทีมระบุว่า ✅ ปกติ / ⛔ HOLD แล้ว (ไม่เสนอซื้อ)', o);
+    else if (cf.k === 'none') add('ไม่มีค่าพยากรณ์จากโมเดล AI (ไม่อยู่ในรอบพยากรณ์ล่าสุด)', o);
+    else if (cf.k === 'low' && PR.conf !== 'all') add('โมเดล AI ไม่มั่นใจ (รูปแบบการใช้ไม่นิ่ง) — ดูได้ที่ตัวกรอง “ทั้งหมด”', o);
+    else if (PR.conf === 'high' && cf.k !== 'high') add('ไม่ถึงระดับ “มั่นใจสูง” (เปลี่ยนตัวกรองเป็น มั่นใจสูง + ปานกลาง)', o);
+    else if (!(r.suggestQty > 0)) add(r.po > 0 ? '🚚 มี PO ค้างครอบคลุมแล้ว — ไม่ต้องสั่งเพิ่ม แต่ของในมือไม่พอถึงวันที่ PO มา → ตาม PO / เร่งส่งของ' : 'AI ประเมินว่าของที่มีพอ ไม่ต้องสั่งเพิ่ม', o);
+    else if ((PR.auto === 'auto' && !isAutoPO(it)) || (PR.auto === 'manual' && isAutoPO(it))) add('ถูกกรองด้วยตัวเลือก Auto PO', o);
+    else if (PR.q && !(`${it.code} ${it.inv_id || ''} ${it.name} ${it.supplier || ''}`.toLowerCase().includes(PR.q.trim().toLowerCase()))) continue;
+    else if (PR.lvl && r.level !== PR.lvl) continue;
+    else add('อื่นๆ', o);
+  }
+  const keys = Object.keys(G); if (!keys.length) return '';
+  keys.sort((a, b) => G[b].length - G[a].length);
+  const nTot = keys.reduce((a, k) => a + G[k].length, 0);
+  return `<div class="card" style="margin-top:14px"><h3>🔎 วิกฤต/ระวังในหน้ารายการ SKU ที่ไม่อยู่ในรายการเสนอซื้อ <span class="small muted">(${fmt(nTot)} SKU · ตามเหตุผล)</span></h3>
+    <p class="small muted" style="margin:0 0 8px">หน้านี้แสดงเฉพาะรายการที่ AI มั่นใจและมีจำนวนต้องสั่ง &gt; 0 — ส่วนที่สีแดง/ส้มในหน้า SKU แต่ไม่ขึ้นที่นี่ แยกเหตุผลไว้ให้ด้านล่าง</p>
+    ${keys.map(k => `<details style="margin:4px 0"><summary><b>${esc(k)}</b> <span class="tag">${fmt(G[k].length)}</span></summary>
+      <div class="tbl-wrap" style="max-height:260px"><table class="small"><thead><tr><th>SKU</th><th>สี</th><th class="num">ของที่มี</th><th class="num">PO ค้าง</th><th class="num">พอใช้ (วัน)</th><th class="num">LT</th></tr></thead><tbody>
+      ${G[k].sort((a, b) => (LEVELS[a.lv].order - LEVELS[b.lv].order) || ((+b.it.cost || 0) * (b.old.avgHist || 0) - (+a.it.cost || 0) * (a.old.avgHist || 0))).slice(0, 30).map(o => `<tr><td><b>${esc(o.it.code)}</b> <span class="muted">${esc(o.it.name)}</span></td><td>${chip(o.lv)}</td><td class="num">${fmt(o.r.available)}</td><td class="num">${o.r.po ? fmt(o.r.po) : '–'}</td><td class="num">${o.r.covDays === null ? '–' : fmt(o.r.covDays)}</td><td class="num">${fmt(o.r.lt)}</td></tr>`).join('')}
+      </tbody></table></div>${G[k].length > 30 ? `<div class="small muted">แสดง 30 จาก ${fmt(G[k].length)} (เรียงตามระดับสี แล้วมูลค่าการใช้)</div>` : ''}</details>`).join('')}</div>`;
+}
 function viewPropose(el) {
   const rows = proposeRows();
   const selRows = rows.filter(x => PR.sel.has(x.key));
@@ -6371,6 +6410,7 @@ function viewPropose(el) {
     <th class="selcol"><input type="checkbox" id="prChkAll" ${rows.length && selRows.length === rows.length ? 'checked' : ''}></th>
     ${PR_COLS.map(c => sortTh(c.k, c.label, PR.sort, PR.dir, c.num, c.title)).join('')}
   </tr></thead><tbody>${rows.map(x => prRow(x)).join('') || `<tr><td colspan="11" class="muted" style="padding:20px">${prEmptyWhy()}</td></tr>`}</tbody></table></div>
+  ${prSkipped(allRows)}
   <p class="small muted" style="margin-top:10px">จำนวนที่เสนอคำนวณจาก <b>สูตรเดียวกับหน้ารายการ SKU</b> (order-up-to − ของที่มี − PO ค้าง) เพียงแต่เปลี่ยนค่าเฉลี่ยย้อนหลังเป็นค่าพยากรณ์ของโมเดล และคิด safety จากตัวคูณ conformal · ปัดตาม MOQ และจำนวนต่อแพ็คแล้ว · ไม่เกินเพดานคลังที่ทีมตั้งไว้</p>
   <div class="selbar ${selRows.length ? '' : 'hidden'}" id="prBar">
     <span>เลือกไว้ <b>${selRows.length}</b> รายการ · รวม <b>${fmtBaht(totVal)}</b></span>

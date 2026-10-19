@@ -580,3 +580,7 @@ dropdown `#prAuto` "Auto PO + ทั่วไป / เฉพาะ non-Auto PO /
 ## 15 ต.ค. (เย็น) — ตารางสาขา: `HDR.ok` (checkbox #hrOk) แสดงแถวสถานะ ok ด้วย (`brOk`/`brAll`) ค่าเริ่มต้นปิด · KPI ด่วนไม่เปลี่ยน
 
 ## 16 ต.ค. — หน้า SKU: ค้นเจอ SKU ที่ INACTIVE (`inactiveHint` จาก /api/items, `#inaBox` ใน viewSkus) · INACTIVE เป็นของทีม ห้ามให้บอท/โค้ดเปลี่ยนเอง · แก้ src/ ต้อง restart
+
+## 19 ต.ค. — หน้าเสนอซื้อ (AI): `prSkipped()` อธิบายว่าทำไม SKU แดง/ส้มไม่ถูกเสนอ (PO ครอบคลุม/AI ไม่มั่นใจ/ไม่มี fc/ทีมระบุ) · เสนอเฉพาะ suggestQty>0 เสมอ ห้ามส่ง 0 เข้าคิว · fc อัปเดตรายเดือน (stock รายวัน) · InterLab/Claire ไม่มี fc
+
+## 20 ต.ค. — หน้า SKU: ซ่อน Mentor Smooth / Motiva (Make-to-order) ด้วย `isMto()` + checkbox `#fMto` (localStorage `dp-hide-mto`, ค่าเริ่มต้นซ่อน) · `filteredRows(true)` เฉพาะหน้า SKU · dashboard/เสนอซื้อ(AI) ยังไม่ซ่อน
