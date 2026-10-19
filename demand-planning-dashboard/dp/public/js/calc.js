@@ -7,6 +7,7 @@
 export const DEFAULT_SETTINGS = {
   avgMethod: 'mean',        // mean | weighted | trimmed | median | max3
   avgWindow: 12,            // months used for average (last N closed months)
+  fromFirstUse: true,       // 20 ต.ค. 2569: เฉลี่ย/วิเคราะห์การใช้ "ตั้งแต่เดือนที่ SKU เริ่มมีการใช้" — ไม่นับเดือนว่างก่อนเริ่มขาย (Lumie/SKU ใหม่ เฉลี่ย 12 เดือนแล้วต่ำเกินจริง → ขึ้น OVER ทั้งที่ของไม่พอ) · ขั้นต่ำ 3 เดือน กัน SKU ที่เพิ่งมีการใช้เดือนเดียวพุ่ง
   excludeZeroMonths: false, // ignore months with 0 usage when averaging (for intermittent items)
   safetyMethod: 'days',     // days | stat
   safetyDays: 30,           // safety stock expressed as days of demand (when safetyMethod = days)
@@ -73,10 +74,19 @@ export function mergeSettings(global, sku) {
   return g;
 }
 
+// 20 ต.ค. 2569: ตัดเดือนว่างก่อนเริ่มมีการใช้ออกจากหน้าต่างเฉลี่ย (เจ้าของยืนยัน) · เก็บอย่างน้อย 3 เดือนล่าสุดเสมอ
+export function usageWindow(series, cfg) {
+  const win = series.slice(-Math.max(1, cfg.avgWindow | 0));
+  if (cfg.fromFirstUse === false) return win;
+  const i = win.findIndex(v => v > 0);
+  if (i <= 0) return win;                      // ไม่มีการใช้เลย หรือเริ่มใช้ตั้งแต่ต้นหน้าต่างอยู่แล้ว
+  const keep = Math.min(win.length, Math.max(win.length - i, 3));
+  return win.slice(-keep);
+}
 // ---------- averaging ----------
 export function computeAverage(series, cfg) {
   // series: array of monthly qty oldest -> newest (already limited to closed months)
-  let win = series.slice(-Math.max(1, cfg.avgWindow | 0));
+  let win = usageWindow(series, cfg);
   let vals = cfg.excludeZeroMonths ? win.filter(v => v > 0) : win.slice();
   if (!vals.length) return 0;
   switch (cfg.avgMethod) {
@@ -107,7 +117,7 @@ export function computeAverage(series, cfg) {
 
 // ---------- demand pattern analytics ----------
 export function analyzeSeries(series, cfg) {
-  const win = series.slice(-Math.max(1, cfg.avgWindow | 0));
+  const win = usageWindow(series, cfg);
   const n = win.length;
   const mean = n ? win.reduce((a, b) => a + b, 0) / n : 0;
   const variance = n > 1 ? win.reduce((a, v) => a + (v - mean) ** 2, 0) / (n - 1) : 0;
