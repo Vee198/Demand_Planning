@@ -2263,3 +2263,14 @@ dp: `public/js/calc.js` · `src/index.js` · `public/js/app.js` · `public/index
 - **ซ่อน Mentor/Motiva** ในหน้า "เสนอซื้อ (AI)" (`proposeRows`), "สาขาตุน · คลังขาด" (`viewHoard`) และ KPI สาขาตุนบน Dashboard — ใช้ค่าเดียวกับหน้า SKU (`mtoHide()`, localStorage dp-hide-mto) มี checkbox `#prMto` / `#hdMto`
 - **แท็บใหม่ "🚚 ตาม PO / เร่งส่ง"** ในหน้าเสนอซื้อ (`renderChase`, state `CH`): endpoint ใหม่ `GET /api/open-pos?company=` (ทุกบรรทัด PO ค้างของบริษัท) จับกับ SKU ด้วย code/inv_id · เฉพาะ SKU ที่ r.po>0, ACTIVE, avg>0 · ตัวกรอง เลยกำหนด / ครบใน 7 วัน / ของหมดก่อนของมา / ทั้งหมด · เรียงช้าสุดก่อน · ค้างเกิน 90 วันติดป้าย "🕰 ค้างเก่า" · กดเลข PO = คัดลอก
 - ต้อง restart Start-Dashboard (แก้ src/)
+
+
+## ปรับ 20 ต.ค. (รอบ 5) — PO ค้าง = เฉพาะที่ยืนยันด้วยเลข PO (build 2026-10-20f · sw dp-v71)
+เจ้าของ: "เลข 2000 ผิด เอาเฉพาะที่มีเลข PO มายืนยัน"
+- **src/index.js `verifiedPoOut(env)`** + ใน `/api/items`: ถ้าบริษัทนั้นมี vendor_docs(PO) → `it.po_out_ekw` = ยอดที่ยืนยันด้วยเลข PO, `it.po_out_tlh` = 0, ค่าที่บอทรายงานเดิมเก็บไว้ที่ **`it.po_out_odoo`** (calc.js ใช้ po_out_ekw+tlh เหมือนเดิม → สถานะ/ROP/เสนอซื้อ/เหลือใช้ ใช้ยอดใหม่ทั้งหมด)
+- นับเฉพาะ PO ที่: มีเลขใบ (po_prices) · qty_received < qty_ordered · date_done IS NULL · date_planned ไม่เกิน 90 วันที่แล้ว (ค้างเก่า = น่าจะปิดไปแล้ว ไม่นับ) · ใบหลายบรรทัดนับเฉพาะสั่งภายใน 180 วัน และประมาณ = line_qty × (1 − รับ/สั่ง)
+- บริษัทที่ไม่มี vendor_docs เลย → ใช้ค่าบอทเดิมไม่แตะ
+- การ์ด 🚚 ใน drawer บอกส่วนต่าง "บอทรายงาน X แต่ยืนยันได้ Y — dp ใช้ Y"
+- ผล Xeomin IN000001233: PO ค้าง 2,000 → 1,000 (PO2610-0381) สถานะ รอส่ง → ต้องสั่ง/PLAN (ระวัง) เพราะ PO ที่ยืนยันได้ไม่พอ
+- ข้อควรระวัง: PO ที่เพิ่งเปิดวันนี้และยังไม่เข้า po_prices/vendor_docs (บอทซิงค์วันละรอบ) จะยังไม่นับจนกว่าซิงค์รอบถัดไป
+- ต้อง restart Start-Dashboard (แก้ src/)

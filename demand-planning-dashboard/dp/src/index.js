@@ -197,6 +197,18 @@ app.get('/api/items', async c => {
     const ih = (await c.env.DB.prepare(`SELECT company, code, name, soh_ekw, soh_branch, soh_tlh, soh_tlh_branch, soh_phm, soh_rho, usage_json FROM items WHERE active = 'INACTIVE' AND (COALESCE(soh_ekw,0)+COALESCE(soh_branch,0)+COALESCE(soh_tlh,0)+COALESCE(soh_tlh_branch,0)+COALESCE(soh_phm,0)+COALESCE(soh_rho,0)) > 0`).all()).results || [];
     inactiveHint = ih.map(r => { let u = []; try { u = JSON.parse(r.usage_json || '[]'); } catch {} return { company: r.company, code: r.code, name: r.name, stock: (+r.soh_ekw || 0) + (+r.soh_branch || 0) + (+r.soh_tlh || 0) + (+r.soh_tlh_branch || 0) + (+r.soh_phm || 0) + (+r.soh_rho || 0), use3: u.slice(-3).reduce((a, x) => a + (+x || 0), 0) }; });
   } catch {}
+  // PO ค้าง = เฉพาะที่ยืนยันด้วยเลข PO (ดู verifiedPoOut) — ค่าเดิมจากบอทเก็บไว้ที่ po_out_odoo
+  try {
+    const vp = await verifiedPoOut(c.env);
+    for (const it of items) {
+      const co = it.company || 'SLC';
+      if (!vp.has[co]) continue;
+      const m = vp.byCo[co];
+      it.po_out_odoo = (+it.po_out_ekw || 0) + (+it.po_out_tlh || 0);
+      it.po_out_ekw = Math.round(((m && (m.get('c|' + it.code) || (it.inv_id && m.get('i|' + it.inv_id)))) || 0) * 100) / 100;
+      it.po_out_tlh = 0;
+    }
+  } catch { }
   return c.json({ assets, inactiveHint, asOf: s.asOf || null, months: s.months || [], monthsBy: { SLC: s.months || [], ...(s.monthsBy || {}) }, global: { ...DEFAULT_SETTINGS, ...(s.global || {}) }, items,
     lots, lotsMeta: s.lotsMeta || null, fcMeta: s.fcMeta || null, companions, lastImport: s.lastImport || null, odooLast });
 });
@@ -240,6 +252,35 @@ app.get('/api/items/:company/:whs/:code/open-pos', async c => {
     return c.json({ open, hist, odooUrl: c.env.ODOO_URL || 'https://odoo.slc-group.com' });
   } catch (e) { return c.json({ open: [], hist: [], error: String(e && e.message || e) }); }
 });
+// PO ค้างที่ "ยืนยันได้ด้วยเลข PO" (20 ต.ค. 2569) — เจ้าของ: "เลข 2000 ผิด เอาเฉพาะที่มีเลข PO มายืนยัน"
+//   /api/items เอาผลนี้ไปแทน po_out_ekw (เก็บค่าจากบอทเดิมไว้ที่ it.po_out_odoo) → ทุกที่ที่ใช้ PO ค้าง (สถานะ/ROP/เสนอซื้อ/เหลือใช้) ใช้ยอดนี้
+//   นับเฉพาะ PO ที่: มีเลขใบ (po_prices) + ยังรับไม่ครบ (vendor_docs) + ยังไม่ปิด + ไม่เลยกำหนดเกิน 90 วัน (ค้างเก่า = น่าจะปิดไปแล้ว ไม่นับ)
+//   ใบหลายบรรทัด: ยอดรับแล้วเป็นรวมทั้งใบ → ประมาณ = จำนวนบรรทัด × (1 − รับแล้ว/สั่งทั้งใบ)
+async function verifiedPoOut(env) {
+  const out = { byCo: {}, has: {} };
+  try {
+    await ensurePriceTable(env); await ensureVendorTables(env);
+    const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+    const stale = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
+    const cutoff = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
+    const cos = (await env.DB.prepare("SELECT DISTINCT company FROM vendor_docs WHERE kind = 'PO'").all()).results || [];
+    for (const { company } of cos) out.has[company] = true;
+    const rows = (await env.DB.prepare(`SELECT p.company, p.code, p.inv_id, SUM(p.qty) AS line_qty, v.qty_ordered, v.qty_received, v.lines_n, v.date_planned
+      FROM po_prices p JOIN vendor_docs v ON v.company = p.company AND v.kind = 'PO' AND v.doc_no = p.po
+      WHERE p.po != '' AND v.qty_ordered > 0 AND v.qty_received < v.qty_ordered AND v.date_done IS NULL
+        AND (COALESCE(v.lines_n, 1) <= 1 OR p.d >= ?) AND (v.date_planned IS NULL OR v.date_planned >= ?)
+      GROUP BY p.company, p.code, p.inv_id, p.po`).bind(cutoff, stale).all()).results || [];
+    for (const r of rows) {
+      const single = (+r.lines_n || 1) <= 1;
+      const q = single ? Math.max(0, (+r.line_qty || 0) - (+r.qty_received || 0)) : (+r.line_qty || 0) * (1 - (+r.qty_received || 0) / (+r.qty_ordered || 1));
+      if (!(q > 0)) continue;
+      const m = out.byCo[r.company] = out.byCo[r.company] || new Map();
+      if (r.code) m.set('c|' + r.code, (m.get('c|' + r.code) || 0) + q);
+      else if (r.inv_id) m.set('i|' + r.inv_id, (m.get('i|' + r.inv_id) || 0) + q);
+    }
+  } catch { }
+  return out;
+}
 // PO ค้างทุก SKU ในครั้งเดียว — ใช้กับแท็บ "ตาม PO / เร่งส่ง" ในหน้าเสนอซื้อ (20 ต.ค. 2569) · เกณฑ์ค้างเดียวกับ /open-pos
 app.get('/api/open-pos', async c => {
   const company = c.req.query('company') || 'SLC';
