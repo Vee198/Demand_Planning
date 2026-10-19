@@ -209,6 +209,37 @@ app.get('/api/items/:company/:whs/:code/lots', async c => {
     return c.json(rows);
   } catch { return c.json([]); }
 });
+// PO ที่ยังค้างส่งของ SKU เดียว (20 ต.ค. 2569) — เจ้าของขอ "เลข PO + ของน่าจะเข้าวันไหน + delay กี่วัน จะได้ตามถูก"
+//   เลข PO/จำนวน/ผู้ขาย มาจาก po_prices (รายบรรทัด) · วันนัดส่ง/จำนวนรับแล้ว มาจาก vendor_docs (ระดับใบ) จับคู่ด้วยเลข PO
+//   ⚠ vendor_docs.state ใช้ไม่ได้ (PO ที่ยังไม่รับของก็ขึ้น 'done') → ตัดสินค้างด้วย qty_received < qty_ordered
+//   ใบ 1 บรรทัด: ค้าง = จำนวนบรรทัด − รับแล้ว (แม่น) · ใบหลายบรรทัด: รับแล้วเป็นยอดรวมทุกบรรทัด จึงบอกแค่ว่า "ใบนี้ยังรับไม่ครบ" (ใช้เฉพาะใบที่สั่งภายใน 180 วัน)
+//   history = 5 ใบล่าสุดของ SKU นี้ที่รับครบแล้ว + late_days → ไว้ดูว่าผู้ขายรายนี้มักส่งช้าเท่าไร
+app.get('/api/items/:company/:whs/:code/open-pos', async c => {
+  const company = c.req.param('company'), code = c.req.param('code'), inv = c.req.query('inv') || '';
+  try {
+    await ensurePriceTable(c.env); await ensureVendorTables(c.env);
+    const rows = (await c.env.DB.prepare(`SELECT p.po, p.partner, p.d, p.qty AS line_qty, p.price_po, p.uom_po,
+        v.state, v.date_order, v.date_planned, v.date_done, v.qty_ordered, v.qty_received, v.lines_n, v.late_days, v.on_time
+      FROM po_prices p LEFT JOIN vendor_docs v ON v.company = p.company AND v.kind = 'PO' AND v.doc_no = p.po
+      WHERE p.company = ? AND ((p.code != '' AND p.code = ?) OR (p.inv_id != '' AND p.inv_id = ?)) AND p.po IS NOT NULL AND p.po != ''
+      ORDER BY p.d DESC LIMIT 60`).bind(company, code, inv).all()).results || [];
+    const cutoff = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
+    const open = [], hist = [];
+    for (const r of rows) {
+      const ord = +r.qty_ordered || 0, rec = +r.qty_received || 0;
+      const single = (+r.lines_n || 0) <= 1;
+      const unreceived = r.qty_ordered != null && rec < ord && !r.date_done;
+      if (unreceived && (single || (r.d || '') >= cutoff)) {
+        open.push({ po: r.po, partner: r.partner, date_order: r.date_order || r.d, date_planned: r.date_planned || null,
+          line_qty: r.line_qty, uom: r.uom_po || null, price: r.price_po, doc_qty: ord, doc_received: rec, lines_n: r.lines_n || 1,
+          outstanding: single ? Math.max(0, (+r.line_qty || 0) - rec) : null, exact: single });
+      } else if (r.date_done && hist.length < 5) {
+        hist.push({ po: r.po, partner: r.partner, date_planned: r.date_planned, date_done: r.date_done, late_days: r.late_days, on_time: r.on_time, qty: r.line_qty });
+      }
+    }
+    return c.json({ open, hist, odooUrl: c.env.ODOO_URL || 'https://odoo.slc-group.com' });
+  } catch (e) { return c.json({ open: [], hist: [], error: String(e && e.message || e) }); }
+});
 // ============================================================
 //  🎪 งานพิเศษ / Event — งานประชุมวิชาการ, live demo, workshop (22 ก.ย. 2569)
 // ============================================================

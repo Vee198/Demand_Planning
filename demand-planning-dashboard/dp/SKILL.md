@@ -585,3 +585,11 @@ dropdown `#prAuto` "Auto PO + ทั่วไป / เฉพาะ non-Auto PO /
 
 ## 20 ต.ค. — หน้า SKU: ซ่อน Mentor Smooth / Motiva (Make-to-order) ด้วย `isMto()` + checkbox `#fMto` (localStorage `dp-hide-mto`, ค่าเริ่มต้นซ่อน) · `filteredRows(true)` เฉพาะหน้า SKU · dashboard/เสนอซื้อ(AI) ยังไม่ซ่อน
 - 20 ต.ค. รอบ 2: MTO_PATS = ['mentor','motiva'] (ตาม LIKE %Mentor%)
+
+
+## 20 ต.ค. (รอบ 3) — การ์ด 🚚 PO ค้าง (drawer)
+- ถาม "PO ค้างคือเลขอะไร / ของเข้าวันไหน / delay กี่วัน" → เปิด SKU → การ์ด 🚚 PO ค้าง (เหนือการ์ด Lot) แสดงเลข PO, ผู้ขาย, ค้าง/สั่ง, วันสั่ง, นัดส่ง, เลยกำหนดกี่วัน + ประวัติ 5 ใบล่าสุดว่าตรงเวลาไหม
+- กดเลข PO = คัดลอก แล้ววางค้นใน Odoo › Purchase · "เปิด Odoo ›" เปิดหน้ารายการ PO (ยังลิงก์ตรงเข้าใบไม่ได้ เพราะ dp ไม่มี id ใบจาก Odoo)
+- ค้างตัดสินจาก qty_received < qty_ordered (ไม่ใช้ state เพราะไม่เชื่อถือได้) · ใบหลายบรรทัดแยกราย SKU ไม่ได้
+- ถ้า Odoo ค้างรวม > ผลรวมที่พบเลข PO จะขึ้นเตือนส่วนต่าง (ใบ draft/ยังไม่ confirm/บอทยังไม่ส่ง)
+- endpoint: GET /api/items/:co/:whs/:code/open-pos?inv=

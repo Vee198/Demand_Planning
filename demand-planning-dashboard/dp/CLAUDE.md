@@ -2236,3 +2236,15 @@ dp: `public/js/calc.js` · `src/index.js` · `public/js/app.js` · `public/index
 
 ### ปรับ 20 ต.ค. (รอบ 2) — `MTO_PATS` = `['mentor','motiva']` (APP_BUILD 2026-10-20b / sw dp-v67)
 เจ้าของสั่งใหม่เป็น `LIKE %Mentor%` (กว้างกว่า Mentor Smooth) → ซ่อนเพิ่ม Mentor Boost ฯลฯ · DB 19 ต.ค.: SLC mentor ทั้งหมด 70 SKU (เดิม Smooth 15) · motiva 156 ยังคงซ่อน · ข้อควรระวัง: `mentor` จะตรงชื่ออื่นที่มีคำนี้ด้วย (ตอนนี้ไม่พบอย่างอื่นนอกซิลิโคน)
+
+
+## ปรับ 20 ต.ค. (รอบ 3) — การ์ด 🚚 PO ค้าง ใน drawer (build 2026-10-20c · sw dp-v68)
+เจ้าของถาม: "PO ค้าง 2,000 ขอเลข PO / ทำเป็น link / card บอกของเข้าวันไหน delay กี่วัน จะได้ตามถูก"
+- **endpoint ใหม่** `GET /api/items/:company/:whs/:code/open-pos?inv=` (src/index.js ถัดจาก /lots) — join `po_prices` (เลข PO/ผู้ขาย/จำนวนบรรทัด) กับ `vendor_docs` (date_planned, qty_received, date_done, late_days) ด้วยเลข PO
+- **⚠ `vendor_docs.state` ใช้ตัดสินค้างไม่ได้** (PO2610-0381 ยังไม่รับของก็ state='done') → ค้าง = `qty_received < qty_ordered AND date_done IS NULL`
+- ใบ 1 บรรทัด → ค้างแม่น (line_qty − received) · ใบหลายบรรทัด → received เป็นยอดรวมทุกบรรทัด แยกราย SKU ไม่ได้ จึงบอกแค่ "ยังรับไม่ครบ" และรับเฉพาะใบที่สั่งภายใน 180 วัน
+- `hist` = 5 ใบล่าสุดที่รับครบ + late_days → เฉลี่ยว่าผู้ขายส่งช้าเท่าไร
+- **UI** `renderOpenPos()` (app.js ก่อน renderLots) · การ์ด `#drPos` ซ่อนเมื่อไม่มี PO ค้าง · เลข PO กด = คัดลอก (วางค้นใน Odoo › Purchase) · ปุ่ม "เปิด Odoo ›" ไป `https://odoo.slc-group.com/web#model=purchase.order&view_type=list` · delay = S.asOf − date_planned (เลยกำหนด N วัน / ครบกำหนดวันนี้ / อีก N วัน)
+- **ลิงก์ตรงเข้าใบ PO ยังทำไม่ได้** — dp ไม่มี id ของใบใน Odoo (ต้องให้บอทส่ง purchase.order.id เพิ่มใน vendor-docs แล้วลิงก์ `/web#id=<id>&model=purchase.order&view_type=form`)
+- การ์ดเตือนเมื่อ Odoo `po_out` รวม ≠ ผลรวมที่ dp ระบุเลขได้ (Xeomin IN000001233: ค้าง 2,000 แต่พบ PO2610-0381 = 1,000 ส่วนที่เหลือ 1,000 ไม่มีเลขใบ — น่าจะใบ draft/ยังไม่ confirm หรือบอทยังไม่ส่ง)
+- ต้อง restart Start-Dashboard (แก้ src/) + Ctrl+F5

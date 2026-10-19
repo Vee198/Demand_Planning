@@ -9,7 +9,7 @@ import { SC_MODELS, SC_LBL, SC_SHORT, SC_WINDOW, SC_MARGIN, SC_SKU_MARGIN, SC_SK
 
 // เวอร์ชันของโค้ดหน้าเว็บ — โชว์ที่แถบซ้ายล่างและหน้า "ตั้งค่า" เพื่อเช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหนอยู่
 // (8 ก.ย. 2569: เคยเจอเบราว์เซอร์แคช app.js เก่าไว้ ทำให้ดูเหมือนโค้ดใหม่ไม่ทำงาน)
-const APP_BUILD = '2026-10-20b · 🧴 ซ่อนซิลิโคน (Mentor/Motiva = Make-to-order) ในรายการ SKU · 🔎 หน้าเสนอซื้อ AI: แจงเหตุผลที่วิกฤต/ระวังไม่ถูกเสนอ · 🔎 ค้นเจอ SKU ที่ INACTIVE แต่ยังมีของ · 🟢 ตารางสาขา: แสดงแถวที่ปกติด้วย · 🏬 ตารางสาขา: เลือกหลาย SKU · 🔧 ตัวเลือก รวม/ไม่รวมของหมดอายุ (หน้าหัว·เครื่อง) · 🏬 สาขาที่ต้องจัดการ: เอาตัวกรองทีมระบุ/ผู้ใส่ความเห็นออก + บอกหัว Depth อื่นที่สาขามี · 📦 Lot ยืด/หุบ · 🔧 เลือกหลาย SKU + กางดูสาขาต่อ SKU · จำนวนเครื่องกำหนดเอง (MPT SLC 21 / Lumie 5) · 2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
+const APP_BUILD = '2026-10-20c · 🚚 การ์ด PO ค้างใน drawer (เลข PO คัดลอกไปค้น Odoo · นัดส่ง · เลยกำหนดกี่วัน · ประวัติความตรงเวลา) · 🧴 ซ่อนซิลิโคน (Mentor/Motiva = Make-to-order) ในรายการ SKU · 🔎 หน้าเสนอซื้อ AI: แจงเหตุผลที่วิกฤต/ระวังไม่ถูกเสนอ · 🔎 ค้นเจอ SKU ที่ INACTIVE แต่ยังมีของ · 🟢 ตารางสาขา: แสดงแถวที่ปกติด้วย · 🏬 ตารางสาขา: เลือกหลาย SKU · 🔧 ตัวเลือก รวม/ไม่รวมของหมดอายุ (หน้าหัว·เครื่อง) · 🏬 สาขาที่ต้องจัดการ: เอาตัวกรองทีมระบุ/ผู้ใส่ความเห็นออก + บอกหัว Depth อื่นที่สาขามี · 📦 Lot ยืด/หุบ · 🔧 เลือกหลาย SKU + กางดูสาขาต่อ SKU · จำนวนเครื่องกำหนดเอง (MPT SLC 21 / Lumie 5) · 2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -1345,6 +1345,7 @@ function openDrawer(key) {
     ${poEtaCell(it, row.r)}
     ${it.whs_max ? `<div>เพดานคลัง<b>${fmt(it.whs_max)}</b></div>` : ''}
   </div>${poEtaNote(it, row.r)}</div>
+  <div class="card hidden" style="margin-top:12px" id="drPos"></div>
   <div class="card" style="margin-top:12px" id="drLots"><h3>⏳ Lot / วันหมดอายุ <span class="small muted">(จาก Odoo Stock on hand)</span></h3><div class="small muted">กำลังโหลด…</div></div>
   <div class="card" style="margin-top:12px" id="drComp"></div>
   ${headRuleOf(it) ? '<div class="card" style="margin-top:12px" id="drHead"><h3>🔧 เครื่อง & หัว รายสาขา</h3><div class="small muted">กำลังโหลด…</div></div>' : ''}
@@ -1423,6 +1424,7 @@ function openDrawer(key) {
   loadMedia(it);
   renderSubs(row);
   renderLots(it, coPath, whs, code);
+  renderOpenPos(it, coPath, whs, code);
   renderNotes(it, coPath, whs, code, key);
   renderBranchCard(it, coPath, whs, code);
   renderCompCard(it);
@@ -1499,6 +1501,53 @@ loadDrLogs();
 // 14 ต.ค. 2569 (เจ้าของ: "ตรง lot ทำให้ ยืด/หุบได้หน่อย") — กดหัวการ์ดหุบทั้งการ์ด · กดหัวกลุ่ม (หมดอายุแล้ว/ใกล้หมดอายุ/…) หุบทีละกลุ่ม · จำไว้ในเครื่อง
 const LOT_UI = (() => { let hide = false, grp = {}; try { hide = localStorage.getItem('dp-lots-hide') === '1'; grp = JSON.parse(localStorage.getItem('dp-lots-grp') || '{}') || {}; } catch { } return { hide, grp }; })();
 const lotUiSave = () => { try { localStorage.setItem('dp-lots-hide', LOT_UI.hide ? '1' : ''); localStorage.setItem('dp-lots-grp', JSON.stringify(LOT_UI.grp)); } catch { } };
+// การ์ด "🚚 PO ค้าง" (20 ต.ค. 2569) — เลข PO ที่ยังรับของไม่ครบ + วันนัดส่ง + เลยกำหนดกี่วัน + ประวัติความตรงเวลา · ดึงสดจาก /open-pos
+//   กดเลข PO = คัดลอก (วางค้นใน Odoo › Purchase) · ปุ่มเปิด Odoo เปิดหน้ารายการใบสั่งซื้อ (dp ยังไม่มี id ของใบใน Odoo จึงลิงก์ตรงเข้าใบไม่ได้)
+async function renderOpenPos(it, coPath, whs, code) {
+  const box = $('#drPos'); if (!box) return;
+  const need = (+it.po_out_ekw || 0) + (+it.po_out_tlh || 0);
+  let d = null;
+  try { d = await api(`/api/items/${coPath}/${whs}/${code}/open-pos?inv=${encodeURIComponent(it.inv_id || '')}`); } catch { d = null; }
+  if (!$('#drPos') || !d) return;
+  const open = d.open || [], hist = d.hist || [];
+  if (!open.length && !(need > 0)) { box.classList.add('hidden'); return; }
+  const base = S.asOf ? new Date(S.asOf) : new Date();
+  const dayDiff = s => Math.round((new Date(String(s).slice(0, 10)) - base) / 86400000);
+  const odoo = (d.odooUrl || 'https://odoo.slc-group.com').replace(/\/$/, '') + '/web#model=purchase.order&view_type=list';
+  const uom = esc(it.uom || '');
+  let known = 0;
+  const rowsH = open.map(o => {
+    const out = o.exact ? o.outstanding : null; if (out) known += out;
+    let st = '<span class="muted">ไม่มีวันนัดส่ง</span>', col = 'var(--muted)';
+    if (o.date_planned) {
+      const k = dayDiff(o.date_planned);
+      if (k < 0) { st = `<b>เลยกำหนด ${fmt(-k)} วัน</b>`; col = 'var(--critical)'; }
+      else if (k === 0) { st = '<b>ครบกำหนดวันนี้</b>'; col = 'var(--warn, #b45309)'; }
+      else { st = `อีก ${fmt(k)} วัน`; col = 'var(--blue)'; }
+    }
+    const qtyTxt = o.exact ? `ค้าง <b>${fmt(out)}</b> / สั่ง ${fmt(o.line_qty)} ${uom}${o.doc_received ? ` (รับแล้ว ${fmt(o.doc_received)})` : ''}`
+      : `สั่ง ${fmt(o.line_qty)} ${uom} <span class="muted" title="ใบนี้มี ${o.lines_n} บรรทัด · Odoo ส่งยอดรับแล้วมาเป็นรวมทุกบรรทัด จึงแยกเฉพาะ SKU นี้ไม่ได้">· ใบหลายบรรทัด ยังรับไม่ครบ</span>`;
+    return `<tr><td><a href="#" class="po-copy" data-po="${esc(o.po)}" title="กดเพื่อคัดลอกเลข PO แล้วไปค้นใน Odoo"><b>${esc(o.po)}</b></a><div class="small muted">${esc(o.partner || '')}</div></td>
+      <td class="small">${qtyTxt}</td><td class="small">สั่ง ${esc(fmtDate(o.date_order))}</td>
+      <td class="small" style="color:${col}">${o.date_planned ? 'นัดส่ง ' + esc(fmtDate(o.date_planned)) + '<br>' : ''}${st}</td></tr>`;
+  }).join('');
+  const lates = hist.map(h => +h.late_days).filter(x => isFinite(x));
+  const avgLate = lates.length ? Math.round(lates.reduce((a, b) => a + b, 0) / lates.length * 10) / 10 : null;
+  const histH = hist.length ? `<p class="small muted" style="margin:8px 0 0">📊 ใบล่าสุดที่รับครบ ${hist.length} ใบ: ${hist.map(h => `${esc(h.po)} ${h.late_days == null ? '–' : (+h.late_days > 0 ? `<span style="color:var(--critical)">ช้า ${fmt(h.late_days)} ว.</span>` : 'ตรงเวลา')}`).join(' · ')}${avgLate != null ? ` — เฉลี่ย ${avgLate > 0 ? 'ช้า ' + avgLate : 'ตรงเวลา'} ${avgLate > 0 ? 'วัน' : ''}` : ''}</p>` : '';
+  const gap = need - known;
+  const gapH = need > 0 && open.length && Math.abs(gap) > 0.5 && open.every(o => o.exact)
+    ? `<p class="small" style="margin:8px 0 0;color:var(--warn, #b45309)">⚠ Odoo บอก PO ค้างรวม <b>${fmt(need)}</b> ${uom} แต่ dp ระบุเลข PO ได้ <b>${fmt(known)}</b> — ส่วนที่เหลือ <b>${fmt(gap)}</b> ยังไม่พบเลขใบ (อาจเป็นใบที่ยังไม่ confirm หรือบอทยังไม่ได้ส่งมา) ลองค้นใน Odoo › Purchase ด้วยชื่อสินค้า</p>` : '';
+  box.classList.remove('hidden');
+  box.innerHTML = `<h3>🚚 PO ค้าง <span class="small muted">(รวมใน Odoo ${fmt(need)} ${uom} · กดเลข PO เพื่อคัดลอก)</span> <a class="small" href="${esc(odoo)}" target="_blank" rel="noopener" style="float:right">เปิด Odoo ›</a></h3>
+    ${open.length ? `<div style="overflow-x:auto"><table class="tbl" style="width:100%"><tbody>${rowsH}</tbody></table></div>`
+      : `<p class="small muted" style="margin:6px 0 0">Odoo บอกว่ามี PO ค้าง ${fmt(need)} ${uom} แต่ dp ยังไม่พบเลขใบของ SKU นี้ (บอทยังไม่ได้ส่งหรือใบยังไม่ confirm) — ลองค้นใน Odoo › Purchase ด้วยชื่อสินค้า</p>`}
+    ${gapH}${histH}`;
+  $$('#drPos .po-copy').forEach(a => a.onclick = ev => {
+    ev.preventDefault(); const po = a.dataset.po;
+    const done = () => toast ? toast(`คัดลอก ${po} แล้ว — วางค้นใน Odoo ได้เลย`) : 0;
+    try { navigator.clipboard.writeText(po).then(done, () => { }); } catch { }
+  });
+}
 // ตาราง lot รายละเอียดใน drawer — ดึงสดจาก /api/items/.../lots (จับคู่ด้วย code หรือ inv_id) แยกกลุ่มตามสถานะหมดอายุ
 async function renderLots(it, coPath, whs, code) {
   const box = $('#drLots'); if (!box) return;
