@@ -584,3 +584,4 @@ dropdown `#prAuto` "Auto PO + ทั่วไป / เฉพาะ non-Auto PO /
 ## 19 ต.ค. — หน้าเสนอซื้อ (AI): `prSkipped()` อธิบายว่าทำไม SKU แดง/ส้มไม่ถูกเสนอ (PO ครอบคลุม/AI ไม่มั่นใจ/ไม่มี fc/ทีมระบุ) · เสนอเฉพาะ suggestQty>0 เสมอ ห้ามส่ง 0 เข้าคิว · fc อัปเดตรายเดือน (stock รายวัน) · InterLab/Claire ไม่มี fc
 
 ## 20 ต.ค. — หน้า SKU: ซ่อน Mentor Smooth / Motiva (Make-to-order) ด้วย `isMto()` + checkbox `#fMto` (localStorage `dp-hide-mto`, ค่าเริ่มต้นซ่อน) · `filteredRows(true)` เฉพาะหน้า SKU · dashboard/เสนอซื้อ(AI) ยังไม่ซ่อน
+- 20 ต.ค. รอบ 2: MTO_PATS = ['mentor','motiva'] (ตาม LIKE %Mentor%)

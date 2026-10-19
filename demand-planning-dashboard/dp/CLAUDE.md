@@ -2233,3 +2233,6 @@ dp: `public/js/calc.js` · `src/index.js` · `public/js/app.js` · `public/index
 - เพิ่ม `MTO_PATS = ['mentor smooth','motiva']` + `isMto(it)` (ตรงกับชื่อ ไม่สนตัวพิมพ์) + checkbox **"ซ่อนซิลิโคน (Make-to-order) (N)"** ข้างปุ่ม ล้างตัวกรอง (`#fMto`) · ค่าเริ่มต้น = **ซ่อน** · จำใน localStorage `dp-hide-mto` ('0' = แสดง) · `fClear` ไม่รีเซ็ตค่านี้ · N = จำนวนที่ถูกซ่อนในบริษัทที่เลือก (SLC = 171 SKU ตาม DB 19 ต.ค.)
 - `filteredRows(forSkus)` — ซ่อนเฉพาะเมื่อเรียกจากหน้ารายการ SKU (กรอง/เรียง/Export CSV/เลือกทั้งหมด) · **หน้าภาพรวม (dashboard) ยังนับรวมเหมือนเดิม** และหน้าเสนอซื้อ (AI)/สาขาตุน ยังไม่ซ่อน (รอเจ้าของยืนยันว่าจะให้ซ่อนด้วยไหม)
 - อยากเพิ่มคำค้นอื่น แก้ `MTO_PATS` ที่เดียว
+
+### ปรับ 20 ต.ค. (รอบ 2) — `MTO_PATS` = `['mentor','motiva']` (APP_BUILD 2026-10-20b / sw dp-v67)
+เจ้าของสั่งใหม่เป็น `LIKE %Mentor%` (กว้างกว่า Mentor Smooth) → ซ่อนเพิ่ม Mentor Boost ฯลฯ · DB 19 ต.ค.: SLC mentor ทั้งหมด 70 SKU (เดิม Smooth 15) · motiva 156 ยังคงซ่อน · ข้อควรระวัง: `mentor` จะตรงชื่ออื่นที่มีคำนี้ด้วย (ตอนนี้ไม่พบอย่างอื่นนอกซิลิโคน)
