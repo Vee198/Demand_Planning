@@ -240,6 +240,23 @@ app.get('/api/items/:company/:whs/:code/open-pos', async c => {
     return c.json({ open, hist, odooUrl: c.env.ODOO_URL || 'https://odoo.slc-group.com' });
   } catch (e) { return c.json({ open: [], hist: [], error: String(e && e.message || e) }); }
 });
+// PO ค้างทุก SKU ในครั้งเดียว — ใช้กับแท็บ "ตาม PO / เร่งส่ง" ในหน้าเสนอซื้อ (20 ต.ค. 2569) · เกณฑ์ค้างเดียวกับ /open-pos
+app.get('/api/open-pos', async c => {
+  const company = c.req.query('company') || 'SLC';
+  try {
+    await ensurePriceTable(c.env); await ensureVendorTables(c.env);
+    const cutoff = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
+    const rows = (await c.env.DB.prepare(`SELECT p.code, p.inv_id, p.po, p.partner, p.d, SUM(p.qty) AS line_qty,
+        v.date_order, v.date_planned, v.qty_ordered, v.qty_received, v.lines_n
+      FROM po_prices p JOIN vendor_docs v ON v.company = p.company AND v.kind = 'PO' AND v.doc_no = p.po
+      WHERE p.company = ? AND p.po != '' AND v.qty_ordered IS NOT NULL AND v.qty_received < v.qty_ordered AND v.date_done IS NULL
+        AND (COALESCE(v.lines_n, 1) <= 1 OR p.d >= ?)
+      GROUP BY p.code, p.inv_id, p.po ORDER BY v.date_planned`).bind(company, cutoff).all()).results || [];
+    return c.json(rows.map(r => ({ code: r.code, inv_id: r.inv_id, po: r.po, partner: r.partner, date_order: r.date_order || r.d,
+      date_planned: r.date_planned || null, line_qty: r.line_qty, doc_received: r.qty_received, lines_n: r.lines_n || 1,
+      outstanding: (+r.lines_n || 1) <= 1 ? Math.max(0, (+r.line_qty || 0) - (+r.qty_received || 0)) : null })));
+  } catch (e) { return c.json([]); }
+});
 // ============================================================
 //  🎪 งานพิเศษ / Event — งานประชุมวิชาการ, live demo, workshop (22 ก.ย. 2569)
 // ============================================================

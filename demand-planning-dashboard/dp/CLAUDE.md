@@ -2248,3 +2248,18 @@ dp: `public/js/calc.js` · `src/index.js` · `public/js/app.js` · `public/index
 - **ลิงก์ตรงเข้าใบ PO ยังทำไม่ได้** — dp ไม่มี id ของใบใน Odoo (ต้องให้บอทส่ง purchase.order.id เพิ่มใน vendor-docs แล้วลิงก์ `/web#id=<id>&model=purchase.order&view_type=form`)
 - การ์ดเตือนเมื่อ Odoo `po_out` รวม ≠ ผลรวมที่ dp ระบุเลขได้ (Xeomin IN000001233: ค้าง 2,000 แต่พบ PO2610-0381 = 1,000 ส่วนที่เหลือ 1,000 ไม่มีเลขใบ — น่าจะใบ draft/ยังไม่ confirm หรือบอทยังไม่ส่ง)
 - ต้อง restart Start-Dashboard (แก้ src/) + Ctrl+F5
+
+### ต่อ (build 2026-10-20d · sw dp-v69) — เลข PO อ้างอิงข้างตัวเลข
+เจ้าของ: "PO +2000 อ่ะ ฉันต้องการ Reference" → แสดงเลข PO ในกล่อง callout ("มี PO ค้าง 2,000 PO2610-0381 (1,000)") และใต้ช่อง "พร้อมใช้ (+PO)"
+- `PO_REFS` cache + `poRefsHtml(it)` + `bindPoRefs()` (app.js ก่อน renderOpenPos) · ช่อง `.po-refs` / `.po-refs-t` เติมหลัง /open-pos โหลดเสร็จ · กด = คัดลอกเลข PO + เลื่อนไปการ์ด #drPos
+- ไม่แตะ src/ (เปลี่ยนเฉพาะ public/) → แค่ Ctrl+F5
+
+
+## ปรับ 20 ต.ค. (รอบ 4) — PO ค้างปลอม 2,000 · ซ่อน MTO เพิ่ม · แท็บ 🚚 ตาม PO/เร่งส่ง (build 2026-10-20e · sw dp-v70)
+เจ้าของเช็ค Odoo: Xeomin IN000001233 มีใบรับของรอรับแค่ PO2610-0381 = 1,000 (Deadline 19/10) แต่ dp โชว์ PO ค้าง 2,000
+- **สาเหตุ (บอท master_sync.py ข้อ 4):** po_out = Σ(product_qty − qty_received) ของ *ทุกบรรทัด PO* (state purchase/done) ทั้งประวัติ → บรรทัดเก่าที่ปิดโดยรับไม่ครบ/ไม่เคยกดรับ ค้างสะสมเป็นของปลอม
+- **แก้ (บอท):** ใช้ `stock.move` ที่มี `purchase_line_id`, state ∈ waiting/confirmed/partially_available/assigned, Σ product_qty ต่อสินค้า = ของที่รอรับจริงตามใบรับของ · ถอยไปวิธีเดิมถ้าอ่านไม่ได้ · log จำนวนสินค้าที่ต่างจากวิธีเดิม + 8 ตัวอย่าง (`logs\sync_dp.log`) — **ยังไม่ได้ทดสอบกับ Odoo จริง** ต้องดู log รอบแรกหลังกด 🔄
+- ต้อง **เปิด RUN.bat ใหม่ + กด 🔄 ส่งทั้งหมดขึ้น dp** เพื่อให้ตัวเลขใหม่เข้า dp
+- **ซ่อน Mentor/Motiva** ในหน้า "เสนอซื้อ (AI)" (`proposeRows`), "สาขาตุน · คลังขาด" (`viewHoard`) และ KPI สาขาตุนบน Dashboard — ใช้ค่าเดียวกับหน้า SKU (`mtoHide()`, localStorage dp-hide-mto) มี checkbox `#prMto` / `#hdMto`
+- **แท็บใหม่ "🚚 ตาม PO / เร่งส่ง"** ในหน้าเสนอซื้อ (`renderChase`, state `CH`): endpoint ใหม่ `GET /api/open-pos?company=` (ทุกบรรทัด PO ค้างของบริษัท) จับกับ SKU ด้วย code/inv_id · เฉพาะ SKU ที่ r.po>0, ACTIVE, avg>0 · ตัวกรอง เลยกำหนด / ครบใน 7 วัน / ของหมดก่อนของมา / ทั้งหมด · เรียงช้าสุดก่อน · ค้างเกิน 90 วันติดป้าย "🕰 ค้างเก่า" · กดเลข PO = คัดลอก
+- ต้อง restart Start-Dashboard (แก้ src/)
