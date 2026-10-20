@@ -1357,6 +1357,45 @@ app.post('/api/import/vendor-docs', requirePlanner, async c => {
 // unit = price_subtotal ÷ product_uom_qty (ต่อหน่วยสินค้า ไม่รวม VAT) ตรรกะเดียวกับต้นทุน "PO ล่าสุด" ใน master_sync
 // กันโควตาเขียน: upsert ด้วย WHERE ค่าเปลี่ยนจริง · บอทส่งเฉพาะบรรทัดใหม่/แก้ (write_date) · ไม่มี DELETE ทั้งชุด
 let _priceReady = false;
+// ============================================================
+//  📚 แค็ตตาล็อกสินค้าทั้งหมดจาก Odoo (20 ต.ค. 2569) — ช่องค้นหาหน้า SKU ค้นเจอสินค้าที่ไม่มีสต็อก/ยอดใช้ (ซึ่งไม่มีแถวใน items)
+// ============================================================
+// เจ้าของ: "SKU ไม่ครบ ค้นรหัส/ชื่อไม่เจอ (Lafullan)" — บอทส่งแค่รหัส+ชื่อ (ไม่สร้าง SKU) · ไม่แตะ items
+let _catReady = false;
+async function ensureCatalogTable(env) {
+  if (_catReady) return;
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS odoo_catalog (company TEXT NOT NULL, code TEXT NOT NULL, inv_id TEXT, name TEXT, updated_at TEXT, PRIMARY KEY (company, code))`),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_catalog_inv ON odoo_catalog(company, inv_id)'),
+  ]);
+  _catReady = true;
+}
+app.post('/api/import/catalog', requirePlanner, async c => {
+  await ensureCatalogTable(c.env);
+  const body = await c.req.json().catch(() => ({}));
+  const company = String(body.company || 'SLC');
+  const rows = (Array.isArray(body.rows) ? body.rows : []).filter(r => r && r.code);
+  const ts = nowISO();
+  if (body.replace) await c.env.DB.prepare('DELETE FROM odoo_catalog WHERE company = ?').bind(company).run();
+  const st = c.env.DB.prepare('INSERT INTO odoo_catalog (company, code, inv_id, name, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(company, code) DO UPDATE SET inv_id = excluded.inv_id, name = excluded.name, updated_at = excluded.updated_at');
+  for (let i = 0; i < rows.length; i += 80)
+    await c.env.DB.batch(rows.slice(i, i + 80).map(r => st.bind(company, String(r.code).trim(), r.inv_id ? String(r.inv_id).trim() : null, r.name ? String(r.name).slice(0, 300) : null, ts)));
+  return c.json({ ok: true, rows: rows.length });
+});
+// ค้นแค็ตตาล็อก: ?q=…&company=SLC (ว่าง = ทุกบริษัท) → [{company, code, inv_id, name, inDp: null|'ACTIVE'|'INACTIVE'|…}] (สูงสุด 40)
+app.get('/api/catalog', async c => {
+  const q = String(c.req.query('q') || '').trim().toLowerCase(), company = c.req.query('company') || '';
+  if (q.length < 2) return c.json([]);
+  try {
+    await ensureCatalogTable(c.env);
+    const like = '%' + q.replace(/[\\%_]/g, m => '\\' + m) + '%';
+    const rows = (await c.env.DB.prepare(`SELECT k.company, k.code, k.inv_id, k.name, i.active AS in_dp FROM odoo_catalog k
+      LEFT JOIN items i ON i.company = k.company AND i.code = k.code
+      WHERE (? = '' OR k.company = ?) AND (LOWER(k.code) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(k.inv_id,'')) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(k.name,'')) LIKE ? ESCAPE '\\')
+      ORDER BY k.company, k.code LIMIT 40`).bind(company, company, like, like, like).all()).results || [];
+    return c.json(rows.map(r => ({ company: r.company, code: r.code, inv_id: r.inv_id, name: r.name, inDp: r.in_dp ?? null })));
+  } catch { return c.json([]); }
+});
 let _openPoReady = false;
 async function ensureOpenPoTables(env) {
   if (_openPoReady) return;

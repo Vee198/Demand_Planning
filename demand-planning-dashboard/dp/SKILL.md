@@ -621,3 +621,8 @@ dropdown `#prAuto` "Auto PO + ทั่วไป / เฉพาะ non-Auto PO /
 - บอทส่งทุกบริษัทที่ master_sync map (SLC/Claire/AAS/InterLab/Lumie) ผ่าน inv_id (default_code) เมื่อไม่มี ref_old_id · แถว EX* ถูกตัด
 - **Deploy:** src/index.js เปลี่ยน → restart Start-Dashboard · บอท: เปิด RUN.bat ใหม่ + กด 🔄 "ส่งทั้งหมดขึ้น dp อีกครั้ง" (public/ ไม่เปลี่ยนรอบนี้)
 - ทดสอบ: Xeomin IN000001233 → 1,000 (PO2610-0381) ตรงกับ Odoo; บริษัทไม่มี meta ยังใช้ fallback
+## 20 ต.ค. 2569 รอบ 8 — 📚 ค้นหา SKU ให้ครบ (รหัส + ชื่อ) แม้สินค้าไม่มีสต็อก/ยอดใช้
+- **ปัญหา:** ค้น "lafullan"/"Gauze Drain Sterile" ไม่เจอ — (1) สินค้าที่ไม่มีสต็อก/ยอดใช้/PO ในรอบข้อมูล บอทไม่ส่งเป็น SKU จึงไม่มีแถวใน dp (2) สินค้า ~225 ตัวชื่อใน dp เหลือแค่ "(Size: …)" (แก้ที่บอท master_sync.full_product_name)
+- **แก้:** ตาราง `odoo_catalog(company, code, inv_id, name)` (ensureCatalogTable, ไม่แตะ items) · บอทส่งผ่าน `POST /api/import/catalog` (แทนที่ต่อบริษัท) · `GET /api/catalog?q=&company=` ค้นรหัส/inv_id/ชื่อ (≥2 ตัวอักษร, สูงสุด 40) คืน inDp (null/ACTIVE/INACTIVE)
+- **หน้า SKU:** กล่อง `#catBox` ใต้ตัวกรอง — พิมพ์ค้นแล้วโชว์ "📚 พบใน Odoo N รายการที่ไม่อยู่ในตาราง" (ไม่มีใน dp / INACTIVE / ชื่อใน dp ยังเป็นชื่อเก่า) + ลิงก์ "ค้นรหัสนี้" · debounce 350 ms · APP_BUILD 2026-10-20h · sw dp-v73
+- **ใช้:** restart Start-Dashboard (src เปลี่ยน) + Ctrl+F5 · บอท: เปิด RUN.bat ใหม่ + กด 🔄 (ขั้น "[dp] ส่งแค็ตตาล็อกสินค้าขึ้น dp แล้ว") — จนกว่าจะส่ง กล่องนี้ว่างเปล่า
