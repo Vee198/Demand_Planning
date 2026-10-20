@@ -626,3 +626,7 @@ dropdown `#prAuto` "Auto PO + ทั่วไป / เฉพาะ non-Auto PO /
 - **แก้:** ตาราง `odoo_catalog(company, code, inv_id, name)` (ensureCatalogTable, ไม่แตะ items) · บอทส่งผ่าน `POST /api/import/catalog` (แทนที่ต่อบริษัท) · `GET /api/catalog?q=&company=` ค้นรหัส/inv_id/ชื่อ (≥2 ตัวอักษร, สูงสุด 40) คืน inDp (null/ACTIVE/INACTIVE)
 - **หน้า SKU:** กล่อง `#catBox` ใต้ตัวกรอง — พิมพ์ค้นแล้วโชว์ "📚 พบใน Odoo N รายการที่ไม่อยู่ในตาราง" (ไม่มีใน dp / INACTIVE / ชื่อใน dp ยังเป็นชื่อเก่า) + ลิงก์ "ค้นรหัสนี้" · debounce 350 ms · APP_BUILD 2026-10-20h · sw dp-v73
 - **ใช้:** restart Start-Dashboard (src เปลี่ยน) + Ctrl+F5 · บอท: เปิด RUN.bat ใหม่ + กด 🔄 (ขั้น "[dp] ส่งแค็ตตาล็อกสินค้าขึ้น dp แล้ว") — จนกว่าจะส่ง กล่องนี้ว่างเปล่า
+## 20 ต.ค. 2569 รอบ 9 — ☑ ตัวกรอง "ซ่อนรหัส EX*"
+- เจ้าของไม่ดูสินค้ารหัสขึ้นต้น EX → checkbox **ซ่อนรหัส EX\*** ในหน้า **เสนอซื้อ (AI)** (`#prEx`) และแท็บ **ตาม PO / เร่งส่ง** (`#chEx`) · ใช้ค่าเดียวกัน (localStorage `dp-hide-ex`, ค่าเริ่มต้น = ซ่อน)
+- `isEx(it)` = code หรือ inv_id ขึ้นต้น `EX` (ไม่สนตัวพิมพ์) · `exHide()` · ใช้ใน proposeRows, renderChase (รายการ + นับ noRef) · ไม่กระทบหน้ารายการ SKU/ภาพรวม · APP_BUILD 2026-10-20i · sw dp-v74
+- ทดสอบ Playwright: ติ๊ก = EX 0 แถว · เอาติ๊กออก = 4 แถว · ไม่มี JS error
