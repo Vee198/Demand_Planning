@@ -229,7 +229,20 @@ app.get('/api/items/:company/:whs/:code/lots', async c => {
 app.get('/api/items/:company/:whs/:code/open-pos', async c => {
   const company = c.req.param('company'), code = c.req.param('code'), inv = c.req.query('inv') || '';
   try {
-    await ensurePriceTable(c.env); await ensureVendorTables(c.env);
+    await ensurePriceTable(c.env); await ensureVendorTables(c.env); await ensureOpenPoTables(c.env);
+    const hasBot = await c.env.DB.prepare('SELECT 1 AS x FROM open_po_meta WHERE company = ?').bind(company).first();
+    if (hasBot) {
+      const ol = (await c.env.DB.prepare(`SELECT po, partner, qty, qty_ordered, qty_received, order_date, eta FROM open_po_lines
+        WHERE company = ? AND qty > 0 AND ((code != '' AND code = ?) OR (inv_id != '' AND inv_id = ?)) ORDER BY eta IS NULL, eta`).bind(company, code, inv).all()).results || [];
+      const hist = (await c.env.DB.prepare(`SELECT p.po, p.partner, p.qty AS line_qty, v.date_planned, v.date_done, v.late_days, v.on_time
+        FROM po_prices p JOIN vendor_docs v ON v.company = p.company AND v.kind = 'PO' AND v.doc_no = p.po
+        WHERE p.company = ? AND ((p.code != '' AND p.code = ?) OR (p.inv_id != '' AND p.inv_id = ?)) AND v.date_done IS NOT NULL
+        ORDER BY v.date_done DESC LIMIT 5`).bind(company, code, inv).all()).results || [];
+      return c.json({ source: 'odoo-receipts', odooUrl: c.env.ODOO_URL || 'https://odoo.slc-group.com',
+        open: ol.map(r => ({ po: r.po, partner: r.partner, date_order: r.order_date || null, date_planned: r.eta ? String(r.eta).slice(0, 10) : null,
+          line_qty: r.qty_ordered, uom: null, price: null, doc_qty: r.qty_ordered, doc_received: r.qty_received, lines_n: 1, outstanding: r.qty, exact: true })),
+        hist: hist.map(r => ({ po: r.po, partner: r.partner, date_planned: r.date_planned, date_done: r.date_done, late_days: r.late_days, on_time: r.on_time, qty: r.line_qty })) });
+    }
     const rows = (await c.env.DB.prepare(`SELECT p.po, p.partner, p.d, p.qty AS line_qty, p.price_po, p.uom_po,
         v.state, v.date_order, v.date_planned, v.date_done, v.qty_ordered, v.qty_received, v.lines_n, v.late_days, v.on_time
       FROM po_prices p LEFT JOIN vendor_docs v ON v.company = p.company AND v.kind = 'PO' AND v.doc_no = p.po
@@ -259,18 +272,31 @@ app.get('/api/items/:company/:whs/:code/open-pos', async c => {
 async function verifiedPoOut(env) {
   const out = { byCo: {}, has: {} };
   try {
+    // ★ 20 ต.ค. 2569: ถ้าบอทส่ง "PO ค้างรับรายบรรทัด" (ใบรับยังไม่ Done — ตรรกะเดียวกับหน้าบอท) มาแล้ว ใช้ชุดนั้นเลย
+    await ensureOpenPoTables(env);
+    const metas = (await env.DB.prepare('SELECT company FROM open_po_meta').all()).results || [];
+    if (metas.length) {
+      const lines = (await env.DB.prepare('SELECT company, code, inv_id, SUM(qty) AS q FROM open_po_lines WHERE qty > 0 GROUP BY company, code, inv_id').all()).results || [];
+      for (const { company } of metas) { out.has[company] = true; out.byCo[company] = new Map(); }
+      for (const r of lines) {
+        const m = out.byCo[r.company]; if (!m) continue;
+        if (r.code) m.set('c|' + r.code, (m.get('c|' + r.code) || 0) + r.q);
+        if (r.inv_id) m.set('i|' + r.inv_id, (m.get('i|' + r.inv_id) || 0) + r.q);
+      }
+    }
     await ensurePriceTable(env); await ensureVendorTables(env);
     const today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
     const stale = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
     const cutoff = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
     const cos = (await env.DB.prepare("SELECT DISTINCT company FROM vendor_docs WHERE kind = 'PO'").all()).results || [];
-    for (const { company } of cos) out.has[company] = true;
+    for (const { company } of cos) { if (!out.has[company]) out.has[company] = 'est'; }
     const rows = (await env.DB.prepare(`SELECT p.company, p.code, p.inv_id, SUM(p.qty) AS line_qty, v.qty_ordered, v.qty_received, v.lines_n, v.date_planned
       FROM po_prices p JOIN vendor_docs v ON v.company = p.company AND v.kind = 'PO' AND v.doc_no = p.po
       WHERE p.po != '' AND v.qty_ordered > 0 AND v.qty_received < v.qty_ordered AND v.date_done IS NULL
         AND (COALESCE(v.lines_n, 1) <= 1 OR p.d >= ?) AND (v.date_planned IS NULL OR v.date_planned >= ?)
       GROUP BY p.company, p.code, p.inv_id, p.po`).bind(cutoff, stale).all()).results || [];
     for (const r of rows) {
+      if (out.has[r.company] !== 'est') continue;      // บริษัทที่มีข้อมูลจากบอทแล้ว ไม่ต้องประมาณ
       const single = (+r.lines_n || 1) <= 1;
       const q = single ? Math.max(0, (+r.line_qty || 0) - (+r.qty_received || 0)) : (+r.line_qty || 0) * (1 - (+r.qty_received || 0) / (+r.qty_ordered || 1));
       if (!(q > 0)) continue;
@@ -285,7 +311,14 @@ async function verifiedPoOut(env) {
 app.get('/api/open-pos', async c => {
   const company = c.req.query('company') || 'SLC';
   try {
-    await ensurePriceTable(c.env); await ensureVendorTables(c.env);
+    await ensurePriceTable(c.env); await ensureVendorTables(c.env); await ensureOpenPoTables(c.env);
+    const hasBot = await c.env.DB.prepare('SELECT 1 AS x FROM open_po_meta WHERE company = ?').bind(company).first();
+    if (hasBot) {
+      const ol = (await c.env.DB.prepare(`SELECT code, inv_id, po, partner, qty, qty_ordered, qty_received, order_date, eta FROM open_po_lines
+        WHERE company = ? AND qty > 0 ORDER BY eta IS NULL, eta`).bind(company).all()).results || [];
+      return c.json(ol.map(r => ({ code: r.code, inv_id: r.inv_id, po: r.po, partner: r.partner, date_order: r.order_date || null,
+        date_planned: r.eta ? String(r.eta).slice(0, 10) : null, line_qty: r.qty_ordered, doc_received: r.qty_received, lines_n: 1, outstanding: r.qty })));
+    }
     const cutoff = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
     const rows = (await c.env.DB.prepare(`SELECT p.code, p.inv_id, p.po, p.partner, p.d, SUM(p.qty) AS line_qty,
         v.date_order, v.date_planned, v.qty_ordered, v.qty_received, v.lines_n
@@ -1324,6 +1357,38 @@ app.post('/api/import/vendor-docs', requirePlanner, async c => {
 // unit = price_subtotal ÷ product_uom_qty (ต่อหน่วยสินค้า ไม่รวม VAT) ตรรกะเดียวกับต้นทุน "PO ล่าสุด" ใน master_sync
 // กันโควตาเขียน: upsert ด้วย WHERE ค่าเปลี่ยนจริง · บอทส่งเฉพาะบรรทัดใหม่/แก้ (write_date) · ไม่มี DELETE ทั้งชุด
 let _priceReady = false;
+let _openPoReady = false;
+async function ensureOpenPoTables(env) {
+  if (_openPoReady) return;
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS open_po_lines (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, company TEXT NOT NULL, po TEXT, partner TEXT, code TEXT, inv_id TEXT, product TEXT,
+      qty REAL, qty_ordered REAL, qty_received REAL, order_date TEXT, eta TEXT, updated_at TEXT)`),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_openpo_co ON open_po_lines(company, code)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS open_po_meta (company TEXT PRIMARY KEY, ts TEXT, rows INTEGER, team TEXT)'),
+  ]);
+  _openPoReady = true;
+}
+// POST /api/import/open-pos — บอทส่ง "PO ค้างรับ" รายบรรทัด (ใบรับยังไม่ Done) · body {company, rows:[{po,partner,code,inv_id,product,qty,qty_ordered,qty_received,order_date,eta}], replace}
+//   replace = แทนที่ทั้งชุดของบริษัทนั้น (ส่งแถวว่างได้ = ไม่มี PO ค้าง) · ตรรกะเดียวกับหน้า "PO ที่ยังค้างรับ" ของบอท → ตัวเลขตรงกับ Odoo
+app.post('/api/import/open-pos', requirePlanner, async c => {
+  await ensureOpenPoTables(c.env);
+  const body = await c.req.json().catch(() => ({}));
+  const company = String(body.company || 'SLC');
+  const rows = (Array.isArray(body.rows) ? body.rows : []).filter(r => r && (r.code || r.inv_id) && +r.qty > 0);
+  const ts = nowISO();
+  const num = v => (v === undefined || v === null || v === '' || isNaN(v)) ? null : +v;
+  const ins = c.env.DB.prepare('INSERT INTO open_po_lines (company, po, partner, code, inv_id, product, qty, qty_ordered, qty_received, order_date, eta, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
+  if (body.replace !== false) await c.env.DB.prepare('DELETE FROM open_po_lines WHERE company = ?').bind(company).run();
+  for (let i = 0; i < rows.length; i += 60) {
+    await c.env.DB.batch(rows.slice(i, i + 60).map(r => ins.bind(company, r.po || null, r.partner || null, String(r.code || '').trim(), String(r.inv_id || '').trim(),
+      r.product || null, num(r.qty), num(r.qty_ordered), num(r.qty_received), r.order_date ? String(r.order_date).slice(0, 10) : null, r.eta ? String(r.eta).slice(0, 10) : null, ts)));
+  }
+  const team = c.get('session').team;
+  await c.env.DB.prepare('INSERT INTO open_po_meta (company, ts, rows, team) VALUES (?,?,?,?) ON CONFLICT(company) DO UPDATE SET ts = excluded.ts, rows = excluded.rows, team = excluded.team').bind(company, ts, rows.length, team).run();
+  await log(c.env, c, team, 'IMPORT', 'odoo-open-pos', { company, rows: rows.length, note: body.note });
+  return c.json({ ok: true, rows: rows.length });
+});
 async function ensurePriceTable(env) {
   if (_priceReady) return;
   await env.DB.batch([

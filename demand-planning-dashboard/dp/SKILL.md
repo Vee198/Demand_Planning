@@ -612,3 +612,12 @@ dropdown `#prAuto` "Auto PO + ทั่วไป / เฉพาะ non-Auto PO /
 ## 20 ต.ค. (รอบ 6)
 - AVG การใช้ = เฉลี่ยตั้งแต่เดือนที่ SKU เริ่มมีการใช้ (อย่างน้อย 3 เดือน) ไม่นับเดือนว่างก่อนเริ่มขาย → SKU ใหม่ (เช่น Lumie) ไม่ถูกมองว่าสต็อกเกิน · ปิดได้ด้วย fromFirstUse:false
 - หน้าภาพรวมไม่กรองด้วยคำค้นจากหน้า SKU แล้ว (ถ้า SKU น้อยผิดปกติ ให้ดูตัวกรองอื่น/กดล้าง)
+
+## 20 ต.ค. 2569 รอบ 7 — "PO ค้าง" ของ dp ตรงกับหน้าบอท/Odoo (ใบรับยังไม่ Done)
+- **ปัญหา:** หน้าบอท "PO ที่ยังค้างรับ" (20 บรรทัด, Xeomin ไม่มี) ≠ dp แท็บตาม PO (120 แถว, Xeomin วิกฤต "200 +1,000") เพราะ dp ประมาณเองจาก po_prices × vendor_docs (state ใช้ไม่ได้) ส่วนบอทดูใบรับสินค้า (stock.move) จริง
+- **ตรรกะเดียวทั้งสองฝั่ง:** บอท `po_dates.fetch_outstanding_po_lines` (PO state purchase + move ยังไม่ done/cancel; ค้าง = สั่ง − รับ) → `dp_sync.push_open_pos` → `POST /api/import/open-pos` (ต่อบริษัท แทนที่ทั้งชุด ส่งแถวว่างได้) → ตาราง `open_po_lines` + `open_po_meta` (สร้างเองด้วย ensureOpenPoTables)
+- **dp ใช้ข้อมูลนี้ใน 3 จุด:** `verifiedPoOut()` (→ it.po_out_ekw ทุกสถานะ/ROP/เสนอซื้อ), `/api/items/:co/:whs/:code/open-pos` (การ์ด PO ใน drawer; hist 5 ใบที่รับครบยังมาจาก po_prices×vendor_docs), `/api/open-pos?company=` (แท็บ ตาม PO/เร่งส่ง)
+- **Fallback:** บริษัทที่ยังไม่เคยได้ open_po_meta (บอทรุ่นเก่า/ยังไม่ได้กด 🔄) ใช้วิธีประมาณเดิม (po_prices×vendor_docs) ตามเดิม → ไม่พัง
+- บอทส่งทุกบริษัทที่ master_sync map (SLC/Claire/AAS/InterLab/Lumie) ผ่าน inv_id (default_code) เมื่อไม่มี ref_old_id · แถว EX* ถูกตัด
+- **Deploy:** src/index.js เปลี่ยน → restart Start-Dashboard · บอท: เปิด RUN.bat ใหม่ + กด 🔄 "ส่งทั้งหมดขึ้น dp อีกครั้ง" (public/ ไม่เปลี่ยนรอบนี้)
+- ทดสอบ: Xeomin IN000001233 → 1,000 (PO2610-0381) ตรงกับ Odoo; บริษัทไม่มี meta ยังใช้ fallback
