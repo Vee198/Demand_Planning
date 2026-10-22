@@ -2314,3 +2314,35 @@ dp: `public/js/calc.js` · `src/index.js` · `public/js/app.js` · `public/index
 - **การ์ดใต้รูป (`classPatternCard`):** Class + ป้าย Auto PO (AR*) / Non-Auto + รูปแบบการใช้จากโมเดล (`FC_SEG_LBL[it.fc_seg]` เช่น "นิ่ง — พยากรณ์ได้ดี") · ห่อรูป+การ์ดด้วย `.media-col` (id `drMedia` เดิมไม่เปลี่ยน)
 - **📗 Excel ส่งจัดซื้อ (`exportBuyXlsx(list,title,note)`):** ปุ่ม `#btnBuy` หน้ารายการ SKU (ส่งออกรายการที่กรอง/เรียงอยู่ — กรอง "วิกฤต" ก่อนกดได้) และ `#prXlsx` หน้าเสนอซื้อ AI (ที่เลือกไว้ ถ้าไม่เลือก = ทั้งหมดที่แสดง, ใช้จำนวนที่ทีมแก้) · ไฟล์ `dp_จัดซื้อ_<วันที่>.xlsx` 2 ชีต: **สรุป** (จำนวน SKU + มูลค่าตามความเร่งด่วน, ตัวกรอง, หมายเหตุ) และ **รายการ** (รหัส/ชื่อ/Class/Auto/ผู้ขาย/ความเร่งด่วน/คงเหลือ/PO ค้าง + เลข PO จาก /api/open-pos/ใช้เฉลี่ย/เหลือใช้/LT/ROP/ควรสั่งภายใน/จำนวนสั่ง/MOQ/ราคา/มูลค่า, freeze+autofilter) · ใช้ SheetJS เดิม (vendor/xlsx)
 - ไม่แก้ src/ → แค่ Ctrl+F5 · ทดสอบ Playwright: drawer ครบ/Buffer 10→20 อัปเดตเส้น+การ์ด · ดาวน์โหลด xlsx ทั้ง 2 หน้า (openpyxl อ่านได้, สรุปตรงกับรายการ) · ไม่มี JS error
+## 22 ต.ค. 2569 รอบ 11 — 📅 กราฟการใช้รายเดือนมีเดือนปัจจุบัน (Actual / Forecast) — `APP_BUILD 2026-10-22a` · `sw dp-v76`
+เจ้าของ: "trend สุดแค่กันยายน ตอนนี้ตุลาคมแล้ว — ขอ Actual กับ Forecast เต็มเดือน เลือกได้"
+- **ต้นเหตุ:** Master ส่งเฉพาะ "เดือนที่ปิดแล้ว" (ถูกต้อง — เดือนที่ยังไม่จบห้ามปนเข้า AVG/ROP) กราฟจึงหยุดที่เดือนปิดล่าสุด
+- **ข้อมูลใหม่:** ตาราง `usage_mtd(company, code, inv_id, month, asof, qty)` (ensureMtdTable) · บอทส่ง `POST /api/import/mtd` (replace ต่อบริษัท) = ยอดเบิกตั้งแต่วันที่ 1 ถึงตอนที่บอทรัน (นิยามเดียวกับ usage: stock.move.line done → ลูกค้า) · อ่านด้วย `GET /api/items/:co/:whs/:code/mtd?inv=` (null = บอทยังไม่เคยส่ง) — **ไม่แตะ usage_json / AVG / ROP / สถานะใดๆ**
+- **กราฟ (drawChart):** เพิ่มแท่งเดือนปัจจุบัน (เดือนถัดจากเดือนปิดล่าสุด ป้าย ◔) · ปุ่มสลับที่หัวการ์ด `#drCurSw` = Actual ถึงวันนี้ / Forecast เต็มเดือน / ทั้งคู่ (จำ localStorage `dp-cur-mode`, ค่าเริ่มต้น ทั้งคู่) · Forecast = `it.fc_next` เมื่อ `it.fc_month` = เดือนนั้น (ไม่ตรง = ไม่แสดง) · "ทั้งคู่" วาดซ้อนกัน (Forecast แท่งกว้างจาง, Actual แท่งแคบเข้มทับ = ดูว่าเบิกไปกี่ % ของที่คาด) · บรรทัดสถิติใต้กราฟบอก "เบิกแล้ว X (ถึงวันที่…) · AI คาดเต็มเดือน Y (Z% ของคาด)"
+- **ใช้:** restart Start-Dashboard (src เปลี่ยน) + Ctrl+F5 · บอท: เปิด RUN.bat ใหม่ + 🔄 (log "[dp] ส่งยอดเบิก 2026-10 ถึง … ขึ้น dp แล้ว") — จนกว่าจะส่ง ปุ่ม Actual ไม่มีแท่ง (Forecast ยังแสดง)
+- ทดสอบ Playwright (ddtest): ทั้งคู่/Actual/Forecast ได้ dataset ถูก · stats ขึ้น "26% ของคาด" · ไม่มี JS error
+
+### 🤖 คำตอบเรื่องโมเดล ML รายเดือน → รายวัน (22 ต.ค. 2569) — สรุปสั้น (รายละเอียดอยู่ `ml/CLAUDE.md`)
+- โมเดลปัจจุบันทายยอด **รายเดือน** และ**ใช้ข้อมูลรายวันจาก JO อยู่แล้ว** (ฟีเจอร์ jo_lines/jo_n/jo_days/jo_qty) · ablation เดิม: ตัดตัวแปรแล้วต่างไม่ถึง 0.6 จุด · ML (80.9%) ชนะ naive (79.1%) ไม่มาก → คอขวดไม่ใช่ความละเอียดของข้อมูล
+- ไม่แนะนำเปลี่ยนเป็น "โมเดลรายวัน" ทั้งก้อน: รายวันเป็น 0 เกือบหมด + ความคลาดเคลื่อนสะสมตอนรวมเป็นเดือน + AVG/ROP/LT ของ dp เป็นรายเดือน · ทางที่คุ้มคือ **เก็บเป็นโมเดลรายเดือน + เพิ่มฟีเจอร์ที่สรุปจากรายวัน** แล้ววัดด้วย walk-forward เดิม
+- **Claude ยังไม่ได้ train/วัดผลจริง** (ไม่มี shell บนเครื่อง และข้อมูลห้ามออกนอกเครื่อง) → เขียน `ml/exp_daily_features.py` ให้เจ้าของรัน (เกณฑ์ผ่าน: p50 Accuracy +≥1.0 จุด และชนะ ≥5/7 รอบ) · ทดสอบสคริปต์กับข้อมูลสังเคราะห์ว่ารันจบ/ไม่มี leakage เท่านั้น — **ตัวเลขสังเคราะห์ไม่ใช่ความแม่นจริง**
+- JO มีเฉพาะ SLC · Claire/InterLab/Lumie จะใช้ฟีเจอร์รายวันได้ต้องให้บอทดึงรายวันจาก Odoo เพิ่ม (ยังไม่ได้ทำ)
+## 22 ต.ค. 2569 รอบ 12 — 🧭 วิธีซื้อตาม Class — `APP_BUILD 2026-10-22b` · `sw dp-v77`
+เจ้าของ: "ของขาดเจ็บกว่าของเกิน เกินก็ให้ทีมขายไปปล่อยต่อ แต่เกินมากไปก็หัวขาดเหมือนกัน" + Class D = Consumable · M = ยา · S = (ตรวจแล้ว) ซิลิโคน/รากเทียม Motiva, SOFTXiL, MISTI แยกขนาด (S 155 · S1 92 SKU)
+ที่มา: `ml/exp_segments.py` บนข้อมูลจริง (backtest 7 รอบ 6,837 แถว, LightGBM): AVG12 แย่กว่า AI p50 ชัด (A 59.9 vs 79.1 · B 59.9 vs 69.3 · Non-Auto 61.4 vs 78.1) · D/M/S ทายรายเดือนไม่ได้ (p50 48.9 / 30.9 / −2.8%) · q90 ของ D/S เกิน 238% / 167%
+- **calc.js `buyPolicyOf(item, series, cfg)` → `evaluate()` คืน `r.policy` `r.policyWhy` `r.mm`** (กฎข้อ 1: ทุกหน้าได้ค่าจาก evaluate ตัวเดียว)
+  | policy | Class (`classLetters` = ตัวอักษรนำหน้า ตัวใหญ่) | ทำอะไร |
+  |---|---|---|
+  | `fc` | A AR ASSEMBLY B C E | avg = `fc_next` (บังคับใช้ แม้สวิตช์ useForecast ปิด) · **safety = ค่ากลางเดิม (เผื่อ X วัน) ไม่บังคับตัวคูณโมเดล** (ตัวคูณเผื่อน้อยกว่า — ขัดกับ "ขาดเจ็บกว่า") · ไม่มี fc หรือ fc ≤ 0 แต่มีประวัติ → ค่าเฉลี่ยเดิม |
+  | `minmax` | D · S/S1 ที่ใช้ ≥ `policyMinMonths` (4) จาก 12 เดือน | Min = max(เดือนหนักรองลงมา, เฉลี่ย) + เฉลี่ย×max(0, LT/30−1) · Max = Min + เฉลี่ย×max(reviewDays,30)/30 · สั่งเมื่อ (คงเหลือ+PO) < Min → เติมถึง Max |
+  | `drug` | M | เหมือน minmax + เพดาน Max ≤ เฉลี่ย × `shelf_days`/30 × `shelfCapRatio` (0.7) — ถ้าเพดาน < Min ให้ Min ลงตาม |
+  | `case` | S/S1 ใช้ < 4 เดือนจาก 12 | Min = Max = 0 → ไม่แนะนำสั่ง ไม่ขึ้นสีเตือน (เกิน = น้ำเงินได้) |
+  | `legacy` | Class อื่น / ไม่มี Class | สูตรเดิมทุกอย่าง |
+  - "เดือนหนักรองลงมา" = ตัดเดือนพุ่งครั้งเดียวทิ้ง (รุ่นแรกใช้เดือนสูงสุด → ยา IN000000051 ใช้ 90 ครั้งเดียว Min ขึ้น 90 — เกินไป)
+  - สี Min/Max: แดง < ½Min · ส้ม < Min · ไม่มีเหลือง · น้ำเงิน = เกิน Max และเกิน maxMonths เดือน · ส่ง `redDays/orangeDays/yellowDays` เป็นวันเทียบเท่า (rop×0.5/daily, rop/daily) ให้ pool กลุ่มทดแทนใน app.js ใช้ต่อได้
+  - `cfg.minQty/maxQty` (ต่อ SKU) ยังทับ Min/Max ได้ · ต่อ SKU ตั้ง `buyPolicy` = fc|minmax|drug|case|legacy (ฟอร์ม "ปรับค่าเฉพาะ SKU นี้") · ค่ากลาง `classPolicy` (true) `policyMinMonths` `shelfCapRatio` ที่หน้า ตั้งค่า
+- **`shelf_days`**: `computeLotSummary` (src/index.js) เพิ่ม `ROUND(AVG(julianday(exp) − julianday(COALESCE(in_date, mfg))))` ต่อสินค้า · สรุปเก่าที่ไม่มีฟิลด์นี้คิดใหม่อัตโนมัติ 1 ครั้ง · app.js ใส่ `it.shelf_days` ตอนผูก lot
+- **หน้าจอ**: การ์ดใต้รูปใน drawer (`classPatternCard(it, r)` → `policyHtml`) บอกวิธีซื้อ + Min/Max/เพดานอายุยา + เหตุผล · หน้า "เทียบวิธีคิด ROP" (ROP_METHODS) ส่ง `classPolicy:false` ให้ทั้ง 3 วิธี = เทียบสูตรล้วนเหมือนเดิม
+- ผลบนสำเนา DB 19 ต.ค. (SKU ไม่ INACTIVE 3,218): fc 895 · drug 170 · minmax 192 · case 139 · legacy 1,822 (ไม่มี Class — ไม่แตะ) · S ที่ใช้นานๆ ครั้ง 54 ตัว red→green (เลิกแนะนำสั่ง) · ทดสอบ Playwright drawer 4 แบบ + หน้า settings/stats/propose/dashboard/score ไม่มี JS error
+- ใช้: restart Start-Dashboard (src เปลี่ยน) + Ctrl+F5 · ปิดได้ที่ ตั้งค่า → "🧭 วิธีซื้อตาม Class" = ไม่ใช้
+- รายงานแยก: `Demand_Planning\report\SKU_ไม่มีClass_มีสต็อก_2569-10-19.xlsx` (1,362 SKU ไม่มี Class/Unclassed มีสต็อก ~26.3 ล้าน · ไม่ใช้เลย 12 เดือน 697 SKU ~11.0 ล้าน · ไม่มีต้นทุน 51) — จากสำเนา DB 19 ต.ค.

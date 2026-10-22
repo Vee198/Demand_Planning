@@ -152,7 +152,8 @@ app.get('/api/items', async c => {
   try {
     // ค่า "ใกล้หมดอายุ ≤90 วัน" ผูกกับวันที่ จึงคิดใหม่ถ้าสรุปเก่ากว่า 24 ชม. (ปกติบอทส่ง lot ทุกวันอยู่แล้ว)
     const fresh = s.lotsSummaryTs && (Date.now() - Date.parse(s.lotsSummaryTs) < 864e5);
-    if (Array.isArray(s.lotsSummary) && fresh) lots = s.lotsSummary;
+    // 22 ต.ค. 2569: เพิ่ม shelf_days (อายุคงเหลือเฉลี่ยตอนรับเข้า = exp − in_date) ให้เพดานยา Class M → สรุปเก่าที่ยังไม่มีฟิลด์นี้ คิดใหม่ 1 ครั้ง
+    if (Array.isArray(s.lotsSummary) && fresh && (!s.lotsSummary.length || 'shelf_days' in s.lotsSummary[0])) lots = s.lotsSummary;
     else { lots = await computeLotSummary(c.env); await saveLotSummary(c.env, lots); }
   } catch {}   // ไม่มีตาราง sku_lots ก็แค่ไม่มีข้อมูล lot — หน้าเว็บยังใช้ได้ปกติ
   // ของพ่วง (ใช้คู่กัน) — ตารางเล็ก (หลักสิบแถว) ส่งมาพร้อมกันเลย หน้าเว็บจะได้คิดความต้องการรวมได้ทุกหน้า
@@ -1361,6 +1362,39 @@ let _priceReady = false;
 //  📚 แค็ตตาล็อกสินค้าทั้งหมดจาก Odoo (20 ต.ค. 2569) — ช่องค้นหาหน้า SKU ค้นเจอสินค้าที่ไม่มีสต็อก/ยอดใช้ (ซึ่งไม่มีแถวใน items)
 // ============================================================
 // เจ้าของ: "SKU ไม่ครบ ค้นรหัส/ชื่อไม่เจอ (Lafullan)" — บอทส่งแค่รหัส+ชื่อ (ไม่สร้าง SKU) · ไม่แตะ items
+// ============================================================
+//  📅 ยอดเบิกเดือนปัจจุบันถึงวันนี้ (MTD) — กราฟรายเดือนใน drawer (21 ต.ค. 2569)
+// ============================================================
+// เจ้าของ: "trend สุดแค่กันยายน ตอนนี้ตุลาคมแล้ว — ขอ Actual กับ Forecast เต็มเดือน" · บอทส่งแยกจาก usage_json (ไม่ปน AVG/ROP)
+let _mtdReady = false;
+async function ensureMtdTable(env) {
+  if (_mtdReady) return;
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS usage_mtd (company TEXT NOT NULL, code TEXT NOT NULL, inv_id TEXT, month TEXT, asof TEXT, qty REAL, updated_at TEXT, PRIMARY KEY (company, code))`).run();
+  _mtdReady = true;
+}
+app.post('/api/import/mtd', requirePlanner, async c => {
+  await ensureMtdTable(c.env);
+  const body = await c.req.json().catch(() => ({}));
+  const company = String(body.company || 'SLC'), month = String(body.month || '').slice(0, 7), asof = String(body.asof || '').slice(0, 10);
+  const rows = (Array.isArray(body.rows) ? body.rows : []).filter(r => r && r.code && isFinite(+r.qty));
+  const ts = nowISO();
+  if (body.replace) await c.env.DB.prepare('DELETE FROM usage_mtd WHERE company = ?').bind(company).run();
+  const st = c.env.DB.prepare('INSERT INTO usage_mtd (company, code, inv_id, month, asof, qty, updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(company, code) DO UPDATE SET inv_id = excluded.inv_id, month = excluded.month, asof = excluded.asof, qty = excluded.qty, updated_at = excluded.updated_at');
+  for (let i = 0; i < rows.length; i += 80)
+    await c.env.DB.batch(rows.slice(i, i + 80).map(r => st.bind(company, String(r.code).trim(), r.inv_id ? String(r.inv_id).trim() : null, month, asof, +r.qty, ts)));
+  return c.json({ ok: true, rows: rows.length });
+});
+// GET /api/items/:company/:whs/:code/mtd?inv= → { month, asof, qty } หรือ null (ยังไม่เคยส่ง) · ส่ง qty 0 ถ้าบอทส่งแล้วแต่ SKU นี้ไม่มีการเบิกเดือนนี้
+app.get('/api/items/:company/:whs/:code/mtd', async c => {
+  const company = c.req.param('company'), code = c.req.param('code'), inv = c.req.query('inv') || '';
+  try {
+    await ensureMtdTable(c.env);
+    const meta = await c.env.DB.prepare('SELECT month, asof FROM usage_mtd WHERE company = ? ORDER BY updated_at DESC LIMIT 1').bind(company).first();
+    if (!meta) return c.json(null);
+    const r = await c.env.DB.prepare("SELECT qty FROM usage_mtd WHERE company = ? AND (code = ? OR (inv_id != '' AND inv_id = ?)) LIMIT 1").bind(company, code, inv).first();
+    return c.json({ month: meta.month, asof: meta.asof, qty: r ? +r.qty : 0 });
+  } catch { return c.json(null); }
+});
 let _catReady = false;
 async function ensureCatalogTable(env) {
   if (_catReady) return;
@@ -2301,7 +2335,8 @@ async function computeLotSummary(env) {
   const today = nowISO().slice(0, 10);
   const soon = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
   return (await env.DB.prepare(`SELECT company, code, product_code, COUNT(*) AS n, SUM(qty) AS qty, MIN(exp) AS min_exp,
-      SUM(CASE WHEN exp < ? THEN qty ELSE 0 END) AS expired_qty, SUM(CASE WHEN exp >= ? AND exp <= ? THEN qty ELSE 0 END) AS soon_qty
+      SUM(CASE WHEN exp < ? THEN qty ELSE 0 END) AS expired_qty, SUM(CASE WHEN exp >= ? AND exp <= ? THEN qty ELSE 0 END) AS soon_qty,
+      ROUND(AVG(CASE WHEN exp > COALESCE(NULLIF(in_date, ''), NULLIF(mfg, '')) THEN julianday(exp) - julianday(COALESCE(NULLIF(in_date, ''), NULLIF(mfg, ''))) END)) AS shelf_days
       FROM sku_lots GROUP BY company, code, product_code`).bind(today, today, soon).all()).results || [];
 }
 async function saveLotSummary(env, rows) {

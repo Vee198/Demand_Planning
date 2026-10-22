@@ -38,6 +38,17 @@ export const DEFAULT_SETTINGS = {
   useForecast: false,       // ใช้ item.fc_next (ค่าพยากรณ์เดือนหน้า) แทนค่าเฉลี่ยย้อนหลัง
   useForecastSafety: false, // ใช้ item.fc_mult (ตัวคูณ conformal) คิด safety stock แทน safetyDays ตายตัว
   forecastSafetyCap: 60,    // เพดาน safety เป็นวัน — กันเคสของที่ประวัติขาดๆ หายๆ แล้วตัวคูณพุ่งถึง 6 เท่า
+  // --- 🧭 วิธีซื้อตาม Class (22 ต.ค. 2569 · เจ้าของ: "ของขาดเจ็บกว่าของเกิน แต่เกินมากไปก็หัวขาด") ---
+  //   ที่มา: ml/exp_segments.py (backtest 7 รอบ 6,837 แถว) — AVG12 แย่กว่า AI ชัด (A 59.9 vs 79.1%) · D/M/S ทายไม่ได้ (p50 49 / 31 / −3%)
+  //   fc     = A AR Assembly B C E → ใช้ค่าพยากรณ์ AI แทนค่าเฉลี่ย · safety = ค่ากลางเดิม (ไม่ลดเผื่อ) · ไม่มีค่าพยากรณ์ หรือพยากรณ์ 0 แต่มีประวัติ = ใช้ค่าเฉลี่ยเดิม
+  //   minmax = D (Consumable) → Min = เดือนที่ใช้หนักรองลงมา (ตัดเดือนพุ่งครั้งเดียว · ไม่ต่ำกว่าเฉลี่ย) + เฉลี่ยส่วน LT ที่เกิน 1 เดือน · Max = Min + เฉลี่ย 1 รอบสั่ง
+  //   drug   = M (ยา) → Min/Max เหมือน D แต่ Max ห้ามเกินที่ใช้หมดภายใน shelfCapRatio ของอายุยาตอนรับเข้า (จาก lot จริง)
+  //   S/S1 (ซิลิโคน/รากเทียม แยกขนาด) → ขนาดที่มีการใช้ ≥ policyMinMonths เดือนใน 12 = minmax · ขนาดที่นานๆ ใช้ = case (ไม่สำรอง สั่งตามเคส)
+  //   legacy = Class อื่น/ไม่มี Class → สูตรเดิมทุกอย่าง (ตามสวิตช์ useForecast เดิม)
+  classPolicy: true,        // ปิด = กลับไปสูตรเดิมทั้งระบบ (หน้า ตั้งค่า) · ต่อ SKU ตั้ง buyPolicy = auto|fc|minmax|drug|case|legacy ได้
+  buyPolicy: 'auto',
+  policyMinMonths: 4,
+  shelfCapRatio: 0.7,
 };
 
 export const Z_TABLE = { 0.8: 0.84, 0.85: 1.04, 0.9: 1.28, 0.95: 1.65, 0.975: 1.96, 0.98: 2.05, 0.99: 2.33 };
@@ -177,11 +188,40 @@ export const PATTERN_LABEL = {
  * cfg: merged settings
  * asOf: Date
  */
+// 🧭 วิธีซื้อตาม Class (22 ต.ค. 2569) — คืน {key, why} · ใช้ใน evaluate() และหน้า drawer
+export const POLICY_LABEL = {
+  fc: 'พยากรณ์ AI + เผื่อ', minmax: 'Min/Max', drug: 'Min/Max (เพดานอายุยา)', case: 'สั่งตามเคส', legacy: 'สูตรเดิม (ค่าเฉลี่ย)',
+};
+export function classLetters(cls) {
+  const m = String(cls || '').trim().match(/^[A-Za-z]+/);
+  return m ? m[0].toUpperCase() : '';
+}
+export function buyPolicyOf(item, series, cfg) {
+  const forced = String(cfg.buyPolicy || 'auto');
+  if (forced !== 'auto' && POLICY_LABEL[forced]) return { key: forced, why: 'ทีมตั้งวิธีซื้อของ SKU นี้เอง' };
+  if (cfg.classPolicy === false) return { key: 'legacy', why: 'ปิด "วิธีซื้อตาม Class" ที่หน้าตั้งค่า' };
+  const L = classLetters(item.class);
+  if (['A', 'AR', 'ASSEMBLY', 'B', 'C', 'E'].includes(L)) return { key: 'fc', why: `Class ${L} ทายได้ (backtest: AI แม่นกว่าค่าเฉลี่ย 12 เดือน)` };
+  if (L === 'D') return { key: 'minmax', why: 'Class D (Consumable) ใช้เป็นช่วงๆ ทายรายเดือนไม่ได้ → ถือขั้นต่ำ = เดือนที่ใช้หนักรองลงมา' };
+  if (L === 'M') return { key: 'drug', why: 'Class M (ยา) ทายไม่ได้ + มีวันหมดอายุ → Min/Max และเพดานไม่เกินที่ใช้ทันก่อนหมดอายุ' };
+  if (L === 'S') {
+    const win = (series || []).slice(-12), used = win.filter(v => v > 0).length, need = Math.max(1, cfg.policyMinMonths | 0);
+    return used >= need
+      ? { key: 'minmax', why: `ซิลิโคน/รากเทียม ขนาดนี้ใช้ ${used}/12 เดือน (≥ ${need}) → สำรองแบบ Min/Max` }
+      : { key: 'case', why: `ซิลิโคน/รากเทียม ขนาดนี้ใช้แค่ ${used}/12 เดือน (< ${need}) → ไม่สำรอง สั่งเมื่อมีเคส` };
+  }
+  return { key: 'legacy', why: L ? `Class ${L} ยังไม่มีนโยบาย → สูตรเดิม` : 'ไม่มี Class → สูตรเดิม' };
+}
+
 export function evaluate(item, series, cfg, asOf = new Date()) {
   const avgHist = computeAverage(series, cfg);
-  // ค่าพยากรณ์จากโมเดล ML ใช้แทนค่าเฉลี่ยย้อนหลังได้ (ต้องเปิดสวิตช์ที่หน้าตั้งค่า และ SKU นั้นต้องมีค่าจริง)
+  const pol = buyPolicyOf(item, series, cfg);
+  const mm = pol.key === 'minmax' || pol.key === 'drug' || pol.key === 'case';
+  // ค่าพยากรณ์จากโมเดล ML ใช้แทนค่าเฉลี่ยย้อนหลังได้ (สวิตช์เดิมที่หน้าตั้งค่า หรือ Class ที่นโยบาย = fc) — SKU นั้นต้องมีค่าจริง
   const fc = (item.fc_next === null || item.fc_next === undefined || isNaN(+item.fc_next)) ? null : +item.fc_next;
-  const useFc = !!cfg.useForecast && fc !== null;
+  // fc ≤ 0 แต่มีประวัติการใช้ = ไม่เชื่อค่า 0 ของโมเดล (ของขาดเจ็บกว่าของเกิน — เจ้าของ 22 ต.ค.) → ใช้ค่าเฉลี่ยเดิม
+  // safety ยังเป็นค่ากลางเดิม (เผื่อ X วัน) — ไม่บังคับใช้ตัวคูณโมเดลที่เผื่อน้อยกว่า (เปิดเองได้ที่สวิตช์ useForecastSafety)
+  const useFc = !mm && (pol.key === 'fc' || !!cfg.useForecast) && fc !== null && !(pol.key === 'fc' && fc <= 0 && avgHist > 0);
   const avg = useFc ? fc : avgHist;
   const daily = avg / 30;
   const stats = analyzeSeries(series, cfg);
@@ -221,16 +261,45 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
   if (cfg.minQty !== null && cfg.minQty !== undefined && num(cfg.minQty) > rop) rop = num(cfg.minQty);
   let orderUpTo = daily * (lt + num(cfg.reviewDays)) + safety;   // target level
   if (cfg.maxQty !== null && cfg.maxQty !== undefined && num(cfg.maxQty) > 0) orderUpTo = Math.min(orderUpTo, num(cfg.maxQty));
+  // 🧭 Min/Max (D · M · S ที่ใช้บ่อย) / สั่งตามเคส (S ที่นานๆ ใช้) — แทนสูตร LT×เฉลี่ย+safety (22 ต.ค. 2569)
+  let mmInfo = null;
+  if (mm) {
+    const win = usageWindow(series, cfg), srt = win.slice().sort((a, b) => b - a);
+    const maxM = srt.length ? srt[0] : 0, max2 = srt.length > 1 ? srt[1] : maxM;   // เดือนหนักรองลงมา = ตัดเดือนพุ่งครั้งเดียวทิ้ง
+    let mn = 0, mx = 0, shelfCap = null;
+    if (pol.key !== 'case' && avg > 0) {
+      mn = Math.max(max2, avg) + avg * Math.max(0, lt / 30 - 1);   // เดือนหนักรองลงมา (ไม่ต่ำกว่าเฉลี่ย) + ส่วนของ LT ที่เกิน 1 เดือน
+      mx = mn + avg * Math.max(num(cfg.reviewDays), 30) / 30;  // + อีก 1 รอบสั่ง
+      if (pol.key === 'drug' && num(item.shelf_days) > 0) {
+        shelfCap = Math.floor(avg * num(item.shelf_days) / 30 * num(cfg.shelfCapRatio || 0.7));
+        if (shelfCap < mx) { mx = Math.max(shelfCap, 1); mn = Math.min(mn, mx); }
+      }
+      mn = Math.ceil(mn); mx = Math.max(Math.ceil(mx), mn);
+    }
+    if (cfg.minQty !== null && cfg.minQty !== undefined && num(cfg.minQty) > mn) { mn = num(cfg.minQty); mx = Math.max(mx, mn); }
+    if (cfg.maxQty !== null && cfg.maxQty !== undefined && num(cfg.maxQty) > 0) mx = Math.max(Math.min(mx, num(cfg.maxQty)), mn);
+    rop = mn; orderUpTo = mx;
+    safety = Math.max(0, mn - daily * lt); safetyDaysEff = daily > 0 ? safety / daily : 0;
+    mmInfo = { min: mn, max: mx, maxMonth: maxM, max2, shelfCap, shelfDays: num(item.shelf_days) || null };
+  }
   const ropDays = daily > 0 ? rop / daily : 0;
 
   // thresholds in days (user rule: red < LT ; orange < LT + safety ; yellow < LT + safety + review ; green)
-  const redDays = lt;
-  const orangeDays = lt + safetyDaysEff;
-  const yellowDays = lt + safetyDaysEff + num(cfg.reviewDays);
+  // Min/Max: แดง = ต่ำกว่าครึ่งของ Min · ส้ม = ต่ำกว่า Min · (ไม่มีเหลือง — ระหว่าง Min–Max = ปกติ) · สั่งตามเคส = ไม่ขึ้นสีเตือน
+  const redDays = mm ? (daily > 0 ? rop * 0.5 / daily : 0) : lt;
+  const orangeDays = mm ? (daily > 0 ? rop / daily : 0) : lt + safetyDaysEff;
+  const yellowDays = mm ? orangeDays : lt + safetyDaysEff + num(cfg.reviewDays);
   const basisDays = cfg.includePO ? covDaysPO : covDays;
 
   function levelOf(days) {
     if (avg <= 0) return 'grey';
+    if (mm) {   // เทียบเป็นจำนวนชิ้นกับ Min/Max ตรงๆ (ไม่ใช่วัน) · เกิน = เกิน Max และเกิน maxMonths เดือน
+      const q = days * daily;
+      if (rop > 0 && q < rop * 0.5) return 'red';
+      if (rop > 0 && q < rop) return 'orange';
+      if (q > Math.max(orderUpTo, 1) && days > num(cfg.maxMonths) * 30) return 'blue';
+      return 'green';
+    }
     if (days < redDays) return 'red';
     if (days < orangeDays) return 'orange';
     if (days < yellowDays) return 'yellow';
@@ -243,8 +312,9 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
   // suggested quantities
   let suggestQty = 0, minToGreen = 0, capped = false;
   if (avg > 0) {
-    suggestQty = Math.max(0, orderUpTo - position);
-    minToGreen = Math.max(0, daily * orangeDays - position);
+    // Min/Max: สั่งเฉพาะตอนของ (รวม PO) ต่ำกว่า Min → เติมถึง Max · สั่งตามเคส = ไม่แนะนำสั่ง
+    suggestQty = mm ? (position < rop ? Math.max(0, orderUpTo - position) : 0) : Math.max(0, orderUpTo - position);
+    minToGreen = mm ? Math.max(0, rop - position) : Math.max(0, daily * orangeDays - position);
     if (suggestQty > 0) {
       const moq = num(item.moq), mult = num(item.mult);
       if (moq > 0 && suggestQty < moq) suggestQty = moq;
@@ -298,7 +368,8 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
 
   return {
     avg: round(avg, 1), daily: round(daily, 3), lt,
-    avgSrc: useFc ? 'forecast' : 'history', avgHist: round(avgHist, 1), fc,   // เก็บทั้ง 2 ค่าไว้เสมอ เพื่อให้เทียบกันได้ในหน้าจอ
+    avgSrc: useFc ? 'forecast' : 'history', avgHist: round(avgHist, 1), fc,
+    policy: pol.key, policyWhy: pol.why, mm: mmInfo,   // เก็บทั้ง 2 ค่าไว้เสมอ เพื่อให้เทียบกันได้ในหน้าจอ
     safetySrc: (cfg.safetyMethod === 'stat') ? 'stat' : (cfg.useForecastSafety && item.fc_mult && +item.fc_mult > 1 && daily > 0 ? 'forecast' : 'days'),
     sohMain, sohBranch, sohAll, expQty, po, available, position,
     covDays: isFinite(covDays) ? round(covDays, 0) : null, covMonths: isFinite(covDays) ? round(covDays / 30, 1) : null,
