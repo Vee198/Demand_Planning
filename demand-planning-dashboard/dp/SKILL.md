@@ -690,3 +690,12 @@ dropdown `#prAuto` "Auto PO + ทั่วไป / เฉพาะ non-Auto PO /
 - หน้า ตั้งค่า: ช่อง "⏱️ เผื่อ Lead time (%)" ต่อจาก "🔺 ความเข้มของการเตือน" (ค่ากลางเท่านั้น)
 - ทดสอบ node: A ใช้ 30/เดือน LT 12 → ROP 42 → 46 · SOH 15 = ส้ม → แดง (buf 30) · เปิดคู่ alertShift 1 = แดงถึง SOH 40 · ยังไม่ได้ทดสอบหน้าเว็บ (Playwright) — scratchpad ไม่มีสำเนา DB
 - ผลข้างเคียง: ROP/จำนวนแนะนำสั่งเพิ่มขึ้นทั้งระบบ (ต่างจาก alertShift ที่ไม่แตะจำนวน) · จำนวนวิกฤต/ระวังเพิ่ม · ถอย = ตั้ง 0
+## 25 ต.ค. 2569 รอบ 15 — ☑ ซ่อน EX* ในหน้ารายการ SKU + 🛒 ป้าย/Log "เปิด PR แล้ว" — `APP_BUILD 2026-10-25a` · `sw dp-v80`
+เจ้าของ (ภาพหน้ารายการ SKU เต็มไปด้วย EX000000303…): "ขอ Filter Ex ออกไปด้วย แบบให้ Check box" + "ตัวที่เปิด PR ไปแล้วโดยระบบ มี Remark ว่าเปิดไปแล้ว วันไหน เป็น Log จะได้ไม่เปิดซ้ำ"
+- **EX**: `filteredRows(forSkus)` เพิ่ม `if (forSkus && exHide() && isEx(it)) return false` · checkbox `#fEx` "ซ่อนรหัส EX (n)" ข้าง "ซ่อนซิลิโคน" · ใช้ localStorage `dp-hide-ex` **ตัวเดียวกับ** หน้าเสนอซื้อ (AI) `#prEx` และหน้าตามของ `#chEx` (ค่าเริ่มต้น = ซ่อน) · มีผลเฉพาะหน้ารายการ SKU (forSkus) — Dashboard/KPI ยังนับ EX เหมือนเดิม
+- **PR Log** (ไม่มีตาราง/endpoint ใหม่ — อ่าน `pr_queue` เดิมผ่าน `GET /api/pr-queue?limit=2000`):
+  - `PRLOG {at, map}` · `buildPrLog(rows)` (ตัด cancelled · key `company|code` · เรียง id ใหม่→เก่า) · `loadPrLog()` · `prLogStale()` (60 วินาที) · `prDay(x)` = done → updated_at (วันที่บอทเปิด) / อื่น → created_at · `prLogLine(x)` = วันที่ · จำนวน หน่วย · สถานะ · เลข PR · โดย
+  - `prLogTag(it)` ป้ายจากรายการล่าสุด: done `🛒 เปิด PR แล้ว <วันที่> · <odoo_pr>` (tag-po) · queued/sent `⏳ อยู่ในคิว PR (<วันที่>)` (tag-warn) · failed `⚠ เปิด PR ล้มเหลว` (tag-crit) · tooltip = Log 10 รายการล่าสุด · ซ่อนป้ายถ้ารายการล่าสุดเก่ากว่า `PRLOG_DAYS` = 60 วัน (ยกเว้นยังอยู่ในคิว)
+  - แสดงที่: คอลัมน์ SKU/ชื่อ หน้ารายการ SKU (viewSkus โหลด log แล้ว renderTable ใหม่) · แถวหน้าเสนอซื้อ (AI) (`loadPrQueue` limit 800 → 2000 + buildPrLog) · หัว drawer
+  - กล่องกันซ้ำในหน้าต่างเปิด PR ของ drawer (`#dprInQ`): เดิมเตือนเฉพาะ queued/sent → เพิ่ม "🛒 เปิด PR ไปแล้ว …" ถ้ามี done ภายใน 60 วัน (เตือน ไม่ห้าม — คนตัดสินเอง)
+- ทดสอบ: `node --check` + ทดสอบ helper แยก (done/queued/cancelled/ไม่มี log) · ยังไม่ได้ทดสอบบนหน้าเว็บจริง (ไม่มีสำเนา DB ใน scratchpad รอบนี้) · ใช้: Ctrl+F5 (public เท่านั้น)
