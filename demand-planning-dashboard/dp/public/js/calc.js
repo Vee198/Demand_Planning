@@ -50,6 +50,11 @@ export const DEFAULT_SETTINGS = {
   //   เลื่อนเส้นแบ่งสีไปตามบันได [LT, LT+safety, LT+safety+รอบสั่ง, +รอบสั่ง, +รอบสั่ง] (Min/Max: [½Min, Min, กลาง Min–Max, Max, Max+½ช่วง])
   //   ไม่เปลี่ยน ROP/Max/จำนวนเติม — แค่เตือนเร็วขึ้น (Min/Max: เริ่มแนะนำสั่งตั้งแต่ต่ำกว่าเส้น "ระวัง" ใหม่)
   alertShift: 1,
+  // ⏱️ เผื่อ Lead time (24 ต.ค. 2569 · เจ้าของเลือก "เพิ่ม Lead time 30%" — คิดเหมือนของมาช้ากว่าที่ตั้ง)
+  //   LT ที่ใช้วางแผน = ceil(LT จริง × (1 + ltBuffer/100)) เช่น 12 → 16 วัน · มีผลกับสี + ROP + orderUpTo + Min/Max
+  //   r.lt = LT วางแผน (ตัวที่อยู่ในสูตร) · r.ltBase = LT จริง (ใช้คำนวณวันของเข้า/วันที่ต้องการใน PR/สถิติผู้ขาย)
+  //   ใช้คู่กับ alertShift ได้ (ตั้งแยกกัน — เปิดทั้งคู่ = เข้มซ้อน)
+  ltBuffer: 30,
   classPolicy: true,        // ปิด = กลับไปสูตรเดิมทั้งระบบ (หน้า ตั้งค่า) · ต่อ SKU ตั้ง buyPolicy = auto|fc|minmax|drug|case|legacy ได้
   buyPolicy: 'auto',
   policyMinMonths: 4,
@@ -230,7 +235,9 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
   const avg = useFc ? fc : avgHist;
   const daily = avg / 30;
   const stats = analyzeSeries(series, cfg);
-  const lt = cfg.ltDays !== null && cfg.ltDays !== undefined ? num(cfg.ltDays) : num(item.lt_days);
+  const ltBase = cfg.ltDays !== null && cfg.ltDays !== undefined ? num(cfg.ltDays) : num(item.lt_days);
+  const ltBufPct = Math.max(0, Math.min(200, num(cfg.ltBuffer)));
+  const lt = ltBase > 0 && ltBufPct > 0 ? Math.ceil(ltBase * (1 + ltBufPct / 100)) : ltBase;   // ⏱️ LT วางแผน
 
   // stock by location — main = warehouse (EKW) + hospital (TLH) ; branch = Branch + TLH-Branch + PHM
   // (each import layout zeroes the columns that don't apply to the row, so summing is safe for both layouts)
@@ -381,7 +388,7 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
   return {
     avg: round(avg, 1), daily: round(daily, 3), lt,
     avgSrc: useFc ? 'forecast' : 'history', avgHist: round(avgHist, 1), fc,
-    policy: pol.key, policyWhy: pol.why, mm: mmInfo, alertShift: shift,   // เก็บทั้ง 2 ค่าไว้เสมอ เพื่อให้เทียบกันได้ในหน้าจอ
+    policy: pol.key, policyWhy: pol.why, mm: mmInfo, alertShift: shift, ltBase, ltBuffer: ltBufPct,   // เก็บทั้ง 2 ค่าไว้เสมอ เพื่อให้เทียบกันได้ในหน้าจอ
     safetySrc: (cfg.safetyMethod === 'stat') ? 'stat' : (cfg.useForecastSafety && item.fc_mult && +item.fc_mult > 1 && daily > 0 ? 'forecast' : 'days'),
     sohMain, sohBranch, sohAll, expQty, po, available, position,
     covDays: isFinite(covDays) ? round(covDays, 0) : null, covMonths: isFinite(covDays) ? round(covDays / 30, 1) : null,
