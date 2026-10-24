@@ -45,6 +45,11 @@ export const DEFAULT_SETTINGS = {
   //   drug   = M (ยา) → Min/Max เหมือน D แต่ Max ห้ามเกินที่ใช้หมดภายใน shelfCapRatio ของอายุยาตอนรับเข้า (จาก lot จริง)
   //   S/S1 (ซิลิโคน/รากเทียม แยกขนาด) → ขนาดที่มีการใช้ ≥ policyMinMonths เดือนใน 12 = minmax · ขนาดที่นานๆ ใช้ = case (ไม่สำรอง สั่งตามเคส)
   //   legacy = Class อื่น/ไม่มี Class → สูตรเดิมทุกอย่าง (ตามสวิตช์ useForecast เดิม)
+  // 🔺 ความเข้มของการเตือน (24 ต.ค. 2569 · เจ้าของ: "สาขาเพิ่มขึ้นเรื่อยๆ ต้องโฟกัสและมองโลกในแง่ร้ายสูงขึ้น · เฝ้าดูก็เลื่อนเป็นระวังไปเลย")
+  //   0 = เกณฑ์เดิม · 0.5 = เข้มขึ้นครึ่งขั้น · 1 = เข้มขึ้น 1 ขั้น (ระวังเดิม → วิกฤต · เฝ้าดูเดิม → ระวัง) · 2 = 2 ขั้น
+  //   เลื่อนเส้นแบ่งสีไปตามบันได [LT, LT+safety, LT+safety+รอบสั่ง, +รอบสั่ง, +รอบสั่ง] (Min/Max: [½Min, Min, กลาง Min–Max, Max, Max+½ช่วง])
+  //   ไม่เปลี่ยน ROP/Max/จำนวนเติม — แค่เตือนเร็วขึ้น (Min/Max: เริ่มแนะนำสั่งตั้งแต่ต่ำกว่าเส้น "ระวัง" ใหม่)
+  alertShift: 1,
   classPolicy: true,        // ปิด = กลับไปสูตรเดิมทั้งระบบ (หน้า ตั้งค่า) · ต่อ SKU ตั้ง buyPolicy = auto|fc|minmax|drug|case|legacy ได้
   buyPolicy: 'auto',
   policyMinMonths: 4,
@@ -286,17 +291,24 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
 
   // thresholds in days (user rule: red < LT ; orange < LT + safety ; yellow < LT + safety + review ; green)
   // Min/Max: แดง = ต่ำกว่าครึ่งของ Min · ส้ม = ต่ำกว่า Min · (ไม่มีเหลือง — ระหว่าง Min–Max = ปกติ) · สั่งตามเคส = ไม่ขึ้นสีเตือน
-  const redDays = mm ? (daily > 0 ? rop * 0.5 / daily : 0) : lt;
-  const orangeDays = mm ? (daily > 0 ? rop / daily : 0) : lt + safetyDaysEff;
-  const yellowDays = mm ? orangeDays : lt + safetyDaysEff + num(cfg.reviewDays);
+  // 🔺 alertShift: เลื่อนเส้นแบ่งขึ้นตามบันได (ค่าระหว่างขั้น = ประมาณเชิงเส้น)
+  const shift = Math.max(0, Math.min(3, num(cfg.alertShift)));
+  const step = (arr, x) => { const i = Math.min(Math.floor(x), arr.length - 2), f = x - i; return arr[i] + (arr[i + 1] - arr[i]) * f; };
+  const rv = Math.max(num(cfg.reviewDays), 1);
+  const dayLad = [lt, lt + safetyDaysEff, lt + safetyDaysEff + rv, lt + safetyDaysEff + 2 * rv, lt + safetyDaysEff + 3 * rv, lt + safetyDaysEff + 4 * rv];
+  const qLad = [rop * 0.5, rop, (rop + orderUpTo) / 2, orderUpTo, orderUpTo + (orderUpTo - rop) / 2, orderUpTo + (orderUpTo - rop)];
+  const redQ = mm ? step(qLad, shift) : 0, orangeQ = mm ? step(qLad, 1 + shift) : 0;
+  const redDays = mm ? (daily > 0 ? redQ / daily : 0) : step(dayLad, shift);
+  const orangeDays = mm ? (daily > 0 ? orangeQ / daily : 0) : step(dayLad, 1 + shift);
+  const yellowDays = mm ? orangeDays : step(dayLad, 2 + shift);
   const basisDays = cfg.includePO ? covDaysPO : covDays;
 
   function levelOf(days) {
     if (avg <= 0) return 'grey';
     if (mm) {   // เทียบเป็นจำนวนชิ้นกับ Min/Max ตรงๆ (ไม่ใช่วัน) · เกิน = เกิน Max และเกิน maxMonths เดือน
       const q = days * daily;
-      if (rop > 0 && q < rop * 0.5) return 'red';
-      if (rop > 0 && q < rop) return 'orange';
+      if (rop > 0 && q < redQ) return 'red';
+      if (rop > 0 && q < orangeQ) return 'orange';
       if (q > Math.max(orderUpTo, 1) && days > num(cfg.maxMonths) * 30) return 'blue';
       return 'green';
     }
@@ -313,8 +325,8 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
   let suggestQty = 0, minToGreen = 0, capped = false;
   if (avg > 0) {
     // Min/Max: สั่งเฉพาะตอนของ (รวม PO) ต่ำกว่า Min → เติมถึง Max · สั่งตามเคส = ไม่แนะนำสั่ง
-    suggestQty = mm ? (position < rop ? Math.max(0, orderUpTo - position) : 0) : Math.max(0, orderUpTo - position);
-    minToGreen = mm ? Math.max(0, rop - position) : Math.max(0, daily * orangeDays - position);
+    suggestQty = mm ? (position < Math.max(rop, orangeQ) ? Math.max(0, orderUpTo - position) : 0) : Math.max(0, Math.max(orderUpTo, shift > 1 ? daily * orangeDays : 0) - position);   // เข้มเกิน 1 ขั้น: เส้นระวังเลย orderUpTo → เติมให้พ้นเส้นระวัง (ไม่งั้นขึ้น PLAN แต่จำนวน 0)
+    minToGreen = mm ? Math.max(0, Math.max(rop, orangeQ) - position) : Math.max(0, daily * orangeDays - position);
     if (suggestQty > 0) {
       const moq = num(item.moq), mult = num(item.mult);
       if (moq > 0 && suggestQty < moq) suggestQty = moq;
@@ -369,7 +381,7 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
   return {
     avg: round(avg, 1), daily: round(daily, 3), lt,
     avgSrc: useFc ? 'forecast' : 'history', avgHist: round(avgHist, 1), fc,
-    policy: pol.key, policyWhy: pol.why, mm: mmInfo,   // เก็บทั้ง 2 ค่าไว้เสมอ เพื่อให้เทียบกันได้ในหน้าจอ
+    policy: pol.key, policyWhy: pol.why, mm: mmInfo, alertShift: shift,   // เก็บทั้ง 2 ค่าไว้เสมอ เพื่อให้เทียบกันได้ในหน้าจอ
     safetySrc: (cfg.safetyMethod === 'stat') ? 'stat' : (cfg.useForecastSafety && item.fc_mult && +item.fc_mult > 1 && daily > 0 ? 'forecast' : 'days'),
     sohMain, sohBranch, sohAll, expQty, po, available, position,
     covDays: isFinite(covDays) ? round(covDays, 0) : null, covMonths: isFinite(covDays) ? round(covDays / 30, 1) : null,

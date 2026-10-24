@@ -2346,3 +2346,14 @@ dp: `public/js/calc.js` · `src/index.js` · `public/js/app.js` · `public/index
 - ผลบนสำเนา DB 19 ต.ค. (SKU ไม่ INACTIVE 3,218): fc 895 · drug 170 · minmax 192 · case 139 · legacy 1,822 (ไม่มี Class — ไม่แตะ) · S ที่ใช้นานๆ ครั้ง 54 ตัว red→green (เลิกแนะนำสั่ง) · ทดสอบ Playwright drawer 4 แบบ + หน้า settings/stats/propose/dashboard/score ไม่มี JS error
 - ใช้: restart Start-Dashboard (src เปลี่ยน) + Ctrl+F5 · ปิดได้ที่ ตั้งค่า → "🧭 วิธีซื้อตาม Class" = ไม่ใช้
 - รายงานแยก: `Demand_Planning\report\SKU_ไม่มีClass_มีสต็อก_2569-10-19.xlsx` (1,362 SKU ไม่มี Class/Unclassed มีสต็อก ~26.3 ล้าน · ไม่ใช้เลย 12 เดือน 697 SKU ~11.0 ล้าน · ไม่มีต้นทุน 51) — จากสำเนา DB 19 ต.ค.
+## 24 ต.ค. 2569 รอบ 13 — 🔺 ความเข้มของการเตือน (`alertShift`) — `APP_BUILD 2026-10-24a` · `sw dp-v78`
+เจ้าของ: "Feature ที่จัด วิกฤต/ระวัง/เฝ้าดู ดีมาก แต่ขอเพิ่มความเข้มข้น — สาขาเพิ่มขึ้นเรื่อยๆ ต้องโฟกัสและมองโลกในแง่ร้ายสูงขึ้น · เดิมวิกฤตที่ 3 คะแนน ตอนนี้ 2 ก็วิกฤตแล้ว · ทุก Category เฝ้าดูก็เลื่อนเป็นระวัง"
+- **calc.js `DEFAULT_SETTINGS.alertShift = 1`** (0 ปกติ · 0.5 · 1 · 2 — clamp 0–3) · ตั้งที่หน้า ตั้งค่า → "🔺 ความเข้มของการเตือน" (ค่ากลางเท่านั้น ไม่มีต่อ SKU)
+- เส้นแบ่งสีเลื่อนตามบันได `dayLad = [LT, LT+safety, LT+safety+รอบสั่ง, +รอบสั่ง, +รอบสั่ง, +รอบสั่ง]` (รอบสั่ง ≥ 1 วัน) · `redDays = step(dayLad, s)` · `orangeDays = step(dayLad, 1+s)` · `yellowDays = step(dayLad, 2+s)` · ค่าระหว่างขั้น (0.5) = เชิงเส้น
+  - s = 1: วิกฤต < LT+safety (= ระวังเดิม) · ระวัง < LT+safety+รอบสั่ง (= เฝ้าดูเดิม = orderUpTo) · เฝ้าดู < +อีก 1 รอบสั่ง (แถบใหม่ — status OK เพราะยังไม่ต่ำกว่า orderUpTo)
+  - Min/Max (policy minmax/drug): บันไดจำนวนชิ้น `qLad = [½Min, Min, (Min+Max)/2, Max, Max+½(Max−Min), Max+(Max−Min)]` · s = 1 → แดง < Min · ส้ม < กลาง Min–Max · **แนะนำสั่งเมื่อ (คงเหลือ+PO) < max(Min, เส้นส้ม)** เติมถึง Max · case (Min = Max = 0) ไม่กระทบ
+  - **ไม่เปลี่ยน ROP / Max / orderUpTo / safety** (ROP card, ROP_METHODS เหมือนเดิม) · ยกเว้น s > 1 (legacy): เส้นส้มเลย orderUpTo → `suggestQty = max(orderUpTo, daily×orangeDays) − position` (กัน PLAN แต่จำนวน 0)
+  - pool กลุ่มทดแทนใน app.js ใช้ `r.redDays/orangeDays/yellowDays` ของ SKU อยู่แล้ว → เข้มตามอัตโนมัติ · `r.alertShift` ส่งออกด้วย
+- หน้า ตั้งค่า การ์ด "เกณฑ์สี" ขึ้นแถบ `alertShiftNote(g)` บอกว่าเข้มกี่ขั้น (ข้อความเกณฑ์ในการ์ด = ระดับปกติ)
+- ทดสอบ node (calc.js): Class A ใช้ 30/เดือน LT 30 → SOH 30 = ส้ม(0) → แดง(1) · SOH 60 = เหลือง(0) → ส้ม(1) · SOH 90 = เขียว(0) → เหลือง/OK(1) · Class D Min/Max SOH 5 = ส้ม(0) → แดง(1) · **ยังไม่ได้ทดสอบหน้าเว็บ (Playwright) รอบนี้** — scratchpad ใหม่ไม่มีสำเนา DB/หน้าเว็บครบ · `node --check app.js` ผ่าน
+- ผลข้างเคียงที่ต้องบอก: จำนวนวิกฤต/ระวังบน Dashboard/KPI จะกระโดดขึ้นทันทีหลังอัปเดต (เกณฑ์เปลี่ยน ไม่ใช่ของขาดเพิ่ม) · ถอยได้ที่ ตั้งค่า → ปกติ
