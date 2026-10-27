@@ -74,8 +74,23 @@ out['growth_factor'] = _g['factor']
 out['growth_why'] = _g['why']
 out['company'] = COMPANY
 out['month'] = str(nm)          # 4 ต.ค. 2569: เดือนที่พยากรณ์จริง (= เดือนล่าสุดที่ปิด + 1) — push_to_dp.py ใช้เป็นค่า --month เอง กันส่งผิดเดือน
+# ── เดือนที่ 2 (26 ต.ค. 2569) — horizon2.py: เทรนชุดที่ฟีเจอร์เลื่อนไป 1 เดือน (direct) แล้วทายเดือนล่าสุดที่ปิด + 2 ──
+#    ใช้ดูล่วงหน้า/เตรียมงบ · dp เก็บเป็น fc_next2 / fc_month2 แยก (ไม่เข้าสูตร ROP/สั่งซื้อ) · ล้มได้ไม่กระทบเดือนที่ 1
+try:
+    from horizon2 import h2_frame, future_row
+    _l2 = h2_frame(long, FEATS)
+    _x2, nm2 = future_row(long, CLOSED)
+    _r2 = fit_predict(_l2[_l2['t'] > 1], _x2)
+    _f2 = dict(zip(_x2['key'], np.round(np.asarray(_r2['p50']) * _g['factor'], 1)))
+    out['month2'] = str(nm2)
+    out['forecast_month2'] = out['key'].map(_f2)
+    print(f"พยากรณ์เดือนที่ 2: {nm2} | SKU: {out['forecast_month2'].notna().sum()}")
+except Exception as _e:                      # noqa: BLE001
+    print(f"⚠ พยากรณ์เดือนที่ 2 ไม่สำเร็จ (เดือนที่ 1 ส่งได้ตามปกติ): {_e}")
+    out['month2'] = ''
+    out['forecast_month2'] = np.nan
 out = out[['company','month','whs','code','inv_id','name','cls','abc','seg','uom','lt','avg12_now','forecast_raw','growth_factor',
-           'forecast_next_month','vs_avg12_pct','safety_multiplier','safety_days','order_up_to','growth_why']].sort_values('forecast_next_month',ascending=False)
+           'forecast_next_month','vs_avg12_pct','safety_multiplier','safety_days','order_up_to','growth_why','month2','forecast_month2']].sort_values('forecast_next_month',ascending=False)
 out.to_csv('forecast_next_month.csv', index=False)
 print("เดือนที่พยากรณ์:", nm, "| SKU:", len(out))
 print(out.head(12).to_string(index=False, max_colwidth=26))

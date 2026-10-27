@@ -44,9 +44,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LOG_DIR = os.path.join(HERE, 'logs')
 MARKER = os.path.join(LOG_DIR, 'forecast_monthly.json')
 LOG_FILE = os.path.join(LOG_DIR, 'forecast_monthly.log')
-DEFAULT_URL = "https://demand-planning.vee-vs.workers.dev"
+DEFAULT_URL = "http://localhost:8787"   # 26 ต.ค. 2569: dp รันในเครื่องตั้งแต่ 30 ก.ย. (Cloudflare เลิกใช้) · config.yaml → dp.url มาก่อน
 UA = "DP-Forecast/1.0 (SLC Demand Planning internal tool; monthly_forecast.py)"
-AAO_CONFIG = os.path.normpath(os.path.join(HERE, '..', '..', 'Auto_Approve_Odoo', 'config.yaml'))
+# 26 ต.ค. 2569: เดิมหาแค่ <Demand_Planning_Dashbaord>\Auto_Approve_Odoo\config.yaml — เครื่องใหม่ (Desktop\SLC\vee_Backup\Project)
+#   บอทอยู่ที่ Project\Auto_Approve_Odoo\Auto_Approve\config.yaml → "ไม่มี PIN" · ไล่หาหลายตำแหน่ง + env AAO_CONFIG ทับได้
+_AAO_CANDS = [os.environ.get('AAO_CONFIG', ''),
+              os.path.join(HERE, '..', '..', '..', 'Auto_Approve_Odoo', 'Auto_Approve', 'config.yaml'),
+              os.path.join(HERE, '..', '..', 'Auto_Approve_Odoo', 'Auto_Approve', 'config.yaml'),
+              os.path.join(HERE, '..', '..', 'Auto_Approve_Odoo', 'config.yaml'),
+              os.path.join(HERE, '..', '..', '..', 'Auto_Approve_Odoo', 'config.yaml')]
+AAO_CONFIG = next((os.path.normpath(c) for c in _AAO_CANDS if c and os.path.exists(c)), os.path.normpath(_AAO_CANDS[1]))
 DP_DIR = os.path.normpath(os.path.join(HERE, '..', 'demand-planning-dashboard', 'dp'))
 METRICS_COMPANY = 'SLC'          # หน้า "ความแม่นของ AI" ของ dp โชว์ผลของบริษัทนี้ (โมเดลหลัก 1,239 SKU)
 
@@ -92,6 +99,24 @@ def pin_from_config(path: str | None = None) -> str | None:
     except Exception:                        # noqa: BLE001
         m = re.search(r'^\s*pin\s*:\s*["\']?(\d{4,8})', txt, re.M)
         return m.group(1) if m else None
+
+
+def url_from_config(path: str | None = None) -> str | None:
+    """dp.url จาก config.yaml ของบอท (เช่น http://localhost:8787) — ให้ชี้ dp ตัวเดียวกับที่บอทใช้"""
+    try:
+        txt = open(path or AAO_CONFIG, encoding='utf-8').read()
+    except OSError:
+        return None
+    on = False
+    for ln in txt.splitlines():
+        if re.match(r'^dp\s*:', ln):
+            on = True; continue
+        if on and ln.strip() and not ln[:1].isspace():
+            break                              # ออกจากบล็อก dp แล้ว
+        mm = re.match(r'^\s+url\s*:\s*["\']?(https?://[^\s"\'#]+)', ln) if on else None
+        if mm:
+            return mm.group(1).rstrip('/')
+    return None
 
 
 # ───────────────────────── subprocess helper ─────────────────────────
@@ -187,7 +212,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description='รันโมเดลพยากรณ์รายเดือน + ส่งขึ้น dp (บอท AURA)')
     ap.add_argument('--companies', default='Lumie,SLC', help='เรียงลำดับที่จะทำ · ตัวสุดท้ายควรเป็น SLC (metrics ของหน้าเว็บ)')
     ap.add_argument('--pin', default=os.environ.get('DP_PIN'))
-    ap.add_argument('--url', default=os.environ.get('DP_URL', DEFAULT_URL))
+    ap.add_argument('--url', default=os.environ.get('DP_URL') or url_from_config() or DEFAULT_URL)
     ap.add_argument('--min-day', type=int, default=2, help='ยังไม่ทำถ้าวันที่ของเดือนน้อยกว่านี้ (รอ Odoo ปิดเดือน + dp Stock Sync)')
     ap.add_argument('--force', action='store_true', help='ทำใหม่แม้เดือนนี้ทำไปแล้ว')
     ap.add_argument('--dry', action='store_true', help='รันโมเดลแต่ไม่ส่งขึ้น dp และไม่จำ marker')

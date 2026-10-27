@@ -28,7 +28,9 @@ OUT = os.path.join(HERE, 'branch_activity.csv')
 MIN_MONTHS = 6      # เดือนที่ปิดแล้วขั้นต่ำ ก่อนจะยอมคิดตัวคูณให้อัตโนมัติ
 
 # โฟลเดอร์ Daily_sale — เดาจากโครงสร้างโปรเจกต์ของเจ้าของ · ทับได้ด้วย env DP_SALES
-SALES_DIRS = ['../../Daily_sale', '../../../Daily_sale', '../Daily_sale']
+# 26 ต.ค. 2569: เครื่องใหม่ (Desktop\SLC\vee_Backup\Project) ข้อมูลยอดขายอยู่ที่ Project\Sale_Partner\data\combined\daily_sales_all.parquet
+#   (เจ้าของระบุเอง) · เครื่องนี้อ่าน parquet ได้ (Rawsale_Query.py ใช้อยู่) — ข้อห้าม parquet ด้านบนเป็นของเครื่องเก่าที่มี AppLocker
+SALES_DIRS = ['../../../Sale_Partner', '../../Sale_Partner', '../../Daily_sale', '../../../Daily_sale', '../Daily_sale']
 
 # ชื่อคอลัมน์ต่างกันตามชนิดไฟล์ — map ให้เป็นชุดเดียว (group, date, branch, amount)
 SCHEMAS = [
@@ -36,9 +38,17 @@ SCHEMAS = [
     {'group': 'source_group', 'date': 'receiptdate', 'branch': 'branchname', 'amount': 'totalamount'},  # raw รายสัปดาห์
     {'group': 'std_group',    'date': 'std_date',    'branch': 'std_branch', 'amount': 'std_amount'},   # parquet
 ]
+# ถ้าไม่ตรงชุดไหนเลย ลองจับคู่ทีละช่องจากชื่อที่พบบ่อย (26 ต.ค. 2569 — daily_sales_all.parquet ของ Sale_Partner)
+ALIASES = {'group': ['source_group', 'std_group', 'company', 'source'],
+           'date': ['std_date', 'date', 'receiptdate', 'receipt_date', 'sale_date'],
+           'branch': ['std_branch', 'branchname', 'branch_name', 'branch', 'branch_code', 'branchcode'],
+           'amount': ['std_amount', 'gross_amount', 'totalamount', 'total_amount', 'amount', 'net_amount']}
 
 
 def sales_dir() -> str:
+    f = os.environ.get('DP_SALES_FILE', '').strip()
+    if f and os.path.isfile(f):
+        return os.path.dirname(f)
     p = os.environ.get('DP_SALES', '').strip()
     if p and os.path.isdir(p):
         return p
@@ -49,7 +59,7 @@ def sales_dir() -> str:
     raise SystemExit(
         "\n❌ หาโฟลเดอร์ Daily_sale ไม่เจอ\n"
         f"   ลองหาจาก: {[os.path.normpath(os.path.join(HERE, d)) for d in SALES_DIRS]}\n"
-        "   วิธีแก้: สั่ง  set DP_SALES=C:\\Users\\vee.vs\\Desktop\\Project\\Daily_sale  ก่อนรัน\n")
+        "   วิธีแก้: สั่ง  $env:DP_SALES_FILE='C:\\...\\daily_sales_all.parquet'  (หรือ DP_SALES=<โฟลเดอร์ที่มี data>) ก่อนรัน\n")
 
 
 def _pick_schema(cols) -> dict | None:
@@ -57,6 +67,11 @@ def _pick_schema(cols) -> dict | None:
     for sc in SCHEMAS:
         if set(sc.values()) <= cs:
             return sc
+    low = {str(c).lower(): c for c in cols}
+    sc = {k: next((low[a] for a in v if a in low), None) for k, v in ALIASES.items()}
+    if all(sc.values()):
+        return sc
+    print(f"    (คอลัมน์ในไฟล์: {', '.join(map(str, list(cols)[:40]))} — ไม่พบ {[k for k, v in sc.items() if not v]})")
     return None
 
 
@@ -82,9 +97,16 @@ def _from_csv(path: str, chunk: int = 300_000) -> pd.DataFrame | None:
 
 
 def _from_parquet(path: str) -> pd.DataFrame | None:
-    raw = pd.read_parquet(path)
-    sc = _pick_schema(raw.columns)
-    return _tidy(raw, sc) if sc else None
+    try:                                       # อ่านเฉพาะคอลัมน์ที่ใช้ (ไฟล์ใหญ่)
+        import pyarrow.parquet as pq
+        cols = pq.ParquetFile(path).schema.names
+    except Exception:                          # noqa: BLE001
+        cols = list(pd.read_parquet(path).columns)
+    sc = _pick_schema(cols)
+    if not sc:
+        return None
+    raw = pd.read_parquet(path, columns=list(dict.fromkeys(sc.values())))
+    return _tidy(raw, sc)
 
 
 def load_monthly() -> tuple[pd.DataFrame, dict]:
@@ -102,6 +124,9 @@ def load_monthly() -> tuple[pd.DataFrame, dict]:
     for p in sorted(glob.glob(os.path.join(d, 'data', 'combined', 'daily_sales_2*.csv')), reverse=True)[:1]:
         cands.append(('daily_sales_<รอบล่าสุด>.csv', p))
     cands.append(('raw_sales_*.csv (รายสัปดาห์)', os.path.join(d, 'data', 'raw_sales_*.csv')))
+    p_dpq = os.environ.get('DP_SALES_FILE', '').strip() or os.path.join(d, 'data', 'combined', 'daily_sales_all.parquet')
+    if os.path.exists(p_dpq):
+        cands.insert(0, (os.path.basename(p_dpq), p_dpq))
     p_pq = os.path.join(d, 'data', 'combined', 'sales_master.parquet')
     if os.path.exists(p_pq):
         cands.append(('sales_master.parquet', p_pq))

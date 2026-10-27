@@ -6,52 +6,52 @@
   },
   "rows": {
     "ของเดิม: AVG12 + safety 30 วัน (ทุกตัวเท่ากัน)": {
-      "fill": 0.9355973016598866,
+      "fill": 0.9355940810245004,
       "fill_median_sku": 0.8841269841269841,
       "pct_sku_ge_95": 0.4152457372116349,
       "stockout_months": 0.2337011033099298,
       "avg_months_on_hand": 0.7,
-      "value_weighted_stock": 728151.3457023997
+      "value_weighted_stock": 728192.3457024
     },
     "โมเดล + ABC A98/B95/C90": {
-      "fill": 0.9278904200770999,
-      "fill_median_sku": 0.8039750563846185,
-      "pct_sku_ge_95": 0.26078234704112335,
-      "stockout_months": 0.27296174236996706,
-      "avg_months_on_hand": 0.9578927868336595,
-      "value_weighted_stock": 632285.6156252722
+      "fill": 0.9319750970606643,
+      "fill_median_sku": 0.8042939756124108,
+      "pct_sku_ge_95": 0.25075225677031093,
+      "stockout_months": 0.26336151311076084,
+      "avg_months_on_hand": 0.9930435239223062,
+      "value_weighted_stock": 664177.9477599805
     },
     "โมเดล + ABC A98/B95/C95": {
-      "fill": 0.9332859260756851,
-      "fill_median_sku": 0.8483516483516483,
-      "pct_sku_ge_95": 0.30992978936810434,
-      "stockout_months": 0.24143860151884225,
-      "avg_months_on_hand": 1.1207034372501998,
-      "value_weighted_stock": 667014.3855726887
+      "fill": 0.937194823792719,
+      "fill_median_sku": 0.8483340637697625,
+      "pct_sku_ge_95": 0.2928786359077232,
+      "stockout_months": 0.2291159191861298,
+      "avg_months_on_hand": 1.2400775190781277,
+      "value_weighted_stock": 705021.5795460939
     },
     "โมเดล + ABC A97/B95/C92": {
-      "fill": 0.9143639913647124,
-      "fill_median_sku": 0.8222222222222221,
-      "pct_sku_ge_95": 0.27883650952858574,
-      "stockout_months": 0.2643645221378421,
-      "avg_months_on_hand": 0.9764967771639054,
-      "value_weighted_stock": 560001.3850482826
+      "fill": 0.9176894463750838,
+      "fill_median_sku": 0.8141359542027913,
+      "pct_sku_ge_95": 0.25275827482447344,
+      "stockout_months": 0.25891961599082963,
+      "avg_months_on_hand": 0.9907454971210965,
+      "value_weighted_stock": 588833.0388881821
     },
     "โมเดล + ABC A98/B97/C95": {
-      "fill": 0.9374663689563,
-      "fill_median_sku": 0.8565957446808511,
-      "pct_sku_ge_95": 0.3259779338014042,
-      "stockout_months": 0.2322682332712423,
-      "avg_months_on_hand": 1.2156408610996843,
-      "value_weighted_stock": 762646.9275112788
+      "fill": 0.9415695531426578,
+      "fill_median_sku": 0.8580990404402795,
+      "pct_sku_ge_95": 0.3119358074222668,
+      "stockout_months": 0.2200888379423986,
+      "avg_months_on_hand": 1.3333333333333333,
+      "value_weighted_stock": 783139.6166883309
     },
     "โมเดล + ABC A99/B98/C95": {
-      "fill": 0.9571761084173285,
-      "fill_median_sku": 0.8666666666666667,
-      "pct_sku_ge_95": 0.35807422266800404,
-      "stockout_months": 0.21937240292305488,
-      "avg_months_on_hand": 1.3333333333333333,
-      "value_weighted_stock": 998415.0659100637
+      "fill": 0.9607447146323456,
+      "fill_median_sku": 0.8648713752731645,
+      "pct_sku_ge_95": 0.3299899699097292,
+      "stockout_months": 0.20876916463676745,
+      "avg_months_on_hand": 1.427771689776425,
+      "value_weighted_stock": 1046776.6356061895
     }
   }
 }

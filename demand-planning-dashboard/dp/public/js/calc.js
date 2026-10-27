@@ -55,6 +55,11 @@ export const DEFAULT_SETTINGS = {
   //   r.lt = LT วางแผน (ตัวที่อยู่ในสูตร) · r.ltBase = LT จริง (ใช้คำนวณวันของเข้า/วันที่ต้องการใน PR/สถิติผู้ขาย)
   //   ใช้คู่กับ alertShift ได้ (ตั้งแยกกัน — เปิดทั้งคู่ = เข้มซ้อน)
   ltBuffer: 30,
+  // 🏆 สลับราย SKU (26 ต.ค. 2569 · เจ้าของ: "ตัวไหนสูตรปกติแม่นกว่าก็ใช้ปกติ ตัวไหน AI แม่นกว่าก็ใช้ AI")
+  //   item.champ = {m:'old'|'naive', src, acc} จาก app.js (score.js skuChampion — เกณฑ์เข้ม: ชนะ AI ≥ 10 จุด ใน 3 เดือนล่าสุด
+  //   + ใช้จริง ≥ 6 หน่วย + ชนะรายเดือนมากกว่า) · ใช้เฉพาะ SKU ที่กำลังจะใช้ค่าพยากรณ์ (policy fc หรือสวิตช์ useForecast)
+  //   old = ค่าเฉลี่ยย้อนหลังเดิม · naive = ยอดเดือนล่าสุดที่ปิด · ไม่มี champ / champ = ai → AI ตามเดิม
+  skuChampion: true,
   classPolicy: true,        // ปิด = กลับไปสูตรเดิมทั้งระบบ (หน้า ตั้งค่า) · ต่อ SKU ตั้ง buyPolicy = auto|fc|minmax|drug|case|legacy ได้
   buyPolicy: 'auto',
   policyMinMonths: 4,
@@ -231,8 +236,12 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
   const fc = (item.fc_next === null || item.fc_next === undefined || isNaN(+item.fc_next)) ? null : +item.fc_next;
   // fc ≤ 0 แต่มีประวัติการใช้ = ไม่เชื่อค่า 0 ของโมเดล (ของขาดเจ็บกว่าของเกิน — เจ้าของ 22 ต.ค.) → ใช้ค่าเฉลี่ยเดิม
   // safety ยังเป็นค่ากลางเดิม (เผื่อ X วัน) — ไม่บังคับใช้ตัวคูณโมเดลที่เผื่อน้อยกว่า (เปิดเองได้ที่สวิตช์ useForecastSafety)
-  const useFc = !mm && (pol.key === 'fc' || !!cfg.useForecast) && fc !== null && !(pol.key === 'fc' && fc <= 0 && avgHist > 0);
-  const avg = useFc ? fc : avgHist;
+  const wantFc = !mm && (pol.key === 'fc' || !!cfg.useForecast) && fc !== null && !(pol.key === 'fc' && fc <= 0 && avgHist > 0);
+  // 🏆 สลับราย SKU: สูตรเดิม/เดาเท่าเดือนก่อนชนะ AI ขาดในคะแนนย้อนหลังของ SKU นี้ → ใช้ตัวที่ชนะ
+  const ch = wantFc && cfg.skuChampion !== false && item.champ && (item.champ.m === 'old' || item.champ.m === 'naive') ? item.champ : null;
+  const useFc = wantFc && !ch;
+  const lastM = series.length ? Math.max(0, num(series[series.length - 1])) : 0;
+  const avg = useFc ? fc : (ch && ch.m === 'naive' ? lastM : avgHist);
   const daily = avg / 30;
   const stats = analyzeSeries(series, cfg);
   const ltBase = cfg.ltDays !== null && cfg.ltDays !== undefined ? num(cfg.ltDays) : num(item.lt_days);
@@ -387,7 +396,7 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
 
   return {
     avg: round(avg, 1), daily: round(daily, 3), lt,
-    avgSrc: useFc ? 'forecast' : 'history', avgHist: round(avgHist, 1), fc,
+    avgSrc: useFc ? 'forecast' : ch ? 'champ-' + ch.m : 'history', champ: ch, avgHist: round(avgHist, 1), fc,
     policy: pol.key, policyWhy: pol.why, mm: mmInfo, alertShift: shift, ltBase, ltBuffer: ltBufPct,   // เก็บทั้ง 2 ค่าไว้เสมอ เพื่อให้เทียบกันได้ในหน้าจอ
     safetySrc: (cfg.safetyMethod === 'stat') ? 'stat' : (cfg.useForecastSafety && item.fc_mult && +item.fc_mult > 1 && daily > 0 ? 'forecast' : 'days'),
     sohMain, sohBranch, sohAll, expQty, po, available, position,

@@ -9,7 +9,7 @@ import { SC_MODELS, SC_LBL, SC_SHORT, SC_WINDOW, SC_MARGIN, SC_SKU_MARGIN, SC_SK
 
 // เวอร์ชันของโค้ดหน้าเว็บ — โชว์ที่แถบซ้ายล่างและหน้า "ตั้งค่า" เพื่อเช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหนอยู่
 // (8 ก.ย. 2569: เคยเจอเบราว์เซอร์แคช app.js เก่าไว้ ทำให้ดูเหมือนโค้ดใหม่ไม่ทำงาน)
-const APP_BUILD = '2026-10-25b · 🎯 กรองความมั่นใจ AI (สูง/ปานกลาง/ต่ำ) หน้ารายการ SKU + เสนอซื้อ · 2026-10-25a · ☑ ซ่อน EX* ในหน้ารายการ SKU · 🛒 ป้าย/Log เปิด PR แล้ว (กันเปิดซ้ำ) · 2026-10-24b · ⏱️ เผื่อ Lead time 30% (ltBuffer — 12 → 16 วัน · ใช้คู่กับ alertShift) · 2026-10-24a · 🔺 ความเข้มการเตือน (alertShift ค่าเริ่ม 1 ขั้น: ระวังเดิม→วิกฤต · เฝ้าดูเดิม→ระวัง) · 2026-10-22b · 🧭 วิธีซื้อตาม Class (A/AR/B/C/E = AI · D = Min/Max · M = Min/Max+อายุยา · S = Min/Max หรือสั่งตามเคส) · 2026-10-22a · 📅 กราฟการใช้รายเดือนมีเดือนปัจจุบัน (Actual ถึงวันนี้ / Forecast เต็มเดือน / ทั้งคู่) · 2026-10-21a · 📈 เส้น ROP+Buffer% ในกราฟ · % เหนือ/ต่ำกว่า ROP ในการ์ด · การ์ด Class (Auto/Non-Auto) + รูปแบบโมเดล · 📗 Excel ส่งทีมจัดซื้อ (หน้า SKU + เสนอซื้อ) · 2026-10-20i · ☑ ซ่อนรหัส EX* (หน้าเสนอซื้อ AI + ตาม PO) · 2026-10-20h · 📚 ค้นหา SKU ครบ: ค้นรหัส/ชื่อสินค้าทั้งหมดใน Odoo ได้แม้ไม่มีสต็อก/ยอดใช้ (กล่อง "พบใน Odoo") · 📈 เฉลี่ยการใช้ตั้งแต่เดือนที่ SKU เริ่มมีการใช้ (ไม่นับเดือนว่างก่อนเริ่มขาย) · 🏠 แก้หน้าภาพรวมถูกกรองด้วยคำค้นเก่าจากหน้า SKU · ✅ PO ค้างนับเฉพาะที่มีเลข PO ยืนยัน (ตัด PO ปลอม/ค้างเก่า) · 🚚 แท็บ ตาม PO/เร่งส่ง (หน้าเสนอซื้อ) · 🧴 ซ่อน Mentor/Motiva ในหน้าเสนอซื้อ + สาขาตุน · 🔗 เลข PO อ้างอิงข้างตัวเลข PO ค้าง/+PO (กด = คัดลอก + ไปการ์ด PO) · 🚚 การ์ด PO ค้างใน drawer (เลข PO คัดลอกไปค้น Odoo · นัดส่ง · เลยกำหนดกี่วัน · ประวัติความตรงเวลา) · 🧴 ซ่อนซิลิโคน (Mentor/Motiva = Make-to-order) ในรายการ SKU · 🔎 หน้าเสนอซื้อ AI: แจงเหตุผลที่วิกฤต/ระวังไม่ถูกเสนอ · 🔎 ค้นเจอ SKU ที่ INACTIVE แต่ยังมีของ · 🟢 ตารางสาขา: แสดงแถวที่ปกติด้วย · 🏬 ตารางสาขา: เลือกหลาย SKU · 🔧 ตัวเลือก รวม/ไม่รวมของหมดอายุ (หน้าหัว·เครื่อง) · 🏬 สาขาที่ต้องจัดการ: เอาตัวกรองทีมระบุ/ผู้ใส่ความเห็นออก + บอกหัว Depth อื่นที่สาขามี · 📦 Lot ยืด/หุบ · 🔧 เลือกหลาย SKU + กางดูสาขาต่อ SKU · จำนวนเครื่องกำหนดเอง (MPT SLC 21 / Lumie 5) · 2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
+const APP_BUILD = '2026-10-27a · 📦 ปุ่ม "รับของแล้ว" ต่อ PO (ของเข้าคลังแล้วแต่ยังไม่กดรับใน Odoo → ย้ายจาก PO ค้างเป็นสต็อก · บันทึกผู้กด/วันที่ · ยกเลิกได้ · หมดอายุเองเมื่อ Odoo รับ) · 📊 กราฟ: เปลี่ยนชื่อ "ใช้จริง"/"Actual" ให้ชัด · 2026-10-26a · 📅 พยากรณ์เดือนที่ 2 (fc_next2) · 🏆 สลับราย SKU AI/สูตรเดิม/เดือนก่อน ตามคะแนน · 2026-10-25b · 🎯 กรองความมั่นใจ AI (สูง/ปานกลาง/ต่ำ) หน้ารายการ SKU + เสนอซื้อ · 2026-10-25a · ☑ ซ่อน EX* ในหน้ารายการ SKU · 🛒 ป้าย/Log เปิด PR แล้ว (กันเปิดซ้ำ) · 2026-10-24b · ⏱️ เผื่อ Lead time 30% (ltBuffer — 12 → 16 วัน · ใช้คู่กับ alertShift) · 2026-10-24a · 🔺 ความเข้มการเตือน (alertShift ค่าเริ่ม 1 ขั้น: ระวังเดิม→วิกฤต · เฝ้าดูเดิม→ระวัง) · 2026-10-22b · 🧭 วิธีซื้อตาม Class (A/AR/B/C/E = AI · D = Min/Max · M = Min/Max+อายุยา · S = Min/Max หรือสั่งตามเคส) · 2026-10-22a · 📅 กราฟการใช้รายเดือนมีเดือนปัจจุบัน (Actual ถึงวันนี้ / Forecast เต็มเดือน / ทั้งคู่) · 2026-10-21a · 📈 เส้น ROP+Buffer% ในกราฟ · % เหนือ/ต่ำกว่า ROP ในการ์ด · การ์ด Class (Auto/Non-Auto) + รูปแบบโมเดล · 📗 Excel ส่งทีมจัดซื้อ (หน้า SKU + เสนอซื้อ) · 2026-10-20i · ☑ ซ่อนรหัส EX* (หน้าเสนอซื้อ AI + ตาม PO) · 2026-10-20h · 📚 ค้นหา SKU ครบ: ค้นรหัส/ชื่อสินค้าทั้งหมดใน Odoo ได้แม้ไม่มีสต็อก/ยอดใช้ (กล่อง "พบใน Odoo") · 📈 เฉลี่ยการใช้ตั้งแต่เดือนที่ SKU เริ่มมีการใช้ (ไม่นับเดือนว่างก่อนเริ่มขาย) · 🏠 แก้หน้าภาพรวมถูกกรองด้วยคำค้นเก่าจากหน้า SKU · ✅ PO ค้างนับเฉพาะที่มีเลข PO ยืนยัน (ตัด PO ปลอม/ค้างเก่า) · 🚚 แท็บ ตาม PO/เร่งส่ง (หน้าเสนอซื้อ) · 🧴 ซ่อน Mentor/Motiva ในหน้าเสนอซื้อ + สาขาตุน · 🔗 เลข PO อ้างอิงข้างตัวเลข PO ค้าง/+PO (กด = คัดลอก + ไปการ์ด PO) · 🚚 การ์ด PO ค้างใน drawer (เลข PO คัดลอกไปค้น Odoo · นัดส่ง · เลยกำหนดกี่วัน · ประวัติความตรงเวลา) · 🧴 ซ่อนซิลิโคน (Mentor/Motiva = Make-to-order) ในรายการ SKU · 🔎 หน้าเสนอซื้อ AI: แจงเหตุผลที่วิกฤต/ระวังไม่ถูกเสนอ · 🔎 ค้นเจอ SKU ที่ INACTIVE แต่ยังมีของ · 🟢 ตารางสาขา: แสดงแถวที่ปกติด้วย · 🏬 ตารางสาขา: เลือกหลาย SKU · 🔧 ตัวเลือก รวม/ไม่รวมของหมดอายุ (หน้าหัว·เครื่อง) · 🏬 สาขาที่ต้องจัดการ: เอาตัวกรองทีมระบุ/ผู้ใส่ความเห็นออก + บอกหัว Depth อื่นที่สาขามี · 📦 Lot ยืด/หุบ · 🔧 เลือกหลาย SKU + กางดูสาขาต่อ SKU · จำนวนเครื่องกำหนดเอง (MPT SLC 21 / Lumie 5) · 2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -104,6 +104,8 @@ async function loadData() {
     it.shelf_days = l.shelf_days ?? null;   // 🧭 เพดานยา Class M (calc.js evaluate · policy drug)
   }
   S.months = monthsOf(S.f.co) .length ? monthsOf(S.f.co) : (d.months || []);
+  try { await applyPoReceived(); } catch (e) { console.warn('applyPoReceived', e); }   // 📦 27 ต.ค. 2569 — ย้าย PO ที่ทีมกด "รับของแล้ว" ไปเป็นสต็อก ก่อน recompute
+  try { await applyChampions(); } catch (e) { console.warn('applyChampions', e); }   // 🏆 26 ต.ค. 2569 — ก่อน recompute ให้ตัวเลขชุดแรกถูกเลย
   recompute();
   $('#dataDate').textContent = S.asOf ? `ข้อมูล ณ ${fmtDate(S.asOf)} · ${S.months.length} เดือน` : 'ยังไม่มีข้อมูล — เปิดโปรแกรม Auto_Approve_Odoo เพื่อดึงจาก Odoo';
   $('#dataDate').title = 'เวอร์ชันโค้ดหน้าเว็บ: ' + APP_BUILD;
@@ -712,6 +714,40 @@ function tileHint(k) { return { red: 'ของหมดก่อนที่จ
 const LOT_WARN_DAYS = 90, LOT_WATCH_DAYS = 180;   // เกณฑ์เดียวกับแท็บ ⏳ วันหมดอายุ ของ Auto_Approve_Odoo (config.yaml → expiry)
 // สรุป lot ของ SKU นี้ — จับคู่ด้วย code (SLC-MASTER-INV) ก่อน ไม่เจอค่อยใช้ inv_id (= default_code ของ Odoo, สินค้า Lumie/สินค้าใหม่)
 // เซลล์คอลัมน์ "พยากรณ์" — โชว์ค่าจากโมเดลและส่วนต่างจากค่าเฉลี่ยย้อนหลัง (ที่มาที่ไปต้องเห็นได้เสมอ)
+/* 🏆 26 ต.ค. 2569 — สลับราย SKU อัตโนมัติ (เจ้าของ: "ตัวไหนสูตรปกติแม่นกว่าก็ใช้ปกติ ตัวไหน AI แม่นกว่าก็ใช้ AI")
+   ใช้ตรรกะกระดานคะแนนเดิมทั้งหมด (score.js buildScore → bySku.champ = skuChampion เกณฑ์เข้ม) ไม่มีสูตรใหม่
+   แหล่ง: "ของจริง" (fc_history ↔ ยอดจริง) ถ้า SKU นั้นมีเดือนให้คะแนนพอ (enough) ไม่งั้นใช้ผลทดสอบย้อนหลัง (backtest_detail*.json)
+   ผล → it.champ = {m:'old'|'naive', src, acc} · calc.js evaluate() ใช้เฉพาะ SKU ที่กำลังจะใช้ค่าพยากรณ์ · ปิดได้ที่ ตั้งค่า (skuChampion) */
+const CHAMP = { at: 0 };
+async function applyChampions() {
+  for (const it of S.items) it.champ = null;
+  if (S.global && S.global.skuChampion === false) return;
+  const cos = [...new Set(S.items.filter(it => it.fc_next != null).map(it => it.company || 'SLC'))];
+  for (const co of cos) {
+    const items = S.items.filter(it => (it.company || 'SLC') === co);
+    let bt = null, live = null;
+    try { const b = await loadBtCo(co); const rows = btRows(b?.data, {}); if (rows.length) bt = new Map(buildScore(rows).bySku.map(x => [x.k, x])); } catch { }
+    try {
+      const h = await loadFcHist(co, Date.now() - CHAMP.at > 300000);
+      const lr = liveRows((h.rows || []).map(([month, code, fc, abc]) => ({ month, code, fc, abc })), items, monthsOf(co));
+      if (lr.rows.length) live = new Map(buildScore(lr.rows).bySku.map(x => [x.k, x]));
+    } catch { }
+    for (const it of items) {
+      const k = `${it.whs}|${it.code}`, l = live?.get(k), b = bt?.get(k);
+      const f = l && l.enough ? Object.assign({ src: 'live' }, l) : b && b.enough ? Object.assign({ src: 'bt' }, b) : null;
+      if (f && (f.champ === 'old' || f.champ === 'naive')) it.champ = { m: f.champ, src: f.src, acc: f.acc, months: f.months };
+    }
+  }
+  CHAMP.at = Date.now();
+}
+const CHAMP_LBL = { old: 'สูตรเดิม (ค่าเฉลี่ย)', naive: 'เท่าเดือนก่อน' };
+function champTxt(r) {
+  const c = r && r.champ; if (!c) return '';
+  const p = v => v == null ? '–' : `${fmt(v * 100, 0)}%`;
+  return `🏆 SKU นี้ <b>${CHAMP_LBL[c.m]}</b> แม่นกว่า AI (${c.src === 'live' ? 'ของจริง' : 'ทดสอบย้อนหลัง'} ${c.months || ''} เดือนล่าสุด: AI ${p(c.acc?.ai)} · เดิม ${p(c.acc?.old)} · เดือนก่อน ${p(c.acc?.naive)}) → ใช้ ${CHAMP_LBL[c.m]} ${fmt(r.avg, 1)}/เดือน แทนค่าพยากรณ์ ${fmt(r.fc, 1)}`;
+}
+// 📅 26 ต.ค. 2569: พยากรณ์เดือนที่ 2 (fc_next2 · ml/horizon2.py) — ดูล่วงหน้า ไม่เข้าสูตร
+const fc2Ok = it => it.fc_next2 != null && it.fc_month2;
 function fcCell(x) {
   const fc = x.it.fc_next;
   if (fc === null || fc === undefined) return '<span class="muted" title="ยังไม่มีค่าพยากรณ์ของ SKU นี้ — รัน forecast.py แล้ว push เข้ามา">–</span>';
@@ -719,7 +755,9 @@ function fcCell(x) {
   const d = base > 0 ? (fc / base - 1) * 100 : null;
   const cls = d === null ? 'muted' : Math.abs(d) < 15 ? 'muted' : d > 0 ? 'tr-up' : 'tr-down';
   const abc = x.it.fc_abc ? ` <span class="tag" title="ชั้น ABC ตามมูลค่าการใช้ (A = 80% แรกของมูลค่า)">${esc(x.it.fc_abc)}</span>` : '';
-  return `${fmt(fc, 1)}${abc}${d === null ? '' : `<br><span class="small ${cls}" title="ต่างจากค่าเฉลี่ยย้อนหลัง ${fmt(base, 1)}">${d > 0 ? '+' : ''}${fmt(d, 0)}%</span>`}`;
+  const ch = x.r.champ ? ` <span class="tag tag-warn" style="font-size:10px" title="${esc(champTxt(x.r).replace(/<[^>]+>/g, ''))}">ใช้${x.r.champ.m === 'old' ? 'เดิม' : 'เดือนก่อน'}</span>` : '';
+  const n2 = fc2Ok(x.it) ? `<br><span class="small muted" title="พยากรณ์ล่วงหน้าเดือน ${esc(fmtYM(x.it.fc_month2))} (ดูแนวโน้ม — ไม่เข้าสูตรสั่งซื้อ)">${esc(fmtYM(x.it.fc_month2))} ${fmt(x.it.fc_next2, 1)}</span>` : '';
+  return `${fmt(fc, 1)}${abc}${ch}${d === null ? '' : `<br><span class="small ${cls}" title="ต่างจากค่าเฉลี่ยย้อนหลัง ${fmt(base, 1)}">${d > 0 ? '+' : ''}${fmt(d, 0)}%</span>`}${n2}`;
 }
 function lotsOf(it) { const co = it.company || 'SLC'; return S.lots[`${co}|${it.code}`] || (it.inv_id ? S.lots[`${co}|inv:${it.inv_id}`] : null) || null; }
 // นับจาก "วันนี้จริง" ไม่ใช่วันที่ข้อมูล (asOf) — วันหมดอายุเดินตามปฏิทินไม่รอไฟล์ Master
@@ -1125,7 +1163,7 @@ function aiAdviceBox(it) {
   // ตัวเลข "แนะนำสั่ง" ในแถบสรุปด้านบนมาจากกฎเดิม (ค่าเฉลี่ยย้อนหลัง) ถ้าสวิตช์ DP-Forecast ยังปิดอยู่
   // จึงต้องบอกความต่างให้ชัด ไม่งั้นผู้ใช้จะเห็น 2 ตัวเลขบนจอเดียวกันแล้วงงว่าอันไหนจริง
   const row0 = S.rows.find(x => x.it === it);
-  const oldQ = row0 && row0.r.avgSrc === 'history' ? row0.r.suggestQty : null;
+  const oldQ = row0 && row0.r.avgSrc !== 'forecast' ? row0.r.suggestQty : null;
   const dq = (oldQ !== null && oldQ > 0) ? Math.round((qty / oldQ - 1) * 100) : null;
   return `<div class="ai-advice ${urgent ? 'urgent' : ''}" style="margin-top:12px">
     <div class="ai-advice-main">
@@ -1419,12 +1457,12 @@ const POLICY_TAG = { fc: 'tag-po', minmax: 'tag-warn', drug: 'tag-warn', case: '
 function policyHtml(it, r) {
   if (!r || !r.policy) return '';
   const m = r.mm, u = esc(it.uom || '');
-  const nums = r.policy === 'fc' ? (r.avgSrc === 'forecast' ? `ใช้ค่าพยากรณ์ ${fmt(r.avg, 1)} ${u}/เดือน (ค่าเฉลี่ยเดิม ${fmt(r.avgHist, 1)})` : 'ยังไม่มีค่าพยากรณ์ → ใช้ค่าเฉลี่ยเดิมไปก่อน')
+  const nums = r.policy === 'fc' ? (r.champ ? `ใช้ ${CHAMP_LBL[r.champ.m]} ${fmt(r.avg, 1)} ${u}/เดือน (คะแนนราย SKU)` : r.avgSrc === 'forecast' ? `ใช้ค่าพยากรณ์ ${fmt(r.avg, 1)} ${u}/เดือน (ค่าเฉลี่ยเดิม ${fmt(r.avgHist, 1)})` : 'ยังไม่มีค่าพยากรณ์ → ใช้ค่าเฉลี่ยเดิมไปก่อน')
     : r.policy === 'case' ? 'ไม่สำรอง · ไม่แนะนำสั่ง (เปิด PR เมื่อมีเคส)'
     : m ? `Min ${fmt(m.min)} · Max ${fmt(m.max)} ${u}${m.shelfCap != null ? ` · เพดานอายุยา ${fmt(m.shelfCap)} (อายุตอนรับเข้า ~${fmt(m.shelfDays / 30, 0)} เดือน)` : (r.policy === 'drug' ? ' · <span class="muted">ยังไม่มีข้อมูลอายุ lot → ยังไม่มีเพดาน</span>' : '')}` : '';
   return `<div class="l" style="margin-top:8px">🧭 วิธีซื้อ</div>
     <div class="v" style="font-size:14px"><span class="tag ${POLICY_TAG[r.policy] || ''}" style="font-size:11px" title="${esc(r.policyWhy || '')}">${esc(POLICY_LABEL[r.policy] || r.policy)}</span></div>
-    <div class="s">${nums}</div><div class="s muted" style="font-size:11px">${esc(r.policyWhy || '')}</div>`;
+    <div class="s">${nums}</div>${r.champ ? `<div class="s" style="font-size:11px;color:var(--warn,#b26a00)">${champTxt(r)}</div>` : ''}<div class="s muted" style="font-size:11px">${esc(r.policyWhy || '')}</div>`;
 }
 // 🔺 24 ต.ค. 2569: บอกว่าตอนนี้เข้มกี่ขั้น — เกณฑ์ด้านล่างเป็นของระดับ "ปกติ" · เส้นจริงต่อ SKU ดู r.redDays/orangeDays/yellowDays
 // ⏱️ 24 ต.ค. 2569: LT วางแผน (r.lt) ≠ LT จริง (r.ltBase) เมื่อเปิดเผื่อ Lead time
@@ -1658,6 +1696,65 @@ function bindPoRefs() {
     const c = $('#drPos'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 }
+// 📦 PO รับของเข้าคลังแล้วแต่ยังไม่กดรับใน Odoo (27 ต.ค. 2569) — ดูคำอธิบายที่ /api/po-received ใน src/index.js
+//   ย้ายจำนวนที่ทีมกดจาก po_out_ekw/po_out_tlh → soh_ekw/soh_tlh ของแถว SKU นั้น "ก่อน" evaluate() (ไม่แตะสูตร) · ไม่เกินยอด PO ค้างที่ยืนยันแล้ว
+//   it.po_recv = { qty, marks[] } ไว้โชว์ป้าย/การ์ด · S.poRecvIdx = company|po|code (หรือ inv_id) → เครื่องหมาย (ใช้ซ่อนใบที่กดแล้วออกจากแท็บ ตาม PO / เร่งส่ง)
+S.poRecv = []; S.poRecvIdx = new Map();
+async function applyPoReceived() {
+  let rows = []; try { rows = await api('/api/po-received'); } catch { rows = []; }
+  S.poRecv = Array.isArray(rows) ? rows : []; S.poRecvIdx = new Map();
+  if (!S.poRecv.length) return;
+  const byKey = new Map();
+  for (const m of S.poRecv) {
+    for (const k of [m.code ? `${m.company}|c|${m.code}` : '', m.inv_id ? `${m.company}|i|${m.inv_id}` : '']) {
+      if (!k) continue; (byKey.get(k) || byKey.set(k, []).get(k)).push(m);
+    }
+    for (const k of [m.code, m.inv_id]) if (k) S.poRecvIdx.set(`${m.company}|${m.po}|${k}`, m);
+  }
+  for (const it of S.items) {
+    const co = it.company || 'SLC';
+    const ms = new Map();
+    for (const m of [...(byKey.get(`${co}|c|${it.code}`) || []), ...(it.inv_id ? byKey.get(`${co}|i|${it.inv_id}`) || [] : [])]) ms.set(m.id, m);
+    if (!ms.size) continue;
+    const e = +it.po_out_ekw || 0, t = +it.po_out_tlh || 0;
+    let q = Math.min([...ms.values()].reduce((a, m) => a + (+m.qty || 0), 0), e + t);
+    if (!(q > 0)) continue;
+    const fromE = Math.min(q, e), fromT = q - fromE;
+    it.po_recv = { qty: q, rawPo: e + t, marks: [...ms.values()] };
+    it.po_out_ekw = e - fromE; it.po_out_tlh = t - fromT;
+    it.soh_ekw = (+it.soh_ekw || 0) + fromE; it.soh_tlh = (+it.soh_tlh || 0) + fromT;
+  }
+}
+const poRecvMark = (it, po) => { for (const k of [it.code, it.inv_id]) { if (!k) continue; const m = S.poRecvIdx.get(`${it.company || 'SLC'}|${po}|${k}`); if (m) return m; } return null; };
+function poRecvDialog(it, o) {
+  const out = o.exact ? (+o.outstanding || 0) : (+o.line_qty || 0);
+  let last = ''; try { last = localStorage.getItem('dp-note-author') || ''; } catch { }
+  const today = new Date().toISOString().slice(0, 10);
+  openModal(`📦 ${o.po} — รับของแล้ว (ยังไม่กดรับใน Odoo)`,
+    `<p class="small muted">ใช้เมื่อของเข้าคลังจริงแล้ว แต่ใบรับใน Odoo ยังไม่ Done · dp จะย้ายจำนวนนี้จาก "PO ค้าง" ไปนับเป็น<b>สต็อกพร้อมใช้</b>ในการวางแผน (<b>ไม่แก้อะไรใน Odoo</b> — ยังต้องไปกดรับใน Odoo เอง) · พอ Odoo รับแล้ว เครื่องหมายนี้จะหมดอายุเอง</p>
+     <label class="small">จำนวนที่รับแล้ว (${esc(it.uom || '')}) — ค้างอยู่ ${fmt(out)}<input id="prQty" type="number" min="0" step="any" value="${out}" style="width:100%"></label>
+     <label class="small">วันที่ของเข้าคลัง<input id="prDate" type="date" value="${today}" style="width:100%"></label>
+     <label class="small">หมายเหตุ (ไม่บังคับ — เช่น เลขใบส่งของ / ใครรับ)<input id="prNote" type="text" maxlength="200" style="width:100%"></label>
+     <label class="small">✍️ ผู้กด <select id="prAuthor" style="width:100%"><option value="">— เลือกชื่อ —</option>${noteAuthors().map(a => `<option${a === last ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></label>`,
+    [{ label: 'ยกเลิก', ghost: true },
+    {
+      label: '📦 ยืนยัน: รับของแล้ว', primary: true, run: async () => {
+        const qty = +document.getElementById('prQty').value, author = document.getElementById('prAuthor').value;
+        if (!(qty > 0)) throw new Error('ใส่จำนวนที่รับ (มากกว่า 0)');
+        if (!author) throw new Error('เลือกชื่อผู้กดก่อน');
+        try { localStorage.setItem('dp-note-author', author); } catch { }
+        await api('/api/po-received', { method: 'POST', body: { company: it.company || 'SLC', po: o.po, code: it.code, inv_id: it.inv_id || '', qty, received_date: document.getElementById('prDate').value, note: document.getElementById('prNote').value, author } });
+        const key = S.drKey; await loadData(); if (key) openDrawer(key);
+        toast('บันทึกแล้ว — ย้ายไปเป็นสต็อกในการวางแผน');
+      }
+    }]);
+}
+async function poRecvUndo(it, m) {
+  let au = ''; try { au = localStorage.getItem('dp-note-author') || ''; } catch { }
+  await api(`/api/po-received/${m.id}?author=${encodeURIComponent(au)}`, { method: 'DELETE' });
+  const key = S.drKey; await loadData(); if (key) openDrawer(key);
+  toast('ยกเลิกแล้ว — กลับไปนับเป็น PO ค้างตามเดิม');
+}
 // การ์ด "🚚 PO ค้าง" (20 ต.ค. 2569) — เลข PO ที่ยังรับของไม่ครบ + วันนัดส่ง + เลยกำหนดกี่วัน + ประวัติความตรงเวลา · ดึงสดจาก /open-pos
 //   กดเลข PO = คัดลอก (วางค้นใน Odoo › Purchase) · ปุ่มเปิด Odoo เปิดหน้ารายการใบสั่งซื้อ (dp ยังไม่มี id ของใบใน Odoo จึงลิงก์ตรงเข้าใบไม่ได้)
 async function renderOpenPos(it, coPath, whs, code) {
@@ -1689,8 +1786,11 @@ async function renderOpenPos(it, coPath, whs, code) {
     }
     const qtyTxt = o.exact ? `ค้าง <b>${fmt(out)}</b> / สั่ง ${fmt(o.line_qty)} ${uom}${o.doc_received ? ` (รับแล้ว ${fmt(o.doc_received)})` : ''}`
       : `สั่ง ${fmt(o.line_qty)} ${uom} <span class="muted" title="ใบนี้มี ${o.lines_n} บรรทัด · Odoo ส่งยอดรับแล้วมาเป็นรวมทุกบรรทัด จึงแยกเฉพาะ SKU นี้ไม่ได้">· ใบหลายบรรทัด ยังรับไม่ครบ</span>`;
+    const pm = poRecvMark(it, o.po);
+    const pmH = pm ? `<div class="small" style="margin-top:4px;color:var(--blue)">📦 <b>ทีมแจ้งว่ารับของแล้ว ${fmt(pm.qty)} ${uom}</b>${pm.received_date ? ' · เข้าคลัง ' + esc(fmtDate(pm.received_date)) : ''} · ${esc(pm.author || '')} กดเมื่อ ${esc(fmtDate(String(pm.marked_at).slice(0, 10)))}${pm.note ? ' · ' + esc(pm.note) : ''}<br><span class="muted">dp นับเป็นสต็อกแล้ว — อย่าลืมไปกดรับใน Odoo</span>${isPlanner() ? ` <button type="button" class="btn btn-sm po-recv-undo" data-id="${pm.id}" style="padding:1px 8px">↩ ยกเลิก</button>` : ''}</div>`
+      : (isPlanner() ? `<div style="margin-top:4px"><button type="button" class="btn btn-sm po-recv-btn" data-po="${esc(o.po)}" style="padding:1px 8px" title="ของเข้าคลังแล้วแต่ยังไม่กดรับใน Odoo — ให้ dp นับเป็นสต็อกแทน PO ค้าง">📦 รับของแล้ว (ยังไม่กดใน Odoo)</button></div>` : '');
     return `<tr><td><a href="#" class="po-copy" data-po="${esc(o.po)}" title="กดเพื่อคัดลอกเลข PO แล้วไปค้นใน Odoo"><b>${esc(o.po)}</b></a><div class="small muted">${esc(o.partner || '')}</div></td>
-      <td class="small">${qtyTxt}</td><td class="small">สั่ง ${esc(fmtDate(o.date_order))}</td>
+      <td class="small">${qtyTxt}${pmH}</td><td class="small">สั่ง ${esc(fmtDate(o.date_order))}</td>
       <td class="small" style="color:${col}">${o.date_planned ? 'นัดส่ง ' + esc(fmtDate(o.date_planned)) + '<br>' : ''}${st}</td></tr>`;
   }).join('');
   const lates = hist.map(h => +h.late_days).filter(x => isFinite(x));
@@ -1700,10 +1800,12 @@ async function renderOpenPos(it, coPath, whs, code) {
   const gapH = odooN > 0 && Math.abs(gap) > 0.5 && (!open.length || open.every(o => o.exact))
     ? `<p class="small" style="margin:8px 0 0;color:var(--warn, #b45309)">ℹ️ บอทรายงานจาก Odoo ว่าค้าง <b>${fmt(odooN)}</b> ${uom} แต่ที่ยืนยันด้วยเลข PO ได้ <b>${fmt(known)}</b> — dp ใช้เฉพาะยอดที่มีเลข PO (ส่วนต่าง ${fmt(gap)} ไม่มีเลขใบ จึงไม่นับ) ถ้าเจอใบจริงใน Odoo › Purchase ที่ไม่อยู่ในรายการนี้ แจ้งผู้ดูแลได้</p>` : '';
   box.classList.remove('hidden');
-  box.innerHTML = `<h3>🚚 PO ค้าง <span class="small muted">(ยืนยันด้วยเลข PO ${fmt(need)} ${uom} · กดเลข PO เพื่อคัดลอก)</span> <a class="small" href="${esc(odoo)}" target="_blank" rel="noopener" style="float:right">เปิด Odoo ›</a></h3>
+  box.innerHTML = `<h3>🚚 PO ค้าง <span class="small muted">(ยืนยันด้วยเลข PO ${fmt(need)} ${uom}${it.po_recv ? ` · ไม่นับ ${fmt(it.po_recv.qty)} ที่ทีมแจ้งว่ารับแล้ว` : ''} · กดเลข PO เพื่อคัดลอก)</span> <a class="small" href="${esc(odoo)}" target="_blank" rel="noopener" style="float:right">เปิด Odoo ›</a></h3>
     ${open.length ? `<div style="overflow-x:auto"><table class="tbl" style="width:100%"><tbody>${rowsH}</tbody></table></div>`
       : `<p class="small muted" style="margin:6px 0 0">บอทรายงานว่ามี PO ค้าง ${fmt(odooN)} ${uom} แต่ dp ไม่พบเลข PO ที่ยังรอรับของ SKU นี้ จึงไม่นับเป็น PO ค้าง (บอทยังไม่ได้ส่งหรือใบยังไม่ confirm) — ลองค้นใน Odoo › Purchase ด้วยชื่อสินค้า</p>`}
     ${gapH}${histH}`;
+  $$('#drPos .po-recv-btn').forEach(b => b.onclick = () => { const o = open.find(x => x.po === b.dataset.po); if (o) poRecvDialog(it, o); });
+  $$('#drPos .po-recv-undo').forEach(b => b.onclick = async () => { const m = S.poRecv.find(x => x.id === +b.dataset.id); if (m) { try { await poRecvUndo(it, m); } catch (e) { toast('ไม่สำเร็จ: ' + e.message, 5000); } } });
   $$('#drPos .po-copy').forEach(a => a.onclick = ev => {
     ev.preventDefault(); const po = a.dataset.po;
     const done = () => toast ? toast(`คัดลอก ${po} แล้ว — วางค้นใน Odoo ได้เลย`) : 0;
@@ -1879,7 +1981,7 @@ function renderSummary(it, r, manual) {
 </div>${hoardCallout(it, r)}${headCallout(it, r)}
     <div class="facts">
       <div class="fact"><div class="l">ใช้เฉลี่ย/เดือน</div><div class="v">${fmt(r.avg, 1)}</div><div class="s">${fmt(r.daily, 2)}/วัน · ${(r.stats?.n || 0) > 0 && r.stats.n < cfgNow.avgWindow ? `นับตั้งแต่เริ่มมีการใช้ ${r.stats.n} เดือน` : `${cfgNow.avgWindow} เดือนล่าสุด`}</div></div>
-      <div class="fact" id="drAvail"><div class="l">พร้อมใช้ (+PO)</div><div class="v">${fmt(r.available)} <span class="small muted">+${fmt(r.po)}</span></div><div class="s po-refs-t">${r.po > 0 ? poRefsHtml(it) : ''}</div><div class="s"><span title="${esc(mainLbl)} = SOH คลังหลัก (Odoo)">🏭 ${esc(mainLbl)} <b>${fmt(r.sohMain)}</b></span> · <span title="สาขา = Branch + TLH-Branch + PHM${cfgNow.includeBranch ? '' : ' — ตอนนี้ตั้งค่าไม่นับเป็นของพร้อมใช้'}">🏬 สาขา <b style="${r.sohBranch > 0 ? 'color:var(--critical)' : ''}">${fmt(r.sohBranch)}</b>${cfgNow.includeBranch ? '' : ' (ไม่นับ)'}</span><br>มูลค่า ${fmtBaht(r.value)}</div></div>
+      <div class="fact" id="drAvail"><div class="l">พร้อมใช้ (+PO)</div><div class="v">${fmt(r.available)} <span class="small muted">+${fmt(r.po)}</span></div><div class="s po-refs-t">${r.po > 0 ? poRefsHtml(it) : ''}</div>${it.po_recv ? `<div class="s" style="color:var(--blue)" title="ทีมกด 'รับของแล้ว' ในการ์ด PO ค้าง — ของเข้าคลังจริงแต่ใบรับใน Odoo ยังไม่ Done">📦 รวมของที่รับแล้วแต่ยังไม่กดใน Odoo ${fmt(it.po_recv.qty)}</div>` : ''}<div class="s"><span title="${esc(mainLbl)} = SOH คลังหลัก (Odoo)">🏭 ${esc(mainLbl)} <b>${fmt(r.sohMain)}</b></span> · <span title="สาขา = Branch + TLH-Branch + PHM${cfgNow.includeBranch ? '' : ' — ตอนนี้ตั้งค่าไม่นับเป็นของพร้อมใช้'}">🏬 สาขา <b style="${r.sohBranch > 0 ? 'color:var(--critical)' : ''}">${fmt(r.sohBranch)}</b>${cfgNow.includeBranch ? '' : ' (ไม่นับ)'}</span><br>มูลค่า ${fmtBaht(r.value)}</div></div>
       <div class="fact"><div class="l">เหลือใช้</div><div class="v">${r.covDays === null ? '∞' : fmt(r.covDays) + ' วัน'}</div><div class="s">≈ ${fmt(r.covMonths, 1)} เดือน · หมด ${fmtDate(r.runOut)}</div></div>
       <div class="fact"><div class="l">ควรสั่งภายใน</div><div class="v">${r.ovr ? '–' : r.daysToROP === null ? '–' : r.daysToROP <= 0 ? 'วันนี้!' : fmt(r.daysToROP) + ' วัน'}</div><div class="s">${r.ovr ? 'ทีมยกเว้นด้วยหมายเหตุ' : fmtDate(r.orderBy)}</div></div>
       <div class="fact"><div class="l">ROP (จุดสั่ง)</div><div class="v">${fmt(r.rop)}</div><div class="s">= ${fmt(r.daily, 2)} × LT ${r.lt}${ltBufTxt(r)} + SS ${fmt(r.safety)}</div><div class="s" id="drRopGap">${ropGapHtml(r)}</div></div>
@@ -2061,7 +2163,7 @@ function drawChart(it, r) {
   const showA = mode !== 'fc' && mtdOk, showF = mode !== 'actual' && fcOk;
   const sw = $('#drCurSw');
   if (sw) {
-    sw.innerHTML = curYM ? ['actual:Actual ถึงวันนี้', 'fc:Forecast เต็มเดือน', 'both:ทั้งคู่'].map(x => { const [k, l] = x.split(':'); return `<button type="button" class="btn btn-sm${mode === k ? ' btn-primary' : ''}" data-curm="${k}" style="padding:1px 8px">${l}</button>`; }).join(' ') : '';
+    sw.innerHTML = curYM ? ['actual:ใช้ไปแล้วถึงวันนี้', 'fc:Forecast เต็มเดือน', 'both:ทั้งคู่'].map(x => { const [k, l] = x.split(':'); return `<button type="button" class="btn btn-sm${mode === k ? ' btn-primary' : ''}" data-curm="${k}" style="padding:1px 8px">${l}</button>`; }).join(' ') : '';
     sw.querySelectorAll('[data-curm]').forEach(b => b.onclick = () => { try { localStorage.setItem('dp-cur-mode', b.dataset.curm); } catch { } drawChart(it, r); });
   }
   if (curYM && !MTD.has(key)) {          // ยังไม่เคยโหลด MTD ของ SKU นี้ → โหลดแล้ววาดใหม่ (ครั้งเดียว)
@@ -2072,10 +2174,20 @@ function drawChart(it, r) {
   const allLabels = curYM ? [...labels, fmtYM(curYM) + ' ◔'] : labels;
   const n = labels.length, pad = v => [...it.u.map(() => null), v];
   const ds = [
-    { type: 'bar', label: 'ใช้จริง', data: curYM ? [...it.u, null] : it.u, backgroundColor: [...it.u.map((_, i) => i >= winStart ? '#2eaeca' : '#c9ecf4'), '#2eaeca'], borderRadius: 4, borderSkipped: false, barPercentage: .65, grouped: false, order: 2 },
+    { type: 'bar', label: 'ใช้จริง (เดือนที่ปิดแล้ว)', data: curYM ? [...it.u, null] : it.u, backgroundColor: [...it.u.map((_, i) => i >= winStart ? '#2eaeca' : '#c9ecf4'), '#2eaeca'], borderRadius: 4, borderSkipped: false, barPercentage: .65, grouped: false, order: 2 },
   ];
-  if (showA) ds.push({ type: 'bar', label: `Actual ถึง ${fmtDate(mtd.asof)}`, data: pad(mtd.qty), backgroundColor: '#155f70', borderRadius: 4, borderSkipped: false, barPercentage: showF ? .3 : .65, grouped: false, order: 0 });
+  if (showA) ds.push({ type: 'bar', label: `เดือนนี้ใช้ไปแล้ว ถึง ${fmtDate(mtd.asof)}`, data: pad(mtd.qty), backgroundColor: '#155f70', borderRadius: 4, borderSkipped: false, barPercentage: showF ? .3 : .65, grouped: false, order: 0 });
   if (showF) ds.push({ type: 'bar', label: `Forecast เต็มเดือน (${fmt(it.fc_next, 1)})`, data: pad(it.fc_next), backgroundColor: 'rgba(240,123,79,.55)', borderColor: '#f07b4f', borderWidth: 1.5, borderRadius: 4, borderSkipped: false, barPercentage: .65, grouped: false, order: 1 });
+  // 📅 26 ต.ค. 2569: เดือนถัดไป (fc_next2) ต่อท้ายเมื่อดูแบบ Forecast/ทั้งคู่ — แท่งเส้นประ = ดูล่วงหน้า ไม่เข้าสูตร
+  if (curYM && mode !== 'actual' && fc2Ok(it)) {
+    let y = +curYM.slice(0, 4), m = +curYM.slice(5, 7) + 1; if (m > 12) { m = 1; y++; }
+    const ym2 = `${y}-${String(m).padStart(2, '0')}`;
+    if (String(it.fc_month2).slice(0, 7) === ym2) {
+      allLabels.push(fmtYM(ym2) + ' ⟶');
+      for (const d of ds) { d.data = [...d.data, null]; if (Array.isArray(d.backgroundColor)) d.backgroundColor = [...d.backgroundColor, '#2eaeca']; }
+      ds.push({ type: 'bar', label: `Forecast ${fmtYM(ym2)} (${fmt(it.fc_next2, 1)})`, data: [...allLabels.slice(0, -1).map(() => null), it.fc_next2], backgroundColor: 'rgba(240,123,79,.22)', borderColor: '#f07b4f', borderWidth: 1.5, borderDash: [4, 3], borderRadius: 4, borderSkipped: false, barPercentage: .65, grouped: false, order: 1 });
+    }
+  }
   ds.push({ type: 'line', label: `AVG ${fmt(r.avg, 1)}`, data: allLabels.map(() => r.avg), borderColor: '#f07b4f', borderWidth: 2, pointRadius: 0, borderDash: [6, 4] });
   S.charts.dr = new Chart(ctx, {
     data: { labels: allLabels, datasets: ds },
@@ -4528,11 +4640,11 @@ function bindBtImport(body, el) {
    ========================================================================== */
 const ROP_METHODS = [
   { k: 'rule', label: 'กฎเดิมของ dp', note: 'เผื่อ 30 วันตายตัว', color: '#8fa4aa',
-    cfg: () => ({ safetyMethod: 'days', classPolicy: false, buyPolicy: 'auto' }) },
+    cfg: () => ({ safetyMethod: 'days', classPolicy: false, buyPolicy: 'auto', skuChampion: false }) },
   { k: 'stat', label: 'สถิติ (95%)', note: 'z × ส่วนเบี่ยงเบน × √LT', color: '#f2b31c',
-    cfg: () => ({ safetyMethod: 'stat', serviceLevel: 0.95, classPolicy: false, buyPolicy: 'auto' }) },
+    cfg: () => ({ safetyMethod: 'stat', serviceLevel: 0.95, classPolicy: false, buyPolicy: 'auto', skuChampion: false }) },
   { k: 'ai', label: 'AI', note: 'ค่าพยากรณ์ + ตัวคูณ conformal', color: '#0d92b4',
-    cfg: () => ({ useForecast: true, useForecastSafety: true, classPolicy: false, buyPolicy: 'auto' }) },
+    cfg: () => ({ useForecast: true, useForecastSafety: true, classPolicy: false, buyPolicy: 'auto', skuChampion: false }) },
 ];
 /** ROP ทั้ง 3 วิธีของ SKU เดียว — ทุกตัวมาจาก evaluate() ห้ามคิดเอง */
 function ropVariants(x) {
@@ -6612,6 +6724,7 @@ async function renderChase(el) {
     if (!x || !(x.r.po > 0) || x.it.active === 'INACTIVE' || !(x.r.avg > 0)) continue;   // เฉพาะของที่มีการใช้จริง (ตัดค่าบริการ/ซอฟต์แวร์ที่ PO ค้างถาวร)
     if (mtoHide() && isMto(x.it)) continue;
     if (exHide() && isEx(x.it)) continue;
+    if (poRecvMark(x.it, o.po)) continue;   // 📦 ทีมแจ้งรับของแล้ว → ไม่ต้องตาม
     seen.add(x);
     const k = dd(o.date_planned);
     const runOutD = x.r.runOut ? Math.round((new Date(x.r.runOut) - base) / 86400000) : null;
@@ -7181,6 +7294,8 @@ function viewSettings(el) {
       <label><span>สินค้าทดแทน: ให้สี/Status จากผลรวมกลุ่ม</span><select name="poolSubs">${opt(true, g.poolSubs, 'ใช่ (รวม Σ การใช้ vs Σ สต็อกของกลุ่ม)')}${opt(false, g.poolSubs, 'ไม่ (ดูทีละ SKU)')}</select></label>
       <label><span>ใช้ PO ค้างส่งในการให้สี</span><select name="includePO">${opt(false, g.includePO, 'ไม่ (ให้สีจากของในมือ)')}${opt(true, g.includePO, 'ใช่ (นับ PO เป็นของแล้ว)')}</select></label>
       <label><span>หักของใกล้หมดอายุออกจากคงเหลือ</span><select name="subtractExpiring">${opt(false, g.subtractExpiring, 'ไม่')}${opt(true, g.subtractExpiring, 'ใช่')}</select></label>
+      <label class="full" style="border-top:1px solid var(--grid);padding-top:10px;margin-top:4px"><span><b>🏆 สลับราย SKU ตามคะแนน (AI / สูตรเดิม / เท่าเดือนก่อน)</b> <span class="small muted">(SKU ที่สูตรเดิมหรือเดาเท่าเดือนก่อนชนะ AI ขาด ≥ 10 จุดใน 3 เดือนล่าสุดของกระดานคะแนน 🏆 → ใช้ตัวที่ชนะคำนวณจริง)</span></span>
+        <select name="skuChampion">${opt(true, g.skuChampion ?? true, 'ใช้ (แนะนำ)')}${opt(false, g.skuChampion ?? true, 'ไม่ใช้ — ใช้ AI ตาม Class อย่างเดียว')}</select></label>
       <label class="full" style="border-top:1px solid var(--grid);padding-top:10px;margin-top:4px"><span><b>🔺 ความเข้มของการเตือน (วิกฤต / ระวัง / เฝ้าดู)</b> <span class="small muted">(สาขาเพิ่ม → มองแง่ร้ายขึ้น · เลื่อนเส้นแบ่งสีขึ้น ไม่เปลี่ยน ROP/จำนวนเติม)</span></span>
         <select name="alertShift">${[[0, 'ปกติ — เกณฑ์เดิม'], [0.5, 'เข้มขึ้นครึ่งขั้น'], [1, 'เข้มขึ้น 1 ขั้น — ระวังเดิม = วิกฤต · เฝ้าดูเดิม = ระวัง (แนะนำ)'], [2, 'เข้มมาก 2 ขั้น — เฝ้าดูเดิม = วิกฤต (สั่งเติมให้พ้นเส้นระวัง)']].map(([v, l]) => opt(v, g.alertShift ?? 1, l)).join('')}</select></label>
       <label class="full"><span><b>⏱️ เผื่อ Lead time (%)</b> <span class="small muted">(คิดเหมือนของมาช้ากว่าที่ตั้ง เช่น 30% → LT 12 วันใช้วางแผนเป็น 16 วัน · มีผลกับสี ROP และจำนวนแนะนำสั่ง · วันของเข้า/วันที่ใน PR ยังใช้ LT จริง · 0 = ปิด)</span></span><input type="number" min="0" max="200" step="5" name="ltBuffer" value="${g.ltBuffer ?? 30}"></label>

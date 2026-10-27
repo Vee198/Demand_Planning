@@ -36,6 +36,13 @@ def post(opener, url, path, payload):
                              "   ให้เช็คว่าในไฟล์มีบรรทัด  UA = \"DP-Forecast/1.0 ...\"  อยู่")
         raise SystemExit(f"❌ {path} ตอบ {e.code}: {body[:300]}")
 
+def _f(v):
+    try:
+        x = float(v)
+        return None if x != x else x          # NaN → None
+    except (TypeError, ValueError):
+        return None
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--url', default=os.environ.get('DP_URL', DEFAULT_URL))
@@ -50,6 +57,7 @@ def main():
     row_co = []
     csv_companies = set()
     csv_months = set()
+    csv_months2 = set()
     with open(a.csv, encoding='utf-8-sig') as f:
         for r in csv.DictReader(f):
             code = (r.get('code') or '').strip()
@@ -65,7 +73,11 @@ def main():
                          'fc_next': float(fc) if fc not in (None, '') else None,
                          'fc_mult': float(r['safety_multiplier']) if r.get('safety_multiplier') else None,
                          'abc': r.get('abc') or None,
-                         'seg': r.get('seg') or None})
+                         'seg': r.get('seg') or None,
+                         # 26 ต.ค. 2569: เดือนที่ 2 (forecast.py · horizon2.py) — ไม่มีคอลัมน์ = None (ไฟล์เก่า)
+                         'fc_next2': _f(r.get('forecast_month2'))})
+            if r.get('month2'):
+                csv_months2.add(r['month2'].strip()[:7])
     if not rows:
         raise SystemExit(f"❌ ไม่พบข้อมูลใน {a.csv}")
 
@@ -114,7 +126,9 @@ def main():
         t = date.today()
         a.month = f"{t.year + (t.month == 12):04d}-{(t.month % 12) + 1:02d}"
 
-    print(f"อ่าน {len(rows):,} SKU จาก {a.csv} · บริษัท {a.company} · เดือนพยากรณ์ {a.month}")
+    month2 = csv_months2.pop() if len(csv_months2) == 1 else ''
+    n2 = sum(1 for r in rows if r.get('fc_next2') is not None)
+    print(f"อ่าน {len(rows):,} SKU จาก {a.csv} · บริษัท {a.company} · เดือนพยากรณ์ {a.month}" + (f" · เดือนที่ 2 {month2} ({n2:,} SKU)" if month2 else ""))
     if a.dry:
         print(json.dumps(rows[:3], ensure_ascii=False, indent=2)); return
     if not a.pin:
@@ -132,7 +146,7 @@ def main():
         part = rows[i:i+CHUNK]
         last = i + CHUNK >= len(rows)
         r = post(opener, a.url, '/api/import/forecast', {
-            'company': a.company, 'month': a.month, 'rows': part,
+            'company': a.company, 'month': a.month, 'month2': month2, 'rows': part,
             'replace': i == 0, 'final': last,
             'totals': {'rows': len(rows)}, 'note': 'DP-Forecast · push_to_dp.py'})
         sent += r.get('rowsUpdated', 0)

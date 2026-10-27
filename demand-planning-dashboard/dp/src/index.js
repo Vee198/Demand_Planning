@@ -1442,6 +1442,81 @@ async function ensureOpenPoTables(env) {
   ]);
   _openPoReady = true;
 }
+// ============================================================
+// 📦 PO รับของเข้าคลังแล้ว แต่ยังไม่กดรับใน Odoo (27 ต.ค. 2569) — เจ้าของขอ "ปุ่มกดว่า PO นี้รับมาแล้ว จะได้วางแผนถูก"
+//   ปัญหา: ของเข้าคลังจริงแล้ว แต่คนไม่กด Receive ใน Odoo → PO ค้างตลอด + SOH ใน Odoo ไม่เพิ่ม → dp เห็น "ของขาด + มี PO รอ" ผิดจากความจริง
+//   วิธี: ทีมกดทำเครื่องหมายต่อ "PO × SKU" (ระบุจำนวน/วันที่รับ/ผู้กด) → client ย้ายจำนวนนั้นจาก PO ค้าง ไปเป็นสต็อก "ก่อน" เข้า evaluate()
+//        (ไม่แตะสูตร · กฎข้อ 1) · ไม่แก้อะไรใน Odoo · ยกเลิกได้ · เมื่อบอทส่ง open-pos รอบถัดไปแล้ว PO นั้นหลุดจากรายการค้าง (Odoo รับแล้วจริง) → เครื่องหมายหมดอายุเอง
+//   ไม่ลบประวัติ: แถวที่ resolved_at มีค่า = เก็บไว้เป็น log (ใครกด · วันไหน · หายเพราะอะไร)
+let _poRecvReady = false;
+async function ensurePoRecvTable(env) {
+  if (_poRecvReady) return;
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS po_received (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, company TEXT NOT NULL, po TEXT NOT NULL, code TEXT, inv_id TEXT, qty REAL NOT NULL,
+      received_date TEXT, note TEXT, author TEXT, team TEXT, marked_at TEXT NOT NULL, resolved_at TEXT, resolved_why TEXT)`),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_porecv_co ON po_received(company, resolved_at)'),
+  ]);
+  _poRecvReady = true;
+}
+app.get('/api/po-received', async c => {
+  await ensurePoRecvTable(c.env);
+  const company = c.req.query('company') || '', hist = c.req.query('history') === '1';
+  const rows = (await c.env.DB.prepare(`SELECT id, company, po, code, inv_id, qty, received_date, note, author, team, marked_at, resolved_at, resolved_why FROM po_received
+    WHERE (? = '' OR company = ?) ${hist ? '' : 'AND resolved_at IS NULL'} ORDER BY id DESC LIMIT ${hist ? 300 : 2000}`).bind(company, company).all()).results || [];
+  return c.json(rows);
+});
+app.post('/api/po-received', requirePlanner, async c => {
+  await ensurePoRecvTable(c.env); await ensureOpenPoTables(c.env);
+  const b = await c.req.json().catch(() => ({}));
+  const company = String(b.company || '').trim(), po = String(b.po || '').trim();
+  const code = String(b.code || '').trim(), inv = String(b.inv_id || '').trim();
+  let qty = +b.qty;
+  if (!company || !po || !(code || inv)) return c.json({ error: 'ระบุ PO / SKU ไม่ครบ' }, 400);
+  if (!(qty > 0)) return c.json({ error: 'จำนวนที่รับต้องมากกว่า 0' }, 400);
+  const settings = await getSettings(c.env);
+  const authors = (settings.global && Array.isArray(settings.global.noteAuthors) && settings.global.noteAuthors.length) ? settings.global.noteAuthors : DEFAULT_SETTINGS.noteAuthors;
+  const author = String(b.author || '').trim();
+  if (!authors.includes(author)) return c.json({ error: `เลือกชื่อผู้กดก่อน (${authors.join(' / ')})` }, 400);
+  // ถ้าบอทส่ง PO ค้างรายบรรทัดมาแล้ว → ต้องมี PO×SKU นี้ค้างอยู่จริง และจำนวนห้ามเกินยอดค้าง
+  const hasBot = await c.env.DB.prepare('SELECT 1 AS x FROM open_po_meta WHERE company = ?').bind(company).first();
+  if (hasBot) {
+    const ln = await c.env.DB.prepare(`SELECT SUM(qty) AS q FROM open_po_lines WHERE company = ? AND po = ? AND qty > 0 AND ((code != '' AND code = ?) OR (inv_id != '' AND inv_id = ?))`).bind(company, po, code, inv).first();
+    if (!ln || !(+ln.q > 0)) return c.json({ error: `PO ${po} ไม่มีค้างรับของ SKU นี้ในข้อมูลล่าสุด (อาจรับใน Odoo ไปแล้ว)` }, 400);
+    qty = Math.min(qty, +ln.q);
+  }
+  const rd = /^\d{4}-\d{2}-\d{2}$/.test(String(b.received_date || '')) ? String(b.received_date) : null;
+  const note = String(b.note || '').trim().slice(0, 500) || null;
+  const team = c.get('session').team, ts = nowISO();
+  const prev = await c.env.DB.prepare(`SELECT id FROM po_received WHERE company = ? AND po = ? AND resolved_at IS NULL AND COALESCE(code,'') = ? AND COALESCE(inv_id,'') = ?`).bind(company, po, code, inv).first();
+  if (prev) await c.env.DB.prepare('UPDATE po_received SET qty = ?, received_date = ?, note = ?, author = ?, team = ?, marked_at = ? WHERE id = ?').bind(qty, rd, note, author, team, ts, prev.id).run();
+  else await c.env.DB.prepare('INSERT INTO po_received (company, po, code, inv_id, qty, received_date, note, author, team, marked_at) VALUES (?,?,?,?,?,?,?,?,?,?)').bind(company, po, code, inv, qty, rd, note, author, team, ts).run();
+  await log(c.env, c, team, 'PO_RECEIVED', `${company}/${po}/${code || inv}`, { author, qty, received_date: rd, note, update: !!prev });
+  return c.json({ ok: true, qty });
+});
+app.delete('/api/po-received/:id', requirePlanner, async c => {
+  await ensurePoRecvTable(c.env);
+  const id = +c.req.param('id'), ts = nowISO(), team = c.get('session').team;
+  const row = await c.env.DB.prepare('SELECT company, po, code, inv_id, qty FROM po_received WHERE id = ? AND resolved_at IS NULL').bind(id).first();
+  if (!row) return c.json({ error: 'ไม่พบรายการ (อาจถูกยกเลิก/หมดอายุไปแล้ว)' }, 404);
+  const author = String(c.req.query('author') || '').slice(0, 60);
+  await c.env.DB.prepare('UPDATE po_received SET resolved_at = ?, resolved_why = ? WHERE id = ?').bind(ts, `ยกเลิกโดย ${author || team}`, id).run();
+  await log(c.env, c, team, 'PO_RECEIVED_UNDO', `${row.company}/${row.po}/${row.code || row.inv_id}`, { author, qty: row.qty });
+  return c.json({ ok: true });
+});
+// เรียกท้าย /api/import/open-pos: เครื่องหมายที่ PO หลุดจากรายการค้างแล้ว = Odoo รับจริงแล้ว → ปิดเอง (กันนับของซ้ำกับ SOH ที่เพิ่มขึ้นจริง) · ค้างน้อยลง → ลดจำนวนตาม
+async function resolvePoReceived(env, company, rows, ts) {
+  try {
+    await ensurePoRecvTable(env);
+    const act = (await env.DB.prepare('SELECT id, po, code, inv_id, qty FROM po_received WHERE company = ? AND resolved_at IS NULL').bind(company).all()).results || [];
+    for (const a of act) {
+      const ln = rows.filter(r => String(r.po || '') === a.po && ((a.code && String(r.code || '').trim() === a.code) || (a.inv_id && String(r.inv_id || '').trim() === a.inv_id)));
+      const q = ln.reduce((t, r) => t + (+r.qty || 0), 0);
+      if (!(q > 0)) await env.DB.prepare('UPDATE po_received SET resolved_at = ?, resolved_why = ? WHERE id = ?').bind(ts, 'Odoo รับแล้ว (PO หลุดจากรายการค้าง)', a.id).run();
+      else if (a.qty > q) await env.DB.prepare('UPDATE po_received SET qty = ? WHERE id = ?').bind(q, a.id).run();
+    }
+  } catch (e) { console.error('resolvePoReceived', e); }
+}
 // POST /api/import/open-pos — บอทส่ง "PO ค้างรับ" รายบรรทัด (ใบรับยังไม่ Done) · body {company, rows:[{po,partner,code,inv_id,product,qty,qty_ordered,qty_received,order_date,eta}], replace}
 //   replace = แทนที่ทั้งชุดของบริษัทนั้น (ส่งแถวว่างได้ = ไม่มี PO ค้าง) · ตรรกะเดียวกับหน้า "PO ที่ยังค้างรับ" ของบอท → ตัวเลขตรงกับ Odoo
 app.post('/api/import/open-pos', requirePlanner, async c => {
@@ -1457,6 +1532,7 @@ app.post('/api/import/open-pos', requirePlanner, async c => {
     await c.env.DB.batch(rows.slice(i, i + 60).map(r => ins.bind(company, r.po || null, r.partner || null, String(r.code || '').trim(), String(r.inv_id || '').trim(),
       r.product || null, num(r.qty), num(r.qty_ordered), num(r.qty_received), r.order_date ? String(r.order_date).slice(0, 10) : null, r.eta ? String(r.eta).slice(0, 10) : null, ts)));
   }
+  if (body.replace !== false) await resolvePoReceived(c.env, company, rows, ts);   // 📦 27 ต.ค. 2569
   const team = c.get('session').team;
   await c.env.DB.prepare('INSERT INTO open_po_meta (company, ts, rows, team) VALUES (?,?,?,?) ON CONFLICT(company) DO UPDATE SET ts = excluded.ts, rows = excluded.rows, team = excluded.team').bind(company, ts, rows.length, team).run();
   await log(c.env, c, team, 'IMPORT', 'odoo-open-pos', { company, rows: rows.length, note: body.note });
@@ -1542,6 +1618,8 @@ app.post('/api/prices/query', async c => {
 //   fc_abc  = ชั้น ABC ตามมูลค่าการใช้ · fc_seg = กลุ่มรูปแบบการใช้ (Syntetos–Boylan) · fc_ts = เวลาที่คำนวณ
 // คอลัมน์ที่เพิ่มทีหลัง — สร้างเองด้วย ALTER TABLE ไม่ต้องรัน migration (ดู ensureLotsTable เป็นต้นแบบ)
 const FC_COLS = [['fc_next','REAL'],['fc_mult','REAL'],['fc_abc','TEXT'],['fc_seg','TEXT'],['fc_ts','TEXT'],['fc_month','TEXT'],
+  // 📅 พยากรณ์เดือนที่ 2 (26 ต.ค. 2569 · ml/horizon2.py) — ดูล่วงหน้าเท่านั้น ไม่เข้าสูตร ROP/สั่งซื้อ
+  ['fc_next2','REAL'],['fc_month2','TEXT'],
   // ขนาดบรรจุ / หน่วยสั่งซื้อ (18 ก.ย. 2569) — ระบบนับเป็น UoM แต่จัดซื้อสั่งเป็นขวด/กล่อง/แพ็ค
   ['pack_qty','REAL'],['pack_label','TEXT'],
   // การเบิกรายสาขา (21 ก.ย. 2569) — {"CLP-CNI":[12 เดือน], …} จาก Odoo · ไม่ส่งออกทาง /api/items (ก้อนใหญ่) ดู /api/branches
@@ -1616,12 +1694,13 @@ app.post('/api/import/forecast', requirePlanner, async c => {
   const ts = nowISO();
   const month = String(body.month || '').slice(0, 7) || nextMonth();
   // ก้อนแรกล้างค่าเก่าของบริษัทนี้ทิ้งก่อน — SKU ที่โมเดลไม่ส่งมารอบนี้ต้องไม่ค้างค่าเดือนที่แล้วไว้หลอกตา
-  if (body.replace) await c.env.DB.prepare('UPDATE items SET fc_next = NULL, fc_mult = NULL, fc_abc = NULL, fc_seg = NULL, fc_ts = NULL, fc_month = NULL WHERE company = ?').bind(company).run();
+  if (body.replace) await c.env.DB.prepare('UPDATE items SET fc_next = NULL, fc_mult = NULL, fc_abc = NULL, fc_seg = NULL, fc_ts = NULL, fc_month = NULL, fc_next2 = NULL, fc_month2 = NULL WHERE company = ?').bind(company).run();
   const num = v => (v === undefined || v === null || v === '' || isNaN(v)) ? null : +v;
-  const stmt = c.env.DB.prepare('UPDATE items SET fc_next = ?, fc_mult = ?, fc_abc = ?, fc_seg = ?, fc_ts = ?, fc_month = ? WHERE company = ? AND code = ?');
+  const month2 = String(body.month2 || '').slice(0, 7) || null;   // 📅 เดือนที่ 2 (ไฟล์เก่าไม่มี = null)
+  const stmt = c.env.DB.prepare('UPDATE items SET fc_next = ?, fc_mult = ?, fc_abc = ?, fc_seg = ?, fc_ts = ?, fc_month = ?, fc_next2 = ?, fc_month2 = ? WHERE company = ? AND code = ?');
   let touched = 0;
   for (let i = 0; i < rows.length; i += 80) {
-    const batch = rows.slice(i, i + 80).map(r => stmt.bind(num(r.fc_next), num(r.fc_mult), r.abc || null, r.seg || null, ts, month, company, String(r.code || '').trim()));
+    const batch = rows.slice(i, i + 80).map(r => stmt.bind(num(r.fc_next), num(r.fc_mult), r.abc || null, r.seg || null, ts, month, month2 ? num(r.fc_next2) : null, month2 && num(r.fc_next2) !== null ? month2 : null, company, String(r.code || '').trim()));
     const res = await c.env.DB.batch(batch);
     touched += res.reduce((s, r) => s + (r.meta?.changes || 0), 0);
   }
