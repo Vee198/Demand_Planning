@@ -13,6 +13,16 @@ export const DEFAULT_SETTINGS = {
   safetyDays: 30,           // safety stock expressed as days of demand (when safetyMethod = days)
   serviceLevel: 0.95,       // used when safetyMethod = stat
   reviewDays: 30,           // review period / ordering cycle (days) → order-up-to level
+  // ⏱️ รอบสั่งซื้อสองความเร็ว (2 พ.ย. 2569) — ความไม่แน่นอนที่ต้องเผื่อ ∝ √(LT + รอบสั่ง)
+  //   สั่งถี่ขึ้นเฉพาะของสำคัญ = ลดเงินจมโดย **ไม่ลด safety stock** (ระดับบริการไม่ตก) — วัดจากข้อมูลจริง 2 พ.ย. 2569:
+  //   A+Vital 30→14 วัน · B 30→21 · C คง 30 → เงินจม 75.4 → 60.1 ลบ. (−20%) บนฐาน 766 SKU ที่มีต้นทุน
+  //   ค่าพวกนี้ **ไม่ได้เข้าสูตร evaluate() เอง** — หน้า "ตั้งค่า" ใช้มันเขียน `reviewDays` ราย SKU ลง sku_settings
+  reviewTiers: { A: 14, B: 21, C: 30 },
+  // 🏷️ VED (Vital / Essential / Desirable) — ความสำคัญเชิงบริการ ไม่ใช่มูลค่า
+  //   ABC บอกว่า "ของแพงไหม" แต่ไม่บอกว่า "ขาดแล้วเจ็บแค่ไหน" — MPT 1.5/6 mm เป็นชั้น C ตามมูลค่า แต่ขาดแล้วเครื่องไม่เดิน
+  //   ใช้ 2 ที่: (1) จัดกลุ่มรอบสั่ง (V → กลุ่มเดียวกับ A) (2) ml/equilibrium อ่านไปตั้งต้นทุนการขาด k ตามช่อง ABC×VED
+  //   **ไม่เข้าสูตร evaluate()** — เป็นข้อมูลกำกับที่ทีมตั้งเอง (ราย SKU ที่การ์ด "ปรับค่าเฉพาะ SKU")
+  ved: null,                // null | 'V' | 'E' | 'D'
   maxMonths: 6,             // above this coverage = overstock (blue)
   noteAuthors: ['Vee', 'Hongta', 'Reen', 'Adinan'],   // 📝 รายชื่อผู้ใส่หมายเหตุทีม (2 ต.ค. 2569) — แก้ได้ที่หน้า ตั้งค่า
   includeBranch: true,      // count branch / clinic stock as available
@@ -50,6 +60,14 @@ export const DEFAULT_SETTINGS = {
   //   เลื่อนเส้นแบ่งสีไปตามบันได [LT, LT+safety, LT+safety+รอบสั่ง, +รอบสั่ง, +รอบสั่ง] (Min/Max: [½Min, Min, กลาง Min–Max, Max, Max+½ช่วง])
   //   ไม่เปลี่ยน ROP/Max/จำนวนเติม — แค่เตือนเร็วขึ้น (Min/Max: เริ่มแนะนำสั่งตั้งแต่ต่ำกว่าเส้น "ระวัง" ใหม่)
   alertShift: 1,
+  // 🔻 เส้นสัดส่วนวิกฤต (3 พ.ย. 2569 · เจ้าของ: "เอาพวกที่สัดส่วน Ratio ต่ำกว่า 0.85 เข้าขั้นวิกฤตด้วย")
+  //   สัดส่วน = คงเหลือ ÷ **เกณฑ์ระวัง** (ตัวเลขเดียวกับที่โชว์ในการ์ดสถานะ เช่น 34 ÷ 51 = 0.67)
+  //   ของที่เขียว/เฝ้าดูมีสัดส่วน ≥ 1 เสมอ (ตามนิยามของแถบสี) → กฎนี้จึงกระทบเฉพาะของที่เป็น "ระวัง" อยู่แล้ว
+  //   = ซอยแถบ "ระวัง" ออกเป็น 2 ส่วน ท่อนล่าง (ใกล้วิกฤตจริง) เลื่อนขึ้นเป็นวิกฤต
+  //   Min/Max เทียบเป็น **จำนวนชิ้น** กับเส้นระวัง (orangeQ) — ซึ่งเมื่อ alertShift > 0 จะอยู่ระหว่าง Min กับ Max
+  //   ไม่ใช่ Min ตรง ๆ (ตรวจแล้ว: Min 30 · Max 60 · alertShift 1 → เส้นระวัง 45) **ห้ามเขียนข้อความว่า "÷ Min"**
+  //   0 = ปิดกฎนี้ · ใช้คู่กับ alertShift ได้ (alertShift ขยับเส้น · critRatio ซอยแถบ)
+  critRatio: 0.85,
   // ⏱️ เผื่อ Lead time (24 ต.ค. 2569 · เจ้าของเลือก "เพิ่ม Lead time 30%" — คิดเหมือนของมาช้ากว่าที่ตั้ง)
   //   LT ที่ใช้วางแผน = ceil(LT จริง × (1 + ltBuffer/100)) เช่น 12 → 16 วัน · มีผลกับสี + ROP + orderUpTo + Min/Max
   //   r.lt = LT วางแผน (ตัวที่อยู่ในสูตร) · r.ltBase = LT จริง (ใช้คำนวณวันของเข้า/วันที่ต้องการใน PR/สถิติผู้ขาย)
@@ -319,16 +337,20 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
   const yellowDays = mm ? orangeDays : step(dayLad, 2 + shift);
   const basisDays = cfg.includePO ? covDaysPO : covDays;
 
+  // 🔻 เส้นสัดส่วนวิกฤต — เหลือน้อยกว่า critRatio เท่าของ "เกณฑ์ระวัง" = วิกฤตเลย (ดู DEFAULT_SETTINGS.critRatio)
+  const cr = Math.max(0, Math.min(1, num(cfg.critRatio)));
   function levelOf(days) {
     if (avg <= 0) return 'grey';
     if (mm) {   // เทียบเป็นจำนวนชิ้นกับ Min/Max ตรงๆ (ไม่ใช่วัน) · เกิน = เกิน Max และเกิน maxMonths เดือน
       const q = days * daily;
       if (rop > 0 && q < redQ) return 'red';
+      if (cr > 0 && rop > 0 && orangeQ > 0 && q < orangeQ * cr) return 'red';   // ★ สัดส่วนต่อเส้นระวัง (ชิ้น)
       if (rop > 0 && q < orangeQ) return 'orange';
       if (q > Math.max(orderUpTo, 1) && days > num(cfg.maxMonths) * 30) return 'blue';
       return 'green';
     }
     if (days < redDays) return 'red';
+    if (cr > 0 && orangeDays > 0 && days < orangeDays * cr) return 'red';       // ★ สัดส่วนต่อเกณฑ์ระวัง
     if (days < orangeDays) return 'orange';
     if (days < yellowDays) return 'yellow';
     if (days > num(cfg.maxMonths) * 30) return 'blue';
@@ -336,6 +358,15 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
   }
   const level = levelOf(basisDays);
   const levelPO = levelOf(covDaysPO);
+  // ตัวเลขที่ใช้ตัดสินเส้นสัดส่วน — ส่งออกไปให้หน้าจออธิบายได้ว่า "แดงเพราะอะไร" (กฎข้อ 1: หน้าจอห้ามคิดเอง)
+  //   critUnit = 'qty' สำหรับ Min/Max (เทียบชิ้นกับ Min) · 'days' สำหรับสูตรปกติ (เทียบวันกับเกณฑ์ระวัง)
+  //   critByRatio = แดงเพราะกฎสัดส่วน (ไม่ใช่เพราะต่ำกว่าเกณฑ์วิกฤตเดิมอยู่แล้ว) → ข้อความต้องบอกคนละแบบ
+  const critUnit = mm ? 'qty' : 'days';
+  const critBase = mm ? orangeQ : orangeDays;
+  const critNow = mm ? basisDays * daily : basisDays;
+  const critRatioVal = critBase > 0 ? critNow / critBase : null;
+  const hardRed = mm ? (rop > 0 && critNow < redQ) : (basisDays < redDays);
+  const critByRatio = level === 'red' && !hardRed && cr > 0 && critRatioVal !== null && critRatioVal < cr;
 
   // suggested quantities
   let suggestQty = 0, minToGreen = 0, capped = false;
@@ -405,6 +436,8 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
     safety: round(safety, 1), safetyDays: round(safetyDaysEff, 0), rop: round(rop, 1), ropDays: round(ropDays, 0),
     orderUpTo: round(orderUpTo, 1), redDays, orangeDays: round(orangeDays, 0), yellowDays: round(yellowDays, 0),
     level, levelPO, status, sheetNorm, mismatch: !!mismatch,
+    critRatio: cr, critUnit, critBase: round(critBase, 1), critNow: round(critNow, 1),
+    ratio: critRatioVal === null ? null : round(critRatioVal, 2), critByRatio,
     suggestQty, minToGreen: Math.ceil(minToGreen), capped,
     runOut: runOut ? runOut.toISOString().slice(0, 10) : null,
     orderBy: orderBy ? orderBy.toISOString().slice(0, 10) : null,
