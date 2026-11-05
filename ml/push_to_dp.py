@@ -75,7 +75,9 @@ def main():
                          'abc': r.get('abc') or None,
                          'seg': r.get('seg') or None,
                          # 26 ต.ค. 2569: เดือนที่ 2 (forecast.py · horizon2.py) — ไม่มีคอลัมน์ = None (ไฟล์เก่า)
-                         'fc_next2': _f(r.get('forecast_month2'))})
+                         'fc_next2': _f(r.get('forecast_month2')),
+                         # 2 พ.ย. 2569: จุดดุลยภาพ (equilibrium_run.py เติมคอลัมน์ eq_json) — ไม่มีคอลัมน์/ว่าง = None
+                         'eq': (json.loads(r['eq_json']) if (r.get('eq_json') or '').strip().startswith('{') else None)})
             if r.get('month2'):
                 csv_months2.add(r['month2'].strip()[:7])
     if not rows:

@@ -746,6 +746,43 @@ app.get('/api/items/:company/:whs/:code/logs', async c => {
   const rows = (await c.env.DB.prepare('SELECT ts, team, action, detail FROM activity_log WHERE target = ? ORDER BY id DESC LIMIT 50').bind(target).all()).results || [];
   return c.json(rows);
 });
+// ⏱️🏷️ ตั้งค่าเฉพาะ SKU ทีละหลายตัว (2 พ.ย. 2569) — ใช้โดยหน้า "ตั้งค่า → รอบสั่งซื้อสองความเร็ว" และปุ่มตั้ง VED
+// body: { company, codes:[...], set:{ reviewDays: 14, ved: 'V', ... } }   ค่า null/'' = ลบคีย์นั้นออก (กลับไปใช้ค่ากลาง)
+// **merge ไม่ทับทั้งก้อน** — ค่าอื่นที่ทีมตั้งไว้ราย SKU (minQty/ltDays/buyPolicy…) ต้องอยู่ครบเหมือนเดิม
+// รหัสเดียวอาจมีหลาย whs → อัปเดตทุกแถวของรหัสนั้นในบริษัทนั้น (แบบเดียวกับ /api/import/forecast)
+app.post('/api/sku-settings/bulk', requirePlanner, async c => {
+  const body = await c.req.json().catch(() => ({}));
+  const company = String(body.company || 'SLC');
+  const codes = [...new Set((Array.isArray(body.codes) ? body.codes : [])
+                  .map(x => String(x || '').trim()).filter(Boolean))].slice(0, 5000);
+  const set = (body.set && typeof body.set === 'object') ? body.set : {};
+  const keys = Object.keys(set).filter(k => k in DEFAULT_SETTINGS);   // whitelist เดียวกับ PUT settings ราย SKU
+  if (!codes.length || !keys.length) return c.json({ ok: false, error: 'ต้องระบุ codes และค่าที่จะตั้งอย่างน้อย 1 ค่า' }, 400);
+  const team = c.get('session').team, ts = nowISO();
+  const upd = c.env.DB.prepare(`INSERT INTO sku_settings (company, whs, code, settings_json, updated_by, updated_at) VALUES (?,?,?,?,?,?)
+     ON CONFLICT(company, whs, code) DO UPDATE SET settings_json = excluded.settings_json, updated_by = excluded.updated_by, updated_at = excluded.updated_at`);
+  let touched = 0;
+  for (let i = 0; i < codes.length; i += 200) {
+    const part = codes.slice(i, i + 200), q = part.map(() => '?').join(',');
+    const rows = (await c.env.DB.prepare(
+      `SELECT i.whs, i.code, k.settings_json FROM items i
+         LEFT JOIN sku_settings k ON k.company = i.company AND k.whs = i.whs AND k.code = i.code
+        WHERE i.company = ? AND i.code IN (${q})`).bind(company, ...part).all()).results || [];
+    const batch = [];
+    for (const r of rows) {
+      let cur = {}; try { cur = JSON.parse(r.settings_json || '{}'); } catch {}
+      for (const k of keys) {
+        const v = set[k];
+        if (v === null || v === '' || v === undefined) delete cur[k]; else cur[k] = v;
+      }
+      batch.push(upd.bind(company, r.whs, r.code, JSON.stringify(cur), team, ts));
+    }
+    for (let j = 0; j < batch.length; j += 80) await c.env.DB.batch(batch.slice(j, j + 80));
+    touched += batch.length;
+  }
+  await log(c.env, c, team, 'SKU_BULK', company, { set, codes: codes.length, rows: touched, sample: codes.slice(0, 10) });
+  return c.json({ ok: true, rows: touched, codes: codes.length });
+});
 app.put('/api/items/:company/:whs/:code/settings', requirePlanner, async c => {
   const company = c.req.param('company'), whs = c.req.param('whs'), code = c.req.param('code');
   const body = await c.req.json();
@@ -1007,6 +1044,33 @@ app.post('/api/items/fields-bulk', requirePlanner, async c => {
     fields, requested: keys.length, updated: touched,
     codes: keys.slice(0, 40).map(k => `${k.whs}/${k.code}`), truncated: keys.length > 40 });
   return c.json({ ok: true, requested: keys.length, updated: touched, fields });
+});
+
+// นำเข้าเพดานคลัง/MOQ/ขนาดบรรจุ ทีละแถว (ค่าต่างกันรายตัว) · body: { rows: [{company, whs, code, fields:{...}}] } (5 พ.ย. 2569 · หน้า Auto PR/PO)
+// ใช้ whitelist เดียวกับ /fields-bulk (TEAM_FIELDS) · ไม่รองรับเปลี่ยน Type · ไม่ล้างค่า (null/ว่างถูกข้าม)
+app.post('/api/items/fields-import', requirePlanner, async c => {
+  await ensureForecastCols(c.env);
+  const body = await c.req.json();
+  const rows = Array.isArray(body.rows) ? body.rows : [];
+  if (!rows.length) return c.json({ error: 'ไม่มีแถวให้นำเข้า' }, 400);
+  if (rows.length > 1000) return c.json({ error: 'นำเข้าได้ไม่เกิน 1,000 แถวต่อครั้ง' }, 400);
+  const OK = new Set(['whs_max', 'moq', 'pack_qty']);
+  const ts = nowISO(), team = c.get('session').team;
+  let batch = [], touched = 0, bad = 0; const sample = [];
+  const flush = async () => { if (!batch.length) return; const res = await c.env.DB.batch(batch.splice(0, batch.length)); for (const r of res) touched += (r?.meta?.changes ?? 0); };
+  for (const r of rows) {
+    if (!r || !r.code || !r.whs) { bad++; continue; }
+    const pick = {}; for (const [k, v] of Object.entries(r.fields || {})) if (OK.has(k) && v !== null && v !== '' && v !== undefined) pick[k] = v;
+    const { fields, errs } = cleanTeamFields(pick);
+    if (errs.length || !Object.keys(fields).length) { bad++; continue; }
+    const sets = Object.keys(fields).map(k => `${k} = ?`).join(', ');
+    batch.push(c.env.DB.prepare(`UPDATE items SET ${sets}, updated_at = ? WHERE company = ? AND whs = ? AND code = ?`).bind(...Object.values(fields), ts, r.company || 'SLC', String(r.whs), String(r.code)));
+    if (sample.length < 40) sample.push(`${r.whs}/${r.code}:${JSON.stringify(fields)}`);
+    if (batch.length >= 60) await flush();
+  }
+  await flush();
+  await log(c.env, c, team, 'SKU_FIELDS_IMPORT', `${rows[0].company || 'SLC'}/*`, { requested: rows.length, updated: touched, skipped: bad, sample, truncated: rows.length > 40 });
+  return c.json({ ok: true, requested: rows.length, updated: touched, skipped: bad });
 });
 
 // ---------- substitute groups ----------
@@ -1620,6 +1684,8 @@ app.post('/api/prices/query', async c => {
 const FC_COLS = [['fc_next','REAL'],['fc_mult','REAL'],['fc_abc','TEXT'],['fc_seg','TEXT'],['fc_ts','TEXT'],['fc_month','TEXT'],
   // 📅 พยากรณ์เดือนที่ 2 (26 ต.ค. 2569 · ml/horizon2.py) — ดูล่วงหน้าเท่านั้น ไม่เข้าสูตร ROP/สั่งซื้อ
   ['fc_next2','REAL'],['fc_month2','TEXT'],
+  // ⚖️ จุดดุลยภาพ Demand–Supply (2 พ.ย. 2569 · ml/equilibrium_run.py) — JSON ต่อ SKU · **คำแนะนำเท่านั้น** ไม่เข้าสูตร ROP/สั่งซื้อ
+  ['fc_eq','TEXT'],
   // ขนาดบรรจุ / หน่วยสั่งซื้อ (18 ก.ย. 2569) — ระบบนับเป็น UoM แต่จัดซื้อสั่งเป็นขวด/กล่อง/แพ็ค
   ['pack_qty','REAL'],['pack_label','TEXT'],
   // การเบิกรายสาขา (21 ก.ย. 2569) — {"CLP-CNI":[12 เดือน], …} จาก Odoo · ไม่ส่งออกทาง /api/items (ก้อนใหญ่) ดู /api/branches
@@ -1694,13 +1760,13 @@ app.post('/api/import/forecast', requirePlanner, async c => {
   const ts = nowISO();
   const month = String(body.month || '').slice(0, 7) || nextMonth();
   // ก้อนแรกล้างค่าเก่าของบริษัทนี้ทิ้งก่อน — SKU ที่โมเดลไม่ส่งมารอบนี้ต้องไม่ค้างค่าเดือนที่แล้วไว้หลอกตา
-  if (body.replace) await c.env.DB.prepare('UPDATE items SET fc_next = NULL, fc_mult = NULL, fc_abc = NULL, fc_seg = NULL, fc_ts = NULL, fc_month = NULL, fc_next2 = NULL, fc_month2 = NULL WHERE company = ?').bind(company).run();
+  if (body.replace) await c.env.DB.prepare('UPDATE items SET fc_next = NULL, fc_mult = NULL, fc_abc = NULL, fc_seg = NULL, fc_ts = NULL, fc_month = NULL, fc_next2 = NULL, fc_month2 = NULL, fc_eq = NULL WHERE company = ?').bind(company).run();
   const num = v => (v === undefined || v === null || v === '' || isNaN(v)) ? null : +v;
   const month2 = String(body.month2 || '').slice(0, 7) || null;   // 📅 เดือนที่ 2 (ไฟล์เก่าไม่มี = null)
-  const stmt = c.env.DB.prepare('UPDATE items SET fc_next = ?, fc_mult = ?, fc_abc = ?, fc_seg = ?, fc_ts = ?, fc_month = ?, fc_next2 = ?, fc_month2 = ? WHERE company = ? AND code = ?');
+  const stmt = c.env.DB.prepare('UPDATE items SET fc_next = ?, fc_mult = ?, fc_abc = ?, fc_seg = ?, fc_ts = ?, fc_month = ?, fc_next2 = ?, fc_month2 = ?, fc_eq = ? WHERE company = ? AND code = ?');
   let touched = 0;
   for (let i = 0; i < rows.length; i += 80) {
-    const batch = rows.slice(i, i + 80).map(r => stmt.bind(num(r.fc_next), num(r.fc_mult), r.abc || null, r.seg || null, ts, month, month2 ? num(r.fc_next2) : null, month2 && num(r.fc_next2) !== null ? month2 : null, company, String(r.code || '').trim()));
+    const batch = rows.slice(i, i + 80).map(r => stmt.bind(num(r.fc_next), num(r.fc_mult), r.abc || null, r.seg || null, ts, month, month2 ? num(r.fc_next2) : null, month2 && num(r.fc_next2) !== null ? month2 : null, (r.eq && typeof r.eq === 'object') ? JSON.stringify(r.eq).slice(0, 4000) : null, company, String(r.code || '').trim()));
     const res = await c.env.DB.batch(batch);
     touched += res.reduce((s, r) => s + (r.meta?.changes || 0), 0);
   }

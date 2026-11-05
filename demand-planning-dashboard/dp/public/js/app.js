@@ -9,7 +9,7 @@ import { SC_MODELS, SC_LBL, SC_SHORT, SC_WINDOW, SC_MARGIN, SC_SKU_MARGIN, SC_SK
 
 // เวอร์ชันของโค้ดหน้าเว็บ — โชว์ที่แถบซ้ายล่างและหน้า "ตั้งค่า" เพื่อเช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหนอยู่
 // (8 ก.ย. 2569: เคยเจอเบราว์เซอร์แคช app.js เก่าไว้ ทำให้ดูเหมือนโค้ดใหม่ไม่ทำงาน)
-const APP_BUILD = '2026-11-05a · 🤖 หน้า Auto PR/PO: คะแนนความพร้อม 0–10 ราย SKU (CV · ความแม่น AI · สม่ำเสมอ · LT · ผู้ขายตรงเวลา · พื้นที่คลัง · ความเสี่ยง) + เกจความคืบหน้าสู่เป้า · 2026-11-03a · 🔻 เส้นสัดส่วนวิกฤต: คงเหลือ ÷ เกณฑ์ระวัง < 0.85 = วิกฤต (Min/Max เทียบชิ้นกับ Min · ตั้งค่าได้ · 0 = ปิด) · 2026-11-02c · 🔢 ตัวกรอง AVG/ด. ด้วยเครื่องหมาย > ≥ < ≤ = ≠ (ตัวกรองเพิ่มเติม หน้ารายการ SKU) · 2026-11-02b · ⏱️ รอบสั่งซื้อสองความเร็ว (ตั้ง reviewDays ราย SKU ตามชั้น ABC + VED · พรีวิวผลต่อเงินจมก่อนกด) · 🏷️ VED ราย SKU · 2026-11-02a · ⚖️ การ์ดจุดดุลยภาพ Demand–Supply (MB=MC · newsvendor · คำแนะนำ ไม่ทับกฎเดิม) · 2026-10-27b · 📏 การ์ดสถานะ: สัดส่วน คงเหลือ ÷ เกณฑ์ (เช่น 88 ÷ 99 = 0.89) + แก้ข้อความ "LT + safety = เกณฑ์" ให้บวกตรง · 2026-10-27a · 📦 ปุ่ม "รับของแล้ว" ต่อ PO (ของเข้าคลังแล้วแต่ยังไม่กดรับใน Odoo → ย้ายจาก PO ค้างเป็นสต็อก · บันทึกผู้กด/วันที่ · ยกเลิกได้ · หมดอายุเองเมื่อ Odoo รับ) · 📊 กราฟ: เปลี่ยนชื่อ "ใช้จริง"/"Actual" ให้ชัด · 2026-10-26a · 📅 พยากรณ์เดือนที่ 2 (fc_next2) · 🏆 สลับราย SKU AI/สูตรเดิม/เดือนก่อน ตามคะแนน · 2026-10-25b · 🎯 กรองความมั่นใจ AI (สูง/ปานกลาง/ต่ำ) หน้ารายการ SKU + เสนอซื้อ · 2026-10-25a · ☑ ซ่อน EX* ในหน้ารายการ SKU · 🛒 ป้าย/Log เปิด PR แล้ว (กันเปิดซ้ำ) · 2026-10-24b · ⏱️ เผื่อ Lead time 30% (ltBuffer — 12 → 16 วัน · ใช้คู่กับ alertShift) · 2026-10-24a · 🔺 ความเข้มการเตือน (alertShift ค่าเริ่ม 1 ขั้น: ระวังเดิม→วิกฤต · เฝ้าดูเดิม→ระวัง) · 2026-10-22b · 🧭 วิธีซื้อตาม Class (A/AR/B/C/E = AI · D = Min/Max · M = Min/Max+อายุยา · S = Min/Max หรือสั่งตามเคส) · 2026-10-22a · 📅 กราฟการใช้รายเดือนมีเดือนปัจจุบัน (Actual ถึงวันนี้ / Forecast เต็มเดือน / ทั้งคู่) · 2026-10-21a · 📈 เส้น ROP+Buffer% ในกราฟ · % เหนือ/ต่ำกว่า ROP ในการ์ด · การ์ด Class (Auto/Non-Auto) + รูปแบบโมเดล · 📗 Excel ส่งทีมจัดซื้อ (หน้า SKU + เสนอซื้อ) · 2026-10-20i · ☑ ซ่อนรหัส EX* (หน้าเสนอซื้อ AI + ตาม PO) · 2026-10-20h · 📚 ค้นหา SKU ครบ: ค้นรหัส/ชื่อสินค้าทั้งหมดใน Odoo ได้แม้ไม่มีสต็อก/ยอดใช้ (กล่อง "พบใน Odoo") · 📈 เฉลี่ยการใช้ตั้งแต่เดือนที่ SKU เริ่มมีการใช้ (ไม่นับเดือนว่างก่อนเริ่มขาย) · 🏠 แก้หน้าภาพรวมถูกกรองด้วยคำค้นเก่าจากหน้า SKU · ✅ PO ค้างนับเฉพาะที่มีเลข PO ยืนยัน (ตัด PO ปลอม/ค้างเก่า) · 🚚 แท็บ ตาม PO/เร่งส่ง (หน้าเสนอซื้อ) · 🧴 ซ่อน Mentor/Motiva ในหน้าเสนอซื้อ + สาขาตุน · 🔗 เลข PO อ้างอิงข้างตัวเลข PO ค้าง/+PO (กด = คัดลอก + ไปการ์ด PO) · 🚚 การ์ด PO ค้างใน drawer (เลข PO คัดลอกไปค้น Odoo · นัดส่ง · เลยกำหนดกี่วัน · ประวัติความตรงเวลา) · 🧴 ซ่อนซิลิโคน (Mentor/Motiva = Make-to-order) ในรายการ SKU · 🔎 หน้าเสนอซื้อ AI: แจงเหตุผลที่วิกฤต/ระวังไม่ถูกเสนอ · 🔎 ค้นเจอ SKU ที่ INACTIVE แต่ยังมีของ · 🟢 ตารางสาขา: แสดงแถวที่ปกติด้วย · 🏬 ตารางสาขา: เลือกหลาย SKU · 🔧 ตัวเลือก รวม/ไม่รวมของหมดอายุ (หน้าหัว·เครื่อง) · 🏬 สาขาที่ต้องจัดการ: เอาตัวกรองทีมระบุ/ผู้ใส่ความเห็นออก + บอกหัว Depth อื่นที่สาขามี · 📦 Lot ยืด/หุบ · 🔧 เลือกหลาย SKU + กางดูสาขาต่อ SKU · จำนวนเครื่องกำหนดเอง (MPT SLC 21 / Lumie 5) · 2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
+const APP_BUILD = '2026-11-05b · 🤖 Auto PR/PO: เลือกตัวหาร % Auto (ทุกรหัส / Active / Active+มียอดใช้) · นำเข้าเพดานคลัง/MOQ/ขนาดบรรจุ/VED จาก Excel · ธง MOQ > ระดับสั่ง · 2026-11-05a · 🤖 หน้า Auto PR/PO: คะแนนความพร้อม 0–10 ราย SKU (CV · ความแม่น AI · สม่ำเสมอ · LT · ผู้ขายตรงเวลา · พื้นที่คลัง · ความเสี่ยง) + เกจความคืบหน้าสู่เป้า · 2026-11-03a · 🔻 เส้นสัดส่วนวิกฤต: คงเหลือ ÷ เกณฑ์ระวัง < 0.85 = วิกฤต (Min/Max เทียบชิ้นกับ Min · ตั้งค่าได้ · 0 = ปิด) · 2026-11-02c · 🔢 ตัวกรอง AVG/ด. ด้วยเครื่องหมาย > ≥ < ≤ = ≠ (ตัวกรองเพิ่มเติม หน้ารายการ SKU) · 2026-11-02b · ⏱️ รอบสั่งซื้อสองความเร็ว (ตั้ง reviewDays ราย SKU ตามชั้น ABC + VED · พรีวิวผลต่อเงินจมก่อนกด) · 🏷️ VED ราย SKU · 2026-11-02a · ⚖️ การ์ดจุดดุลยภาพ Demand–Supply (MB=MC · newsvendor · คำแนะนำ ไม่ทับกฎเดิม) · 2026-10-27b · 📏 การ์ดสถานะ: สัดส่วน คงเหลือ ÷ เกณฑ์ (เช่น 88 ÷ 99 = 0.89) + แก้ข้อความ "LT + safety = เกณฑ์" ให้บวกตรง · 2026-10-27a · 📦 ปุ่ม "รับของแล้ว" ต่อ PO (ของเข้าคลังแล้วแต่ยังไม่กดรับใน Odoo → ย้ายจาก PO ค้างเป็นสต็อก · บันทึกผู้กด/วันที่ · ยกเลิกได้ · หมดอายุเองเมื่อ Odoo รับ) · 📊 กราฟ: เปลี่ยนชื่อ "ใช้จริง"/"Actual" ให้ชัด · 2026-10-26a · 📅 พยากรณ์เดือนที่ 2 (fc_next2) · 🏆 สลับราย SKU AI/สูตรเดิม/เดือนก่อน ตามคะแนน · 2026-10-25b · 🎯 กรองความมั่นใจ AI (สูง/ปานกลาง/ต่ำ) หน้ารายการ SKU + เสนอซื้อ · 2026-10-25a · ☑ ซ่อน EX* ในหน้ารายการ SKU · 🛒 ป้าย/Log เปิด PR แล้ว (กันเปิดซ้ำ) · 2026-10-24b · ⏱️ เผื่อ Lead time 30% (ltBuffer — 12 → 16 วัน · ใช้คู่กับ alertShift) · 2026-10-24a · 🔺 ความเข้มการเตือน (alertShift ค่าเริ่ม 1 ขั้น: ระวังเดิม→วิกฤต · เฝ้าดูเดิม→ระวัง) · 2026-10-22b · 🧭 วิธีซื้อตาม Class (A/AR/B/C/E = AI · D = Min/Max · M = Min/Max+อายุยา · S = Min/Max หรือสั่งตามเคส) · 2026-10-22a · 📅 กราฟการใช้รายเดือนมีเดือนปัจจุบัน (Actual ถึงวันนี้ / Forecast เต็มเดือน / ทั้งคู่) · 2026-10-21a · 📈 เส้น ROP+Buffer% ในกราฟ · % เหนือ/ต่ำกว่า ROP ในการ์ด · การ์ด Class (Auto/Non-Auto) + รูปแบบโมเดล · 📗 Excel ส่งทีมจัดซื้อ (หน้า SKU + เสนอซื้อ) · 2026-10-20i · ☑ ซ่อนรหัส EX* (หน้าเสนอซื้อ AI + ตาม PO) · 2026-10-20h · 📚 ค้นหา SKU ครบ: ค้นรหัส/ชื่อสินค้าทั้งหมดใน Odoo ได้แม้ไม่มีสต็อก/ยอดใช้ (กล่อง "พบใน Odoo") · 📈 เฉลี่ยการใช้ตั้งแต่เดือนที่ SKU เริ่มมีการใช้ (ไม่นับเดือนว่างก่อนเริ่มขาย) · 🏠 แก้หน้าภาพรวมถูกกรองด้วยคำค้นเก่าจากหน้า SKU · ✅ PO ค้างนับเฉพาะที่มีเลข PO ยืนยัน (ตัด PO ปลอม/ค้างเก่า) · 🚚 แท็บ ตาม PO/เร่งส่ง (หน้าเสนอซื้อ) · 🧴 ซ่อน Mentor/Motiva ในหน้าเสนอซื้อ + สาขาตุน · 🔗 เลข PO อ้างอิงข้างตัวเลข PO ค้าง/+PO (กด = คัดลอก + ไปการ์ด PO) · 🚚 การ์ด PO ค้างใน drawer (เลข PO คัดลอกไปค้น Odoo · นัดส่ง · เลยกำหนดกี่วัน · ประวัติความตรงเวลา) · 🧴 ซ่อนซิลิโคน (Mentor/Motiva = Make-to-order) ในรายการ SKU · 🔎 หน้าเสนอซื้อ AI: แจงเหตุผลที่วิกฤต/ระวังไม่ถูกเสนอ · 🔎 ค้นเจอ SKU ที่ INACTIVE แต่ยังมีของ · 🟢 ตารางสาขา: แสดงแถวที่ปกติด้วย · 🏬 ตารางสาขา: เลือกหลาย SKU · 🔧 ตัวเลือก รวม/ไม่รวมของหมดอายุ (หน้าหัว·เครื่อง) · 🏬 สาขาที่ต้องจัดการ: เอาตัวกรองทีมระบุ/ผู้ใส่ความเห็นออก + บอกหัว Depth อื่นที่สาขามี · 📦 Lot ยืด/หุบ · 🔧 เลือกหลาย SKU + กางดูสาขาต่อ SKU · จำนวนเครื่องกำหนดเอง (MPT SLC 21 / Lumie 5) · 2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -291,7 +291,10 @@ const NAV_KEY = 'dp.navOpen';
 //  ตัวเลขทุกตัวมาจาก evaluate() (r.stats/r.lt/r.orderUpTo) + backtest + ประวัติ PO ผู้ขาย — ไม่มีสูตรใหม่ซ้อน (กฎข้อ 1)
 //  **หน้านี้แค่ให้คะแนนและนับ ไม่ได้เปลี่ยน Class ใน Odoo** (Auto = Class AR* ใน Odoo ตามเดิม · isAutoPO)
 // ============================================================
-const AP = { tab: 'cand', band: '', q: '', sortK: 'score', sortDir: -1, page: 0 };
+const AP = { tab: 'cand', band: '', q: '', sortK: 'score', sortDir: -1, page: 0,
+  // ตัวหารของ % Auto (5 พ.ย. 2569): ไฟล์ทีมมี INACTIVE ราวครึ่ง ถ้านับรวมจะได้ ~12% แต่จริง ๆ ~25% ของที่ Active / ~38% ของที่มียอดใช้
+  base: (() => { try { return localStorage.getItem('dp-ap-base') || 'use'; } catch { return 'use'; } })() };
+const AP_BASES = { all: 'ทุกรหัส (รวม INACTIVE)', active: 'เฉพาะที่ Active', use: 'Active และมียอดใช้ (แนะนำ)' };
 // น้ำหนักรวม 10 คะแนน — ปรับที่นี่จุดเดียว (เอกสารใน CLAUDE.md รอบ 24)
 const AP_W = { cv: 3, reg: 1.5, ai: 2, lt: 1, vendor: 1, space: 1, risk: 0.5 };
 const AP_BANDS = [
@@ -364,6 +367,7 @@ function apScore(x, ctx) {
   const abc = String(it.fc_abc || r.abc || '').toUpperCase().charAt(0);
   parts.risk = { v: ({ C: 1, B: 0.7, A: 0.4 }[abc] ?? 0.7) * AP_W.risk, max: AP_W.risk, txt: abc ? `ชั้น ${abc} ตามมูลค่า` : 'ไม่ทราบชั้น' };
   if (L === 'M') { cap = Math.min(cap, 7); flags.push('ยา (Class M) มีวันหมดอายุ — ต้องคุม lot'); }
+  if ((+it.moq || 0) > 0 && upTo > 0 && +it.moq > upTo) flags.push(`MOQ ${fmt(+it.moq)} มากกว่าระดับสั่ง ${fmt(upTo)} — Auto จะสั่งเกินจริง`);
   let score = Object.values(parts).reduce((a, p) => a + p.v, 0);
   score = gate ? 0 : Math.min(score, cap);
   return { score: Math.round(score * 10) / 10, parts, gate, flags, auto: isAutoPO(it), missing: Object.entries(parts).filter(([, p]) => p.missing).map(([k]) => k) };
@@ -415,10 +419,102 @@ const AP_COLS = [
   { key: 'space', label: 'พื้นที่คลัง', num: true, get: o => o.s.parts.space.v },
   { key: 'val', label: 'มูลค่า/ด.', num: true, get: o => (o.x.r.avg || 0) * (+o.x.it.cost || 0) },
 ];
+// ---- นำเข้าเพดานคลัง / MOQ / ขนาดบรรจุ / VED จาก Excel (5 พ.ย. 2569) ----
+// อ่านไฟล์ทีม (Master Special หรือไฟล์ตามแบบที่ขอ) → จับคู่ด้วยรหัส (SLC-MASTER-INV / รหัสสินค้า / New Inventory ID) กับบริษัทที่เลือก
+// → แสดงพรีวิว "ใหม่ / เปลี่ยน / เท่าเดิม" ก่อน → กดยืนยันถึงเขียน · ช่องว่าง/0/'-' = ข้าม (ไม่ล้างค่าเดิม)
+const AP_IMP_COLS = {
+  code: ['รหัสสินค้า', 'SLC-MASTER-INV', 'New Inventory ID', 'Code'],
+  whs_max: ['เพดานคลัง', 'Max WHS Capacity', 'WHS Max Capacity', 'WHS Max'],
+  moq: ['MOQ'], pack_qty: ['ขนาดบรรจุ', 'Pack size', 'Pack'], ved: ['VED', 'VED (V/E/D)'],
+};
+function apImpRead(wb) {
+  const norm = v => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  for (const name of wb.SheetNames) {
+    const aoa = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '', raw: true });
+    for (let hr = 0; hr < Math.min(8, aoa.length); hr++) {
+      const hdr = aoa[hr].map(norm), idx = {};
+      for (const [k, names] of Object.entries(AP_IMP_COLS)) for (const nm of names) { const i = hdr.indexOf(norm(nm)); if (i >= 0 && idx[k] === undefined) idx[k] = i; }
+      const codeCols = AP_IMP_COLS.code.map(n => hdr.indexOf(norm(n))).filter(i => i >= 0);
+      if (!codeCols.length || !['whs_max', 'moq', 'pack_qty', 'ved'].some(k => idx[k] !== undefined)) continue;
+      const rows = [];
+      for (const r of aoa.slice(hr + 1)) {
+        const keys = codeCols.map(i => String(r[i] ?? '').trim()).filter(Boolean);
+        if (!keys.length) continue;
+        const rec = { keys };
+        for (const k of ['whs_max', 'moq', 'pack_qty']) if (idx[k] !== undefined) { const v = Number(r[idx[k]]); if (isFinite(v) && v > 0 && String(r[idx[k]]).trim() !== '') rec[k] = v; }
+        if (idx.ved !== undefined) { const v = String(r[idx.ved] ?? '').trim().toUpperCase().charAt(0); if ('VED'.includes(v) && v) rec.ved = v; }
+        rows.push(rec);
+      }
+      return { sheet: name, cols: Object.keys(idx).filter(k => k !== 'code'), rows };
+    }
+  }
+  return null;
+}
+let AP_IMP = null;
+async function apImportPrep(file, el) {
+  const out = $('#apImpOut', el);
+  try {
+    if (!window.XLSX) throw new Error('ยังโหลดตัวอ่าน Excel ไม่เสร็จ ลองใหม่อีกครั้ง');
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    const d = apImpRead(wb);
+    if (!d) throw new Error('ไม่พบหัวคอลัมน์ที่รู้จัก — ต้องมีคอลัมน์รหัส (SLC-MASTER-INV / รหัสสินค้า) และอย่างน้อย 1 อย่างในนี้: เพดานคลัง / MOQ / ขนาดบรรจุ / VED');
+    const co = S.f.co === 'ALL' ? 'SLC' : S.f.co;
+    const byKey = new Map();
+    for (const it of S.items) { if ((it.company || 'SLC') !== co) continue; for (const k of [it.code, it.inv_id]) if (k) { const a = byKey.get(String(k).trim()) || []; if (!a.includes(it)) a.push(it); byKey.set(String(k).trim(), a); } }
+    const plan = [], stat = { whs_max: [0, 0, 0], moq: [0, 0, 0], pack_qty: [0, 0, 0], ved: [0, 0, 0] };   // [ใหม่, เปลี่ยน, เท่าเดิม]
+    let nomatch = 0; const seen = new Set();
+    for (const rec of d.rows) {
+      const hit = rec.keys.map(k => byKey.get(k)).find(Boolean);
+      if (!hit) { nomatch++; continue; }
+      for (const it of hit) {
+        const id = `${it.whs}|${it.code}`; if (seen.has(id)) continue; seen.add(id);
+        const fields = {}; let ved = null;
+        for (const k of ['whs_max', 'moq', 'pack_qty']) if (rec[k] !== undefined) {
+          const old = +it[k] || 0; stat[k][old ? (old === rec[k] ? 2 : 1) : 0]++;
+          if (old !== rec[k]) fields[k] = rec[k];
+        }
+        if (rec.ved) { const old = it.s?.ved || null; stat.ved[old ? (old === rec.ved ? 2 : 1) : 0]++; if (old !== rec.ved) ved = rec.ved; }
+        if (Object.keys(fields).length || ved) plan.push({ it, fields, ved });
+      }
+    }
+    AP_IMP = { plan, co };
+    const LBL = { whs_max: 'เพดานคลัง', moq: 'MOQ', pack_qty: 'ขนาดบรรจุ', ved: 'VED' };
+    out.innerHTML = `<div class="callout"><b>${esc(file.name)}</b> · แผ่น ${esc(d.sheet)} · บริษัท ${esc(co)} · พบ ${fmt(d.rows.length)} รหัส จับคู่ไม่เจอ ${fmt(nomatch)}
+      <table class="tbl" style="margin:6px 0"><thead><tr><th>ช่อง</th><th class="num">ใหม่</th><th class="num">เปลี่ยนค่า</th><th class="num">เท่าเดิม</th></tr></thead><tbody>
+      ${d.cols.map(k => `<tr><td>${LBL[k]}</td><td class="num">${fmt(stat[k][0])}</td><td class="num">${fmt(stat[k][1])}</td><td class="num">${fmt(stat[k][2])}</td></tr>`).join('')}</tbody></table>
+      ${plan.length ? `<button class="btn btn-sm btn-primary" id="apImpGo">✅ นำเข้า ${fmt(plan.length)} แถว</button>` : '<span class="muted">ไม่มีอะไรต้องเปลี่ยน</span>'}
+      <span class="muted"> ช่องว่าง / 0 / "-" ในไฟล์จะถูกข้าม ไม่ล้างค่าเดิม</span></div>`;
+    $('#apImpGo', el)?.addEventListener('click', () => apImportGo(el));
+  } catch (e) { out.innerHTML = `<div class="callout" style="color:var(--critical)">${esc(e.message)}</div>`; }
+}
+async function apImportGo(el) {
+  const btn = $('#apImpGo', el), out = $('#apImpOut', el); btn.disabled = true;
+  try {
+    const { plan, co } = AP_IMP;
+    const rows = plan.filter(p => Object.keys(p.fields).length).map(p => ({ company: p.it.company || co, whs: p.it.whs, code: p.it.code, fields: p.fields }));
+    let upd = 0;
+    for (let i = 0; i < rows.length; i += 400) { const r = await api('/api/items/fields-import', { method: 'POST', body: { rows: rows.slice(i, i + 400) } }); upd += r.updated || 0; }
+    const byVed = { V: [], E: [], D: [] };
+    for (const p of plan) if (p.ved) byVed[p.ved].push(p.it.code);
+    let nv = 0;
+    for (const [v, codes] of Object.entries(byVed)) if (codes.length) nv += await rvBulk({ [co]: [...new Set(codes)] }, { ved: v });
+    toast(`นำเข้าแล้ว ✓ ฟิลด์ ${fmt(upd)} แถว · VED ${fmt(nv)} แถว`, 4000);
+    AP_IMP = null; await loadData(); viewAutoPo(el);
+  } catch (e) { btn.disabled = false; out.insertAdjacentHTML('beforeend', `<div style="color:var(--critical)">${esc(e.message)}</div>`); }
+}
 function viewAutoPo(el) {
   if (!AP_DATA.ready) apLoad(el);
-  const all = apRows();
-  const base = all.length, autoN = all.filter(o => o.s.auto).length;
+  const allActive = apRows();
+  // ตัวหาร 3 แบบ: all = Active + INACTIVE (ไม่นับ EX) · active · use = Active ที่มียอดใช้
+  const seenAct = new Set(allActive.map(o => `${o.x.it.company || 'SLC'}|${o.x.it.code}`)), inact = new Set(); let autoInact = 0;
+  for (const x of S.rows) { const it = x.it; if (S.f.co !== 'ALL' && (it.company || 'SLC') !== S.f.co) continue; if (isEx(it)) continue;
+    const k = `${it.company || 'SLC'}|${it.code}`; if (seenAct.has(k) || inact.has(k)) continue; inact.add(k); if (isAutoPO(it)) autoInact++; }
+  const useRows = allActive.filter(o => o.x.r.avg > 0);
+  if (!AP_BASES[AP.base]) AP.base = 'use';
+  const all = AP.base === 'use' ? useRows : allActive;
+  const base = AP.base === 'all' ? allActive.length + inact.size : all.length;
+  const autoN = all.filter(o => o.s.auto).length + (AP.base === 'all' ? autoInact : 0);
+  const autoNoUse = allActive.filter(o => o.s.auto && !(o.x.r.avg > 0)).length;
   const cand = all.filter(o => !o.s.auto);
   const nGo = cand.filter(o => o.s.score >= 8).length, nOk = cand.filter(o => o.s.score >= 6 && o.s.score < 8).length;
   const target = (+S.global.autoTarget || 55) / 100;
@@ -427,11 +523,11 @@ function viewAutoPo(el) {
   const need = Math.max(0, Math.ceil(target * base) - autoN);
   const daysLeft = Math.max(0, Math.ceil((new Date(deadline + 'T23:59:59') - new Date()) / 864e5));
   const perWeek = daysLeft > 0 ? Math.ceil(need / Math.max(daysLeft / 7, 1)) : need;
-  const riskyAuto = all.filter(o => o.s.auto && o.s.score < 5);
+  const riskyAuto = allActive.filter(o => o.s.auto && o.s.score < 5);
   const miss = { vendor: cand.filter(o => o.s.missing.includes('vendor')).length, space: cand.filter(o => o.s.missing.includes('space')).length };
   // ---- ตาราง ----
   const q = AP.q.trim().toLowerCase();
-  let list = AP.tab === 'auto' ? all.filter(o => o.s.auto) : AP.tab === 'risky' ? riskyAuto : AP.tab === 'all' ? all : cand;
+  let list = AP.tab === 'auto' ? allActive.filter(o => o.s.auto) : AP.tab === 'risky' ? riskyAuto : AP.tab === 'all' ? all : cand;
   if (AP.band) list = list.filter(o => apBand(o.s.score).k === AP.band);
   if (q) list = list.filter(o => `${o.x.it.code} ${o.x.it.inv_id} ${o.x.it.name} ${o.x.it.supplier}`.toLowerCase().includes(q));
   const col = AP_COLS.find(c => c.key === AP.sortK) || AP_COLS[0];
@@ -460,6 +556,10 @@ function viewAutoPo(el) {
       ${apGauge(cur, target, proj)}
       <p class="small" style="text-align:center;margin:4px 0 0">Auto แล้ว <b>${fmt(autoN)}</b> จาก <b>${fmt(base)}</b> SKU ·
         เป้า ${fmt(target * 100, 0)}% = <b>${fmt(Math.ceil(target * base))}</b> SKU ภายใน ${fmtDate(deadline)}</p>
+      <p class="small" style="text-align:center;margin:6px 0 0">นับ % จาก
+        <select id="apBase">${Object.entries(AP_BASES).map(([k, l]) => `<option value="${k}"${AP.base === k ? ' selected' : ''}>${l}</option>`).join('')}</select></p>
+      <p class="small muted" style="text-align:center;margin:4px 0 0">${Object.entries({ all: allActive.length + inact.size, active: allActive.length, use: useRows.length }).map(([k, n]) => `${k === AP.base ? '<b>' : ''}${AP_BASES[k].replace(/ \(.*\)$/, '')} ${fmt(n)}${k === AP.base ? '</b>' : ''}`).join(' · ')}
+        ${autoNoUse ? `<br>Auto แต่ไม่มียอดใช้ ${fmt(autoNoUse)} SKU (อยู่ในแท็บ 🚨 — ควรทบทวนว่าจำเป็นต้องเป็น Auto ไหม)` : ''}</p>
       <p class="small muted" style="text-align:center;margin:4px 0 0">ขีดเขียวประ = ถ้าเปลี่ยนทุกตัวที่ได้ ≥ 8 คะแนน จะไปถึง <b style="color:var(--good)">${fmt(proj * 100, 1)}%</b>
         · รวมกลุ่ม 6–8 ด้วย = ${fmt(proj2 * 100, 1)}%</p>
       ${isPlanner() ? `<div style="display:flex;gap:8px;justify-content:center;align-items:center;margin-top:10px;flex-wrap:wrap" class="small">
@@ -476,7 +576,8 @@ function viewAutoPo(el) {
       ${need > nGo + nOk ? `<p class="small" style="color:var(--critical);margin:6px 0 0">⚠ ต่อให้เปลี่ยนทุกตัวที่ได้ ≥ 6 คะแนน (${fmt(nGo + nOk)} SKU) ก็ยังไม่ถึงเป้า — ขาดอีก ${fmt(need - nGo - nOk)} SKU ต้องเพิ่มข้อมูล (เพดานคลัง/ประวัติผู้ขาย) หรือทบทวนเป้า</p>` :
         `<p class="small" style="color:var(--good);margin:6px 0 0">✓ มีตัวเลือกพอถึงเป้าแล้ว — ไล่เปลี่ยนจากคะแนนสูงสุดลงมา</p>`}
       ${riskyAuto.length ? `<p class="small" style="margin:8px 0 0">🚨 <b>${fmt(riskyAuto.length)}</b> SKU เป็น Auto อยู่แล้วแต่ได้คะแนนต่ำกว่า 5 — ควรทบทวนว่าควรเป็น Auto ต่อไหม <a href="#" id="apRisky">ดูรายการ</a></p>` : ''}
-      <p class="small muted" style="margin:8px 0 0">ข้อมูลที่ยังขาด (ได้คะแนนกลาง ๆ ไปก่อน): ไม่มีเพดานคลัง <b>${fmt(miss.space)}</b> SKU · ไม่มีประวัติ PO ผู้ขาย <b>${fmt(miss.vendor)}</b> SKU — กรอกเพดานคลังได้ที่การ์ด Master ในหน้ารายละเอียด SKU</p>
+      <p class="small muted" style="margin:8px 0 0">ข้อมูลที่ยังขาด (ได้คะแนนกลาง ๆ ไปก่อน): ไม่มีเพดานคลัง <b>${fmt(miss.space)}</b> SKU · ไม่มีประวัติ PO ผู้ขาย <b>${fmt(miss.vendor)}</b> SKU — กรอกเพดานคลังได้ที่การ์ด Master ในหน้ารายละเอียด SKU หรือนำเข้าทีเดียวจาก Excel</p>
+      ${isPlanner() ? `<div style="margin-top:8px"><label class="btn btn-sm" id="apImpBtn">📥 นำเข้าเพดานคลัง / MOQ / ขนาดบรรจุ / VED จาก Excel<input type="file" id="apImpFile" accept=".xlsx,.xlsm" hidden></label></div><div id="apImpOut" class="small" style="margin-top:8px"></div>` : ''}
     </div>
   </div>
   <div class="card" style="margin-bottom:12px"><h3>🧮 คะแนนคิดยังไง (เต็ม 10)</h3>
@@ -502,6 +603,8 @@ function viewAutoPo(el) {
   <p class="small muted" style="margin-top:10px">หน้านี้ให้คะแนนและนับเท่านั้น <b>ไม่ได้เปลี่ยน Class ใน Odoo</b> — Auto = Class ที่ขึ้นต้นด้วย AR ใน Odoo ·
     นับ 1 รหัส = 1 SKU (รหัสเดียวหลายคลังนับครั้งเดียว) · ไม่นับ INACTIVE และรหัส EX* · ที่มาของตัวเลข: evaluate() ตัวเดียวกับทั้งเว็บ + backtest_detail.json + ประวัติ PO ผู้ขาย</p>`;
   bindCoSeg(el, () => { AP.page = 0; viewAutoPo(el); });
+  $('#apBase', el).onchange = e => { AP.base = e.target.value; try { localStorage.setItem('dp-ap-base', AP.base); } catch {} AP.page = 0; viewAutoPo(el); };
+  if ($('#apImpFile', el)) $('#apImpFile', el).onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) apImportPrep(f, el); };
   $('#apTabs', el).onclick = e => { const t = e.target.closest('button')?.dataset.t; if (!t) return; AP.tab = t; AP.page = 0; viewAutoPo(el); };
   $('#apBand', el).onchange = e => { AP.band = e.target.value; AP.page = 0; viewAutoPo(el); };
   $('#apQ', el).oninput = e => { AP.q = e.target.value; AP.page = 0; clearTimeout(AP.t); AP.t = setTimeout(() => { viewAutoPo(el); const i = $('#apQ', el); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); };
@@ -7800,7 +7903,7 @@ Order-up-to   = ใช้/วัน × (LT + รอบสั่ง) + Safety sto
 //  VIEW: Logs
 // ============================================================
 async function viewLogs(el) {
-  el.innerHTML = `<div class="page-head"><div><h2>Log การใช้งาน</h2><p class="muted">ใครเข้า ใครแก้อะไร เมื่อไร</p></div><div class="toolbar" style="margin:0"><input type="search" id="lq" placeholder="กรอง…"><select id="lAct"><option value="">ทุก action</option>${['LOGIN', 'LOGIN_FAIL', 'LOGOUT', 'SKU_UPDATE', 'SKU_BULK', 'SKU_RESET', 'SKU_NOTE', 'SKU_NOTE_DEL', 'SKU_FIELDS', 'SETTINGS_UPDATE', 'IMPORT', 'IMPORT_FAIL'].map(a => `<option>${a}</option>`).join('')}</select></div></div><div class="tbl-wrap" id="lTbl"><div class="muted" style="padding:12px">กำลังโหลด…</div></div>`;
+  el.innerHTML = `<div class="page-head"><div><h2>Log การใช้งาน</h2><p class="muted">ใครเข้า ใครแก้อะไร เมื่อไร</p></div><div class="toolbar" style="margin:0"><input type="search" id="lq" placeholder="กรอง…"><select id="lAct"><option value="">ทุก action</option>${['LOGIN', 'LOGIN_FAIL', 'LOGOUT', 'SKU_UPDATE', 'SKU_BULK', 'SKU_FIELDS_IMPORT', 'SKU_RESET', 'SKU_NOTE', 'SKU_NOTE_DEL', 'SKU_FIELDS', 'SETTINGS_UPDATE', 'IMPORT', 'IMPORT_FAIL'].map(a => `<option>${a}</option>`).join('')}</select></div></div><div class="tbl-wrap" id="lTbl"><div class="muted" style="padding:12px">กำลังโหลด…</div></div>`;
   const logs = await api('/api/logs?limit=500');
   const render = () => {
     const q = $('#lq', el).value.toLowerCase(); const act = $('#lAct', el).value;
