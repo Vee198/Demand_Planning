@@ -123,6 +123,33 @@ app.put('/api/settings', requirePlanner, async c => {
   return c.json({ global: { ...DEFAULT_SETTINGS, ...next } });
 });
 
+// ---------- SKU ใหม่: วันขายครั้งแรก + ยอดรวมตั้งแต่นั้น (จาก usage_daily) ----------
+// asof = วันล่าสุดที่บอทส่งยอดสะสมเดือนนี้ (usage_mtd.asof) ไม่งั้นใช้วันนี้ · เก็บเฉพาะ SKU ที่ขายครั้งแรกอยู่ภายใน NEW_SKU_DAYS วัน · cache 5 นาที (ล้างตอนบอทส่งรายวัน)
+const NEW_SKU_DAYS = 92;
+let _newSku = null;
+async function newSkuInfo(env) {
+  if (_newSku && Date.now() - _newSku.t < 300000) return _newSku.v;
+  let v = null;
+  try {
+    await ensureDailyTable(env);
+    const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+    const today = thTodayISO();
+    const asofBy = {};
+    try { for (const r of ((await env.DB.prepare('SELECT company, MAX(asof) AS a FROM usage_mtd GROUP BY company').all()).results || [])) if (r.a) asofBy[r.company] = String(r.a).slice(0, 10); } catch { }
+    const rows = (await env.DB.prepare('SELECT company, code, inv_id, MIN(d) AS fu, SUM(qty) AS tot FROM usage_daily WHERE qty > 0 GROUP BY company, code HAVING MIN(d) >= ?').bind(addDays(today, -(NEW_SKU_DAYS + 3))).all()).results || [];
+    const byCo = {};
+    for (const r of rows) {
+      const asof = asofBy[r.company] || today;
+      const days = Math.round((Date.parse(asof + 'T00:00:00Z') - Date.parse(r.fu + 'T00:00:00Z')) / 864e5) + 1;
+      if (!(days >= 1 && days <= NEW_SKU_DAYS) || !(+r.tot > 0)) continue;
+      const m = byCo[r.company] || (byCo[r.company] = new Map()), x = { fu: r.fu, tot: +r.tot, days };
+      m.set(r.code, x); if (r.inv_id) m.set(r.inv_id, x);
+    }
+    v = { byCo };
+  } catch { v = null; }
+  _newSku = { t: Date.now(), v };
+  return v;
+}
 // ---------- items ----------
 app.get('/api/items', async c => {
   await ensureHotIndexes(c.env);
@@ -198,6 +225,15 @@ app.get('/api/items', async c => {
     const ih = (await c.env.DB.prepare(`SELECT company, code, name, soh_ekw, soh_branch, soh_tlh, soh_tlh_branch, soh_phm, soh_rho, usage_json FROM items WHERE active = 'INACTIVE' AND (COALESCE(soh_ekw,0)+COALESCE(soh_branch,0)+COALESCE(soh_tlh,0)+COALESCE(soh_tlh_branch,0)+COALESCE(soh_phm,0)+COALESCE(soh_rho,0)) > 0`).all()).results || [];
     inactiveHint = ih.map(r => { let u = []; try { u = JSON.parse(r.usage_json || '[]'); } catch {} return { company: r.company, code: r.code, name: r.name, stock: (+r.soh_ekw || 0) + (+r.soh_branch || 0) + (+r.soh_tlh || 0) + (+r.soh_tlh_branch || 0) + (+r.soh_phm || 0) + (+r.soh_rho || 0), use3: u.slice(-3).reduce((a, x) => a + (+x || 0), 0) }; });
   } catch {}
+  // 6 พ.ย. 2569: SKU ใหม่ (ขายครั้งแรกไม่เกิน 92 วัน) → ใส่ new_fu / new_days / new_tot จากยอดรายวัน ให้ calc.js เฉลี่ยตามวันจริง
+  try {
+    const ns = await newSkuInfo(c.env);
+    if (ns) for (const it of items) {
+      const co = it.company || 'SLC', m = ns.byCo[co]; if (!m) continue;
+      const x = m.get(it.code) || (it.inv_id && m.get(it.inv_id)); if (!x) continue;
+      it.new_fu = x.fu; it.new_tot = x.tot; it.new_days = x.days;
+    }
+  } catch { }
   // PO ค้าง = เฉพาะที่ยืนยันด้วยเลข PO (ดู verifiedPoOut) — ค่าเดิมจากบอทเก็บไว้ที่ po_out_odoo
   try {
     const vp = await verifiedPoOut(c.env);
@@ -1494,6 +1530,7 @@ app.post('/api/import/daily', requirePlanner, async c => {
     }
   }
   if (batch.length) await c.env.DB.batch(batch);
+  _newSku = null;
   if (!body.quiet) await log(c.env, c, c.get('session').team, 'IMPORT_DAILY', company, { rows: rows.length, days: n, from, replace: !!body.replace, note: body.note });
   return c.json({ ok: true, codes: rows.length, days: n });
 });
