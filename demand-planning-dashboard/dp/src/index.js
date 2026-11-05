@@ -1459,6 +1459,55 @@ app.get('/api/items/:company/:whs/:code/mtd', async c => {
     return c.json({ month: meta.month, asof: meta.asof, qty: r ? +r.qty : 0 });
   } catch { return c.json(null); }
 });
+// ============================================================
+//  📆 ยอดเบิกรายวันต่อ SKU (6 พ.ย. 2569) — กราฟรายสัปดาห์/รายวันใน drawer (กดจากแท่งเดือนเพื่อเจาะลง)
+// ============================================================
+// เจ้าของ: "เพิ่มกราฟรายสัปดาห์และรายวัน แบบ interactive กดแท่งเดือน Nov แล้วกรอง WK/วัน ให้เลย" (ตอบคำถาม: ย้อนหลัง 24 เดือน · นิยามเดียวกับรายเดือน)
+// บอทส่ง (stock.move.line done → ปลายทางลูกค้า · วันที่ตามเวลาไทย) เฉพาะวันที่มียอด · 1 แถว = (บริษัท, code, วัน)
+// replace = ลบวัน ≥ from ของบริษัทนั้นก่อน แล้วใส่ใหม่ (ส่งซ้ำช่วงเดิมได้ ไม่ซ้ำซ้อน) · ไม่แตะ usage รายเดือน/AVG/ROP เลย (ใช้โชว์กราฟอย่างเดียว)
+let _dailyReady = false;
+async function ensureDailyTable(env) {
+  if (_dailyReady) return;
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS usage_daily (company TEXT NOT NULL, code TEXT NOT NULL, inv_id TEXT, d TEXT NOT NULL, qty REAL, PRIMARY KEY (company, code, d))`).run();
+  _dailyReady = true;
+}
+// body: { company, from:'YYYY-MM-DD', replace:bool, rows:[{code, inv_id, days:[[ 'YYYY-MM-DD', qty ], …]}] }
+app.post('/api/import/daily', requirePlanner, async c => {
+  await ensureDailyTable(c.env);
+  const body = await c.req.json().catch(() => ({}));
+  const company = String(body.company || 'SLC'), from = String(body.from || '').slice(0, 10);
+  const rows = Array.isArray(body.rows) ? body.rows : [];
+  if (body.replace) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return c.json({ error: 'replace ต้องมี from (YYYY-MM-DD)' }, 400);
+    await c.env.DB.prepare('DELETE FROM usage_daily WHERE company = ? AND d >= ?').bind(company, from).run();
+  }
+  const st = c.env.DB.prepare('INSERT INTO usage_daily (company, code, inv_id, d, qty) VALUES (?,?,?,?,?) ON CONFLICT(company, code, d) DO UPDATE SET inv_id = excluded.inv_id, qty = excluded.qty');
+  let n = 0, batch = [];
+  for (const r of rows) {
+    if (!r || !r.code || !Array.isArray(r.days)) continue;
+    const code = String(r.code).trim(), inv = r.inv_id ? String(r.inv_id).trim() : null;
+    for (const dq of r.days) {
+      const d = String(dq?.[0] || '').slice(0, 10), q = +dq?.[1];
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !isFinite(q)) continue;
+      batch.push(st.bind(company, code, inv, d, q)); n++;
+      if (batch.length >= 400) await c.env.DB.batch(batch.splice(0, batch.length));
+    }
+  }
+  if (batch.length) await c.env.DB.batch(batch);
+  if (!body.quiet) await log(c.env, c, c.get('session').team, 'IMPORT_DAILY', company, { rows: rows.length, days: n, from, replace: !!body.replace, note: body.note });
+  return c.json({ ok: true, codes: rows.length, days: n });
+});
+// GET /api/items/:company/:whs/:code/daily?inv= → { has, asof, rows:[[d, qty], …] } · has=false = บอทยังไม่เคยส่งรายวันของบริษัทนี้
+app.get('/api/items/:company/:whs/:code/daily', async c => {
+  const company = c.req.param('company'), code = c.req.param('code'), inv = c.req.query('inv') || '';
+  try {
+    await ensureDailyTable(c.env);
+    const any = await c.env.DB.prepare('SELECT MAX(d) AS mx FROM usage_daily WHERE company = ?').bind(company).first();
+    if (!any || !any.mx) return c.json({ has: false, asof: null, rows: [] });
+    const rs = await c.env.DB.prepare("SELECT d, SUM(qty) AS q FROM usage_daily WHERE company = ? AND (code = ? OR (inv_id IS NOT NULL AND inv_id != '' AND inv_id = ?)) GROUP BY d ORDER BY d").bind(company, code, inv).all();
+    return c.json({ has: true, asof: any.mx, rows: (rs.results || []).map(r => [r.d, +r.q]) });
+  } catch { return c.json({ has: false, asof: null, rows: [] }); }
+});
 let _catReady = false;
 async function ensureCatalogTable(env) {
   if (_catReady) return;
