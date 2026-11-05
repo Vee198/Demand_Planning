@@ -124,7 +124,7 @@ export function usageWindow(series, cfg) {
   if (cfg.fromFirstUse === false) return win;
   const i = win.findIndex(v => v > 0);
   if (i <= 0) return win;                      // ไม่มีการใช้เลย หรือเริ่มใช้ตั้งแต่ต้นหน้าต่างอยู่แล้ว
-  const keep = Math.min(win.length, Math.max(win.length - i, 3));
+  const keep = Math.min(win.length, Math.max(win.length - i, Math.max(1, (cfg.minUseMonths | 0) || 1)));   // 6 พ.ย. 2569: เดิมบังคับเก็บ ≥3 เดือน → SKU ที่เพิ่งขาย 1 เดือน (Nabota Botox Lumie: ต.ค. 7,750 + ว่าง 2 เดือน) ถูกหาร 3 = 2,583 ต่ำกว่าจริงมาก · ตอนนี้เก็บตั้งแต่เดือนแรกที่มีใช้จริง (ปรับขั้นต่ำได้ด้วย cfg.minUseMonths)
   return win.slice(-keep);
 }
 // ---------- averaging ----------
