@@ -532,7 +532,7 @@ async function migrateSheetRemarks(env, c) {
   await log(env, c, 'system', 'NOTES_MIGRATE', 'sku_notes', { skus: rows.length, added, sample: moved });
   return added;
 }
-const NOTE_STATUS = ['', 'OK', 'HOLD', 'PLAN', 'WAIT_PO', 'PO_LATE', 'AUTO'];   // AUTO = กลับไปใช้ status ตามระบบ (ล้าง manual_status)
+const NOTE_STATUS = ['', 'OK', 'HOLD', 'PLAN', 'WAIT_PO', 'PO_LATE', 'OVER', 'DEAD', 'AUTO'];   // AUTO = กลับไปใช้ status ตามระบบ (ล้าง manual_status)
 // POST /api/companions — ผูก/แก้ · body: {company, code, comp_code, ratio, note}
 app.post('/api/companions', requirePlanner, async c => {
   await ensureCompanionTable(c.env);

@@ -887,3 +887,10 @@ Auto อยู่แล้วแต่แกว่งขึ้นแท็บ �
 
 ### 5 พ.ย. 2569 (d) — ตาราง Auto PR/PO แยกคอลัมน์ "คะแนน" กับ "สถานะ"
 - AP_COLS เพิ่ม key `status` (เรียงตามระดับ พร้อมทำ > ทำได้ > ยังไม่พร้อม > ไม่ควรทำ) · คอลัมน์คะแนนเหลือเลข+แถบ · Export ได้ 2 คอลัมน์ · sw.js dp-v92 · APP_BUILD 2026-11-05d
+
+### 5 พ.ย. 2569 (e) — Status ชุดเดียวทั้งเว็บ (ตัวกรอง = ช่องตั้งเอง)
+**ปัญหา**: ลิสต์ไม่ตรงกัน — ตัวกรอง (ภาพรวม/รายการ SKU) มี PLAN/WAIT_PO/PO_LATE/OK/OVER/DEAD แต่ **ไม่มี HOLD** (กรองของที่ทีม HOLD ไม่ได้) ส่วนช่อง "Status ที่ทีมตัดสินใจ" และ "เปลี่ยน Status เป็น" (หมายเหตุ) มี HOLD แต่ **ไม่มี OVER/DEAD**
+**แก้**: `ST_ALL = [PLAN, WAIT_PO, PO_LATE, OK, OVER, DEAD, HOLD]` จุดเดียวใน app.js — ใช้ทั้ง 4 ตัวกรอง (dStatus/sStatus + bind) และช่องตั้งเองในลิ้นชัก · `NOTE_ST` เพิ่ม OVER/DEAD · `NOTE_STATUS` ใน src/index.js เพิ่ม OVER/DEAD (**src เปลี่ยน → restart Start-Dashboard**)
+- eff = `manual_status || r.status` เหมือนเดิม จึงกรอง HOLD/OVER/DEAD ที่ทีมตั้งเองได้ทันที · HOLD ยังมาจากทีมเท่านั้น (ระบบไม่คำนวณเอง) · NOTE_OVR (OK/HOLD ที่ปรับสีเป็นเขียว) ไม่เปลี่ยน — OVER/DEAD ที่ตั้งเองเป็นแค่ป้าย
+- **กฎ**: เพิ่ม/ลด status ใหม่ให้แก้ `ST_ALL` + `NOTE_ST` + `NOTE_STATUS` (server) พร้อมกัน ห้ามกลับไปเขียนลิสต์ซ้ำในหลายที่
+- ทดสอบ: ตัวกรองมี 7 ค่า · ตั้ง A2 = HOLD แล้วกรอง HOLD เจอ 1 แถว · ลิ้นชัก (auto + 7 ค่า) · ช่องหมายเหตุ (ไม่เปลี่ยน/OK/HOLD/PLAN/WAIT_PO/PO_LATE/OVER/DEAD/AUTO) ✓ · sw.js dp-v93 · APP_BUILD 2026-11-05e
