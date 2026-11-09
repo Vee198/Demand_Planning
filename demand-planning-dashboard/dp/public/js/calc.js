@@ -75,6 +75,8 @@ export const DEFAULT_SETTINGS = {
   //   r.lt = LT วางแผน (ตัวที่อยู่ในสูตร) · r.ltBase = LT จริง (ใช้คำนวณวันของเข้า/วันที่ต้องการใน PR/สถิติผู้ขาย)
   //   ใช้คู่กับ alertShift ได้ (ตั้งแยกกัน — เปิดทั้งคู่ = เข้มซ้อน)
   ltBuffer: 30,
+  // 9 พ.ย. 2569: การ์ด "เหลือใช้" ในลิ้นชัก = คงเหลือ ÷ (ยอดใช้เดือนสูงสุดใน 3 เดือนล่าสุด ÷30 × (1+covBuffer%)) — เฉพาะการแสดงผล ไม่กระทบสี/ROP
+  covBuffer: 20,
   // 🏆 สลับราย SKU (26 ต.ค. 2569 · เจ้าของ: "ตัวไหนสูตรปกติแม่นกว่าก็ใช้ปกติ ตัวไหน AI แม่นกว่าก็ใช้ AI")
   //   item.champ = {m:'old'|'naive', src, acc} จาก app.js (score.js skuChampion — เกณฑ์เข้ม: ชนะ AI ≥ 10 จุด ใน 3 เดือนล่าสุด
   //   + ใช้จริง ≥ 6 หน่วย + ชนะรายเดือนมากกว่า) · ใช้เฉพาะ SKU ที่กำลังจะใช้ค่าพยากรณ์ (policy fc หรือสวิตช์ useForecast)
@@ -417,6 +419,12 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
   else if (level === 'yellow') status = po > 0 ? 'WAIT_PO' : (suggestQty > 0 ? 'PLAN' : 'OK');
   else if (level === 'blue') status = 'OVER';
 
+  // 📅 เหลือใช้แบบเผื่อช่วงใช้หนัก (9 พ.ย. 2569) — Max รายเดือนใน 3 เดือนล่าสุด ÷30 + buffer
+  const peakM = series.slice(-3).reduce((m, v) => Math.max(m, num(v)), 0);
+  const covBufPct = Math.max(0, Math.min(200, cfg.covBuffer === undefined ? 20 : num(cfg.covBuffer)));
+  const peakDaily = peakM / 30 * (1 + covBufPct / 100);
+  const covPeakDays = peakDaily > 0 ? available / peakDaily : null;
+  const covPeak = covPeakDays === null ? null : { days: round(covPeakDays, 0), peakM, buf: covBufPct, daily: peakDaily, runOut: new Date(asOf.getTime() + covPeakDays * 86400000) };
   const runOut = daily > 0 && isFinite(covDays) ? new Date(asOf.getTime() + covDays * 86400000) : null;
   const daysToROP = daily > 0 ? (available - rop) / daily : null;
   const orderBy = daysToROP !== null ? new Date(asOf.getTime() + Math.max(0, daysToROP) * 86400000) : null;
@@ -436,7 +444,7 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
     policy: pol.key, policyWhy: pol.why, mm: mmInfo, alertShift: shift, ltBase, ltBuffer: ltBufPct,   // เก็บทั้ง 2 ค่าไว้เสมอ เพื่อให้เทียบกันได้ในหน้าจอ
     safetySrc: (cfg.safetyMethod === 'stat') ? 'stat' : (cfg.useForecastSafety && item.fc_mult && +item.fc_mult > 1 && daily > 0 ? 'forecast' : 'days'),
     sohMain, sohBranch, sohAll, expQty, po, available, position,
-    covDays: isFinite(covDays) ? round(covDays, 0) : null, covMonths: isFinite(covDays) ? round(covDays / 30, 1) : null,
+    covPeak, covDays: isFinite(covDays) ? round(covDays, 0) : null, covMonths: isFinite(covDays) ? round(covDays / 30, 1) : null,
     covDaysPO: isFinite(covDaysPO) ? round(covDaysPO, 0) : null, covMonthsPO: isFinite(covDaysPO) ? round(covDaysPO / 30, 1) : null,
     safety: round(safety, 1), safetyDays: round(safetyDaysEff, 0), rop: round(rop, 1), ropDays: round(ropDays, 0),
     orderUpTo: round(orderUpTo, 1), redDays, orangeDays: round(orangeDays, 0), yellowDays: round(yellowDays, 0),

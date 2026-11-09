@@ -832,6 +832,23 @@ app.put('/api/items/:company/:whs/:code/settings', requirePlanner, async c => {
   await log(c.env, c, team, 'SKU_UPDATE', `${company}/${whs}/${code}`, { settings: clean, manual_status: body.manual_status || null, note: body.note || null });
   return c.json({ ok: true, settings: clean });
 });
+// 6 พ.ย. 2569: ล้างค่าเฉพาะ SKU "ทีละคีย์" (ปุ่ม "ล้างค่าทับ" ในการ์ด Lead time) — แตะแค่คีย์นั้นใน settings_json ไม่แตะ manual_status/note/คีย์อื่น (PUT /settings เขียนทับทั้งก้อน)
+const CLEARABLE_SETTINGS = ['ltDays'];
+app.put('/api/items/:company/:whs/:code/settings/clear', requirePlanner, async c => {
+  const company = c.req.param('company'), whs = c.req.param('whs'), code = c.req.param('code');
+  const body = await c.req.json().catch(() => ({}));
+  const key = String(body.key || '');
+  if (!CLEARABLE_SETTINGS.includes(key)) return c.json({ error: 'ล้างได้เฉพาะ: ' + CLEARABLE_SETTINGS.join(', ') }, 400);
+  const row = await c.env.DB.prepare('SELECT settings_json FROM sku_settings WHERE company = ? AND whs = ? AND code = ?').bind(company, whs, code).first();
+  if (!row) return c.json({ ok: true, cleared: false });
+  let st = {}; try { st = JSON.parse(row.settings_json || '{}'); } catch {}
+  if (!(key in st)) return c.json({ ok: true, cleared: false });
+  const old = st[key]; delete st[key];
+  const team = c.get('session').team;
+  await c.env.DB.prepare('UPDATE sku_settings SET settings_json = ?, updated_by = ?, updated_at = ? WHERE company = ? AND whs = ? AND code = ?').bind(JSON.stringify(st), team, nowISO(), company, whs, code).run();
+  await log(c.env, c, team, 'SKU_SETTING_CLEAR', `${company}/${whs}/${code}`, { key, old });
+  return c.json({ ok: true, cleared: true, settings: st });
+});
 // 💬 ความคิดเห็น / เหตุผลพิเศษ (2 ต.ค. 2569) — ปุ่ม 💾 บันทึกเฉพาะกล่องนี้ (ไม่แตะ settings/manual_status) · log เก็บ ข้อความเดิม→ใหม่ + เวลา
 app.put('/api/items/:company/:whs/:code/comment', requirePlanner, async c => {
   const company = c.req.param('company'), whs = c.req.param('whs'), code = c.req.param('code');
@@ -919,7 +936,7 @@ app.post('/api/items/:company/:whs/:code/notes', requirePlanner, async c => {
   const authors = (s.global && Array.isArray(s.global.noteAuthors) && s.global.noteAuthors.length) ? s.global.noteAuthors : DEFAULT_SETTINGS.noteAuthors;
   const author = String(body.author || '').trim(), text = String(body.text || '').trim(), status = String(body.status || '').trim();
   if (!authors.includes(author)) return c.json({ error: `เลือกชื่อผู้ใส่หมายเหตุ (${authors.join(' / ')})` }, 400);
-  if (!text) return c.json({ error: 'พิมพ์หมายเหตุก่อนบันทึก' }, 400);
+  if (!text && !status) return c.json({ error: 'พิมพ์หมายเหตุ หรือเลือก status ก่อนบันทึก' }, 400);   // 9 พ.ย.: เลือก status แล้วไม่ต้องพิมพ์เหตุผลก็บันทึกได้ (text = '')
   if (text.length > 1000) return c.json({ error: 'หมายเหตุยาวเกิน 1,000 ตัวอักษร' }, 400);
   if (!NOTE_STATUS.includes(status)) return c.json({ error: 'status ไม่ถูกต้อง' }, 400);
   // ⏰ ใช้ถึงวันไหน (เฉพาะ OK/HOLD) — ว่าง = ไม่หมดอายุ · ต้องไม่ก่อนวันนี้ (เวลาไทย)
