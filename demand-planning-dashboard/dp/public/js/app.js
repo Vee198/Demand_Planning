@@ -9,7 +9,7 @@ import { SC_MODELS, SC_LBL, SC_SHORT, SC_WINDOW, SC_MARGIN, SC_SKU_MARGIN, SC_SK
 
 // เวอร์ชันของโค้ดหน้าเว็บ — โชว์ที่แถบซ้ายล่างและหน้า "ตั้งค่า" เพื่อเช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหนอยู่
 // (8 ก.ย. 2569: เคยเจอเบราว์เซอร์แคช app.js เก่าไว้ ทำให้ดูเหมือนโค้ดใหม่ไม่ทำงาน)
-const APP_BUILD = '2026-11-10a · แท็บ 🏭 คลังหลักใกล้หมด + 🚚 Tracking PO · 09d · Timeline เปิด PO · ยกเว้นถึง 1/3 วัน · บันทึกโดยไม่ต้องพิมพ์เหตุผล · 06g · การ์ด Lead time แก้ไขได้ · SKU ใหม่เฉลี่ยตามวันจริง · AVG SKU ใหม่ไม่หารเดือนว่าง · ตัวเลขบนแท่ง+เลื่อนดูได้ (WK15/วัน30) · 📆 กราฟรายสัปดาห์/รายวันใน drawer (กดแท่งเดือนเพื่อเจาะลง) · 2026-11-06a · 🏷️ Status: เอา ✎ ออก · ตัวกรอง/ช่องตั้งเอง/หมายเหตุ ใช้ลิสต์และป้ายเดียวกัน · 2026-11-05f · 🏷️ ตัวกรอง Status แยก PLAN (ระบบ) / PLAN ✎ (ทีมตั้งเอง) ตรงกับคอลัมน์ในตาราง · 2026-11-05e · 🏷️ Status ชุดเดียวกันทั้งตัวกรองและช่องตั้งเอง (เพิ่ม HOLD ในตัวกรอง · เพิ่ม OVER/DEAD ในช่องตั้งเอง) · 2026-11-05d · ตาราง Auto PR/PO แยกคอลัมน์ คะแนน / สถานะ · 2026-11-05c · ⇩ Export หน้า Auto PR/PO ได้ทุกแถว (ไม่ใช่แค่ 100) · 2026-11-05b · 🤖 Auto PR/PO: เลือกตัวหาร % Auto (ทุกรหัส / Active / Active+มียอดใช้) · นำเข้าเพดานคลัง/MOQ/ขนาดบรรจุ/VED จาก Excel · ธง MOQ > ระดับสั่ง · 2026-11-05a · 🤖 หน้า Auto PR/PO: คะแนนความพร้อม 0–10 ราย SKU (CV · ความแม่น AI · สม่ำเสมอ · LT · ผู้ขายตรงเวลา · พื้นที่คลัง · ความเสี่ยง) + เกจความคืบหน้าสู่เป้า · 2026-11-03a · 🔻 เส้นสัดส่วนวิกฤต: คงเหลือ ÷ เกณฑ์ระวัง < 0.85 = วิกฤต (Min/Max เทียบชิ้นกับ Min · ตั้งค่าได้ · 0 = ปิด) · 2026-11-02c · 🔢 ตัวกรอง AVG/ด. ด้วยเครื่องหมาย > ≥ < ≤ = ≠ (ตัวกรองเพิ่มเติม หน้ารายการ SKU) · 2026-11-02b · ⏱️ รอบสั่งซื้อสองความเร็ว (ตั้ง reviewDays ราย SKU ตามชั้น ABC + VED · พรีวิวผลต่อเงินจมก่อนกด) · 🏷️ VED ราย SKU · 2026-11-02a · ⚖️ การ์ดจุดดุลยภาพ Demand–Supply (MB=MC · newsvendor · คำแนะนำ ไม่ทับกฎเดิม) · 2026-10-27b · 📏 การ์ดสถานะ: สัดส่วน คงเหลือ ÷ เกณฑ์ (เช่น 88 ÷ 99 = 0.89) + แก้ข้อความ "LT + safety = เกณฑ์" ให้บวกตรง · 2026-10-27a · 📦 ปุ่ม "รับของแล้ว" ต่อ PO (ของเข้าคลังแล้วแต่ยังไม่กดรับใน Odoo → ย้ายจาก PO ค้างเป็นสต็อก · บันทึกผู้กด/วันที่ · ยกเลิกได้ · หมดอายุเองเมื่อ Odoo รับ) · 📊 กราฟ: เปลี่ยนชื่อ "ใช้จริง"/"Actual" ให้ชัด · 2026-10-26a · 📅 พยากรณ์เดือนที่ 2 (fc_next2) · 🏆 สลับราย SKU AI/สูตรเดิม/เดือนก่อน ตามคะแนน · 2026-10-25b · 🎯 กรองความมั่นใจ AI (สูง/ปานกลาง/ต่ำ) หน้ารายการ SKU + เสนอซื้อ · 2026-10-25a · ☑ ซ่อน EX* ในหน้ารายการ SKU · 🛒 ป้าย/Log เปิด PR แล้ว (กันเปิดซ้ำ) · 2026-10-24b · ⏱️ เผื่อ Lead time 30% (ltBuffer — 12 → 16 วัน · ใช้คู่กับ alertShift) · 2026-10-24a · 🔺 ความเข้มการเตือน (alertShift ค่าเริ่ม 1 ขั้น: ระวังเดิม→วิกฤต · เฝ้าดูเดิม→ระวัง) · 2026-10-22b · 🧭 วิธีซื้อตาม Class (A/AR/B/C/E = AI · D = Min/Max · M = Min/Max+อายุยา · S = Min/Max หรือสั่งตามเคส) · 2026-10-22a · 📅 กราฟการใช้รายเดือนมีเดือนปัจจุบัน (Actual ถึงวันนี้ / Forecast เต็มเดือน / ทั้งคู่) · 2026-10-21a · 📈 เส้น ROP+Buffer% ในกราฟ · % เหนือ/ต่ำกว่า ROP ในการ์ด · การ์ด Class (Auto/Non-Auto) + รูปแบบโมเดล · 📗 Excel ส่งทีมจัดซื้อ (หน้า SKU + เสนอซื้อ) · 2026-10-20i · ☑ ซ่อนรหัส EX* (หน้าเสนอซื้อ AI + ตาม PO) · 2026-10-20h · 📚 ค้นหา SKU ครบ: ค้นรหัส/ชื่อสินค้าทั้งหมดใน Odoo ได้แม้ไม่มีสต็อก/ยอดใช้ (กล่อง "พบใน Odoo") · 📈 เฉลี่ยการใช้ตั้งแต่เดือนที่ SKU เริ่มมีการใช้ (ไม่นับเดือนว่างก่อนเริ่มขาย) · 🏠 แก้หน้าภาพรวมถูกกรองด้วยคำค้นเก่าจากหน้า SKU · ✅ PO ค้างนับเฉพาะที่มีเลข PO ยืนยัน (ตัด PO ปลอม/ค้างเก่า) · 🚚 แท็บ ตาม PO/เร่งส่ง (หน้าเสนอซื้อ) · 🧴 ซ่อน Mentor/Motiva ในหน้าเสนอซื้อ + สาขาตุน · 🔗 เลข PO อ้างอิงข้างตัวเลข PO ค้าง/+PO (กด = คัดลอก + ไปการ์ด PO) · 🚚 การ์ด PO ค้างใน drawer (เลข PO คัดลอกไปค้น Odoo · นัดส่ง · เลยกำหนดกี่วัน · ประวัติความตรงเวลา) · 🧴 ซ่อนซิลิโคน (Mentor/Motiva = Make-to-order) ในรายการ SKU · 🔎 หน้าเสนอซื้อ AI: แจงเหตุผลที่วิกฤต/ระวังไม่ถูกเสนอ · 🔎 ค้นเจอ SKU ที่ INACTIVE แต่ยังมีของ · 🟢 ตารางสาขา: แสดงแถวที่ปกติด้วย · 🏬 ตารางสาขา: เลือกหลาย SKU · 🔧 ตัวเลือก รวม/ไม่รวมของหมดอายุ (หน้าหัว·เครื่อง) · 🏬 สาขาที่ต้องจัดการ: เอาตัวกรองทีมระบุ/ผู้ใส่ความเห็นออก + บอกหัว Depth อื่นที่สาขามี · 📦 Lot ยืด/หุบ · 🔧 เลือกหลาย SKU + กางดูสาขาต่อ SKU · จำนวนเครื่องกำหนดเอง (MPT SLC 21 / Lumie 5) · 2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
+const APP_BUILD = '2026-11-11a · 📅 แผนสั่งล่วงหน้า 1 เดือน · 10a · แท็บ 🏭 คลังหลักใกล้หมด + 🚚 Tracking PO · 09d · Timeline เปิด PO · ยกเว้นถึง 1/3 วัน · บันทึกโดยไม่ต้องพิมพ์เหตุผล · 06g · การ์ด Lead time แก้ไขได้ · SKU ใหม่เฉลี่ยตามวันจริง · AVG SKU ใหม่ไม่หารเดือนว่าง · ตัวเลขบนแท่ง+เลื่อนดูได้ (WK15/วัน30) · 📆 กราฟรายสัปดาห์/รายวันใน drawer (กดแท่งเดือนเพื่อเจาะลง) · 2026-11-06a · 🏷️ Status: เอา ✎ ออก · ตัวกรอง/ช่องตั้งเอง/หมายเหตุ ใช้ลิสต์และป้ายเดียวกัน · 2026-11-05f · 🏷️ ตัวกรอง Status แยก PLAN (ระบบ) / PLAN ✎ (ทีมตั้งเอง) ตรงกับคอลัมน์ในตาราง · 2026-11-05e · 🏷️ Status ชุดเดียวกันทั้งตัวกรองและช่องตั้งเอง (เพิ่ม HOLD ในตัวกรอง · เพิ่ม OVER/DEAD ในช่องตั้งเอง) · 2026-11-05d · ตาราง Auto PR/PO แยกคอลัมน์ คะแนน / สถานะ · 2026-11-05c · ⇩ Export หน้า Auto PR/PO ได้ทุกแถว (ไม่ใช่แค่ 100) · 2026-11-05b · 🤖 Auto PR/PO: เลือกตัวหาร % Auto (ทุกรหัส / Active / Active+มียอดใช้) · นำเข้าเพดานคลัง/MOQ/ขนาดบรรจุ/VED จาก Excel · ธง MOQ > ระดับสั่ง · 2026-11-05a · 🤖 หน้า Auto PR/PO: คะแนนความพร้อม 0–10 ราย SKU (CV · ความแม่น AI · สม่ำเสมอ · LT · ผู้ขายตรงเวลา · พื้นที่คลัง · ความเสี่ยง) + เกจความคืบหน้าสู่เป้า · 2026-11-03a · 🔻 เส้นสัดส่วนวิกฤต: คงเหลือ ÷ เกณฑ์ระวัง < 0.85 = วิกฤต (Min/Max เทียบชิ้นกับ Min · ตั้งค่าได้ · 0 = ปิด) · 2026-11-02c · 🔢 ตัวกรอง AVG/ด. ด้วยเครื่องหมาย > ≥ < ≤ = ≠ (ตัวกรองเพิ่มเติม หน้ารายการ SKU) · 2026-11-02b · ⏱️ รอบสั่งซื้อสองความเร็ว (ตั้ง reviewDays ราย SKU ตามชั้น ABC + VED · พรีวิวผลต่อเงินจมก่อนกด) · 🏷️ VED ราย SKU · 2026-11-02a · ⚖️ การ์ดจุดดุลยภาพ Demand–Supply (MB=MC · newsvendor · คำแนะนำ ไม่ทับกฎเดิม) · 2026-10-27b · 📏 การ์ดสถานะ: สัดส่วน คงเหลือ ÷ เกณฑ์ (เช่น 88 ÷ 99 = 0.89) + แก้ข้อความ "LT + safety = เกณฑ์" ให้บวกตรง · 2026-10-27a · 📦 ปุ่ม "รับของแล้ว" ต่อ PO (ของเข้าคลังแล้วแต่ยังไม่กดรับใน Odoo → ย้ายจาก PO ค้างเป็นสต็อก · บันทึกผู้กด/วันที่ · ยกเลิกได้ · หมดอายุเองเมื่อ Odoo รับ) · 📊 กราฟ: เปลี่ยนชื่อ "ใช้จริง"/"Actual" ให้ชัด · 2026-10-26a · 📅 พยากรณ์เดือนที่ 2 (fc_next2) · 🏆 สลับราย SKU AI/สูตรเดิม/เดือนก่อน ตามคะแนน · 2026-10-25b · 🎯 กรองความมั่นใจ AI (สูง/ปานกลาง/ต่ำ) หน้ารายการ SKU + เสนอซื้อ · 2026-10-25a · ☑ ซ่อน EX* ในหน้ารายการ SKU · 🛒 ป้าย/Log เปิด PR แล้ว (กันเปิดซ้ำ) · 2026-10-24b · ⏱️ เผื่อ Lead time 30% (ltBuffer — 12 → 16 วัน · ใช้คู่กับ alertShift) · 2026-10-24a · 🔺 ความเข้มการเตือน (alertShift ค่าเริ่ม 1 ขั้น: ระวังเดิม→วิกฤต · เฝ้าดูเดิม→ระวัง) · 2026-10-22b · 🧭 วิธีซื้อตาม Class (A/AR/B/C/E = AI · D = Min/Max · M = Min/Max+อายุยา · S = Min/Max หรือสั่งตามเคส) · 2026-10-22a · 📅 กราฟการใช้รายเดือนมีเดือนปัจจุบัน (Actual ถึงวันนี้ / Forecast เต็มเดือน / ทั้งคู่) · 2026-10-21a · 📈 เส้น ROP+Buffer% ในกราฟ · % เหนือ/ต่ำกว่า ROP ในการ์ด · การ์ด Class (Auto/Non-Auto) + รูปแบบโมเดล · 📗 Excel ส่งทีมจัดซื้อ (หน้า SKU + เสนอซื้อ) · 2026-10-20i · ☑ ซ่อนรหัส EX* (หน้าเสนอซื้อ AI + ตาม PO) · 2026-10-20h · 📚 ค้นหา SKU ครบ: ค้นรหัส/ชื่อสินค้าทั้งหมดใน Odoo ได้แม้ไม่มีสต็อก/ยอดใช้ (กล่อง "พบใน Odoo") · 📈 เฉลี่ยการใช้ตั้งแต่เดือนที่ SKU เริ่มมีการใช้ (ไม่นับเดือนว่างก่อนเริ่มขาย) · 🏠 แก้หน้าภาพรวมถูกกรองด้วยคำค้นเก่าจากหน้า SKU · ✅ PO ค้างนับเฉพาะที่มีเลข PO ยืนยัน (ตัด PO ปลอม/ค้างเก่า) · 🚚 แท็บ ตาม PO/เร่งส่ง (หน้าเสนอซื้อ) · 🧴 ซ่อน Mentor/Motiva ในหน้าเสนอซื้อ + สาขาตุน · 🔗 เลข PO อ้างอิงข้างตัวเลข PO ค้าง/+PO (กด = คัดลอก + ไปการ์ด PO) · 🚚 การ์ด PO ค้างใน drawer (เลข PO คัดลอกไปค้น Odoo · นัดส่ง · เลยกำหนดกี่วัน · ประวัติความตรงเวลา) · 🧴 ซ่อนซิลิโคน (Mentor/Motiva = Make-to-order) ในรายการ SKU · 🔎 หน้าเสนอซื้อ AI: แจงเหตุผลที่วิกฤต/ระวังไม่ถูกเสนอ · 🔎 ค้นเจอ SKU ที่ INACTIVE แต่ยังมีของ · 🟢 ตารางสาขา: แสดงแถวที่ปกติด้วย · 🏬 ตารางสาขา: เลือกหลาย SKU · 🔧 ตัวเลือก รวม/ไม่รวมของหมดอายุ (หน้าหัว·เครื่อง) · 🏬 สาขาที่ต้องจัดการ: เอาตัวกรองทีมระบุ/ผู้ใส่ความเห็นออก + บอกหัว Depth อื่นที่สาขามี · 📦 Lot ยืด/หุบ · 🔧 เลือกหลาย SKU + กางดูสาขาต่อ SKU · จำนวนเครื่องกำหนดเอง (MPT SLC 21 / Lumie 5) · 2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -630,7 +630,7 @@ function viewAutoPo(el) {
   };
 }
 
-const VIEWS = { autopo: viewAutoPo, dashboard: viewDashboard, skus: viewSkus, branches: viewBranches, propose: viewPropose, promo: viewPromo, events: viewEvents, kpi: viewKpi, stats: viewStats, score: viewScore, hoard: viewHoard, mainwatch: viewMainWatch, potrack: viewPoTrack, heads: viewHeads, clearance: viewClearance, findings: viewFindings, feedback: viewFeedback, expiry: viewExpiry, vendors: viewVendors, import: viewImport, settings: viewSettings, logs: viewLogs, guide: viewGuide };
+const VIEWS = { autopo: viewAutoPo, dashboard: viewDashboard, skus: viewSkus, branches: viewBranches, propose: viewPropose, promo: viewPromo, events: viewEvents, kpi: viewKpi, stats: viewStats, score: viewScore, hoard: viewHoard, mainwatch: viewMainWatch, monthplan: viewMonthPlan, potrack: viewPoTrack, heads: viewHeads, clearance: viewClearance, findings: viewFindings, feedback: viewFeedback, expiry: viewExpiry, vendors: viewVendors, import: viewImport, settings: viewSettings, logs: viewLogs, guide: viewGuide };
 function route() {
   const name = (location.hash.replace('#/', '') || 'dashboard').split('?')[0];
   const fn = VIEWS[name] || viewDashboard;
@@ -656,7 +656,7 @@ function route() {
    Email = draftMailDialog ชุดเดียวกับโปรพิเศษ/งานพิเศษ (dp ส่งเองไม่ได้ → คัดลอก / เปิดโปรแกรมอีเมล · mailto แนบไฟล์ไม่ได้ จึงบอกให้แนบไฟล์ที่ export)
      เนื้อหา = หัวเรื่อง + ไทล์ + ตาราง (ไม่เกิน 40 แถว/ตาราง) · ผู้รับตั้งต้น FOCUS_TO แก้ได้ · log POST /api/notify kind PAGE_REPORT
    ไม่แสดงที่หน้า อัปเดตข้อมูล / ตั้งค่า / คู่มือ (ไม่ใช่รายงาน) · ไม่ยิง API ตอน export (ไม่กินโควตา D1) */
-const PAGE_LABEL = { autopo: 'Auto PR/PO', dashboard: 'ภาพรวม', skus: 'รายการ SKU', branches: 'การเบิกรายสาขา', propose: 'เสนอซื้อ (AI)', promo: 'โปรพิเศษ', events: 'งานพิเศษ', kpi: 'KPI', stats: 'ความแม่นของ AI', score: 'กระดานคะแนน AI', hoard: 'สาขาตุน · คลังขาด', mainwatch: 'คลังหลักใกล้หมด', potrack: 'Tracking PO', heads: 'หัว · เครื่อง',
+const PAGE_LABEL = { autopo: 'Auto PR/PO', dashboard: 'ภาพรวม', skus: 'รายการ SKU', branches: 'การเบิกรายสาขา', propose: 'เสนอซื้อ (AI)', promo: 'โปรพิเศษ', events: 'งานพิเศษ', kpi: 'KPI', stats: 'ความแม่นของ AI', score: 'กระดานคะแนน AI', hoard: 'สาขาตุน · คลังขาด', mainwatch: 'คลังหลักใกล้หมด', monthplan: 'แผนสั่งล่วงหน้า 1 เดือน', potrack: 'Tracking PO', heads: 'หัว · เครื่อง',
   clearance: 'ระบายของใกล้หมดอายุ', findings: 'บันทึกสิ่งที่พบ', feedback: 'เสียงจากหน้างาน', expiry: 'วันหมดอายุ', vendors: 'ผู้ขาย', logs: 'Log การใช้งาน' };
 const PAGE_TOOLS_HIDE = new Set(['import', 'settings', 'guide']);
 function mountPageTools(name) {
@@ -3803,6 +3803,137 @@ function viewPoTrack(el) {
   bindSortTh($('#ptTbl', el), PT, () => viewPoTrack(el));
   $$('#ptTbl tr[data-key]', el).forEach(r => r.onclick = () => openDrawer(r.dataset.key));
   $$('tr[data-vendor]', el).forEach(r => r.onclick = () => { PT.vendor = PT.vendor === r.dataset.vendor ? '' : r.dataset.vendor; viewPoTrack(el); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+}
+
+/* ==========================================================================
+   📅 แผนสั่งล่วงหน้า 1 เดือน (11 พ.ย. 2569 · เจ้าของ: "Forecast ล่วงหน้ายาว 1 เดือนว่าต้องสั่งกี่ชิ้น แล้วค่อยสั่งแซมเสริม
+       เพื่อลดค่าขนส่ง และให้ Supplier เตรียมของให้พร้อมส่ง ลด Lead time")
+   แนวคิด = Blanket order / Scheduled release: บอกผู้ขายยอดทั้งเดือนล่วงหน้า แล้วแบ่งส่งเป็นรอบ (1/2/4 รอบ) รวมทุก SKU ของผู้ขายเดียวกันส่งพร้อมกัน
+   ต่อ SKU: ใช้ 30 วัน (D30) = ค่าพยากรณ์ AI เดือนหน้า (it.fc_next · confOf ≠ none/low) ไม่มีก็ Max รายเดือน 3 เดือน ×(1+covBuffer%) · rate = D30/30
+   ต่อผู้ขาย: รอบแรกส่งวันที่ D0 = LT จริง (r.ltBase) ที่ยาวสุดของ SKU ที่ต้องสั่ง → รอบ k ส่งวันที่ d_k = D0 + (k−1)×30/N · แผนครอบคลุมถึง D0+30
+   จำนวนรอบ k (สะสม): q_k = ปัด( rate × d_{k+1} + Safety − (พร้อมใช้ + PO ค้าง) − Σ รอบก่อน )  (d_{N+1} = D0+30 · Safety = rate × r.safetyDays)
+     ปัดขึ้นตาม it.mult · ถ้า 0<q<it.moq ยกเป็น moq (รอบถัดไปลดลงเองเพราะคิดแบบสะสม)
+   ⚠ ขาดก่อนรอบแรก = (พร้อมใช้ + PO ค้าง) < rate × D0 → ต้อง "สั่งแซม/เร่ง" แยก (ดูแท็บ 🏭 คลังหลักใกล้หมด)
+   ส่งรอบแรกเข้าคิว PR ได้ (confirmSendPr) · Export Excel มุมบน = ตารางสรุปผู้ขาย + ตารางราย SKU ส่งให้ Supplier เตรียมของ
+   **ไม่เปลี่ยนสี/Status/ยอดแนะนำสั่งเดิม** — เป็นแผนแยก
+   ========================================================================== */
+const MP = { co: null, n: 2, q: '', sup: '', sel: new Set(), sort: 'sup', dir: 1, onlyGap: false };
+function monthPlan(co, N) {
+  const today = thTodayISO(), t0 = Date.parse(today + 'T00:00:00Z');
+  const cand = [];
+  for (const x of S.rows) {
+    const it = x.it, r = x.r;
+    if ((it.company || 'SLC') !== co || it.active === 'INACTIVE') continue;
+    if (mtoHide() && isMto(it)) continue;
+    if (exHide() && isEx(it)) continue;
+    if (teamOvrOf(it)) continue;
+    const cf = confOf(it), fcOk = cf.k !== 'none' && cf.k !== 'low' && +it.fc_next > 0;
+    const peak = r.covPeak ? r.covPeak.daily * 30 : 0;
+    const d30 = fcOk ? +it.fc_next : peak;
+    if (!(d30 > 0)) continue;
+    cand.push({ it, base: r, cf, key: selKey(it), src: fcOk ? 'ai' : 'max', d30, rate: d30 / 30, have: Math.max(0, +r.available || 0) + Math.max(0, +r.po || 0),
+      safety: d30 / 30 * Math.max(0, +r.safetyDays || 0), lt: Math.max(0, +(r.ltBase ?? r.lt) || 0), sup: it.supplier || '(ไม่ระบุผู้ขาย)' });
+  }
+  // D0 ต่อผู้ขาย = LT ยาวสุดของ SKU ที่ "ต้องสั่งจริง" ในช่วง LT ของตัวเอง + 30 วัน
+  const D0 = {};
+  for (const c of cand) if (c.rate * (c.lt + 30) + c.safety - c.have > 0) D0[c.sup] = Math.max(D0[c.sup] || 0, c.lt);
+  const gap = 30 / N, out = [];
+  for (const c of cand) {
+    const d0 = D0[c.sup]; if (d0 === undefined) continue;
+    const mult = +c.it.mult > 0 ? +c.it.mult : 0, moq = +c.it.moq > 0 ? +c.it.moq : 0;
+    const qs = []; let cum = 0;
+    for (let k = 1; k <= N; k++) {
+      const dNext = k === N ? d0 + 30 : d0 + k * gap;
+      let q = Math.ceil(c.rate * dNext + c.safety - c.have - cum - 1e-9);
+      if (q > 0) { if (mult) q = Math.ceil(q / mult) * mult; if (moq && q < moq) q = moq; } else q = 0;
+      qs.push(q); cum += q;
+    }
+    if (!(cum > 0)) continue;
+    const short = c.have < c.rate * d0 ? Math.ceil(d0 - c.have / c.rate) : 0;
+    out.push({ ...c, r: aiEval(c.it), d0, qs, total: cum, short, cost: +c.it.cost || 0, val: cum * (+c.it.cost || 0) });
+  }
+  const dates = sup => Array.from({ length: N }, (_, i) => new Date(t0 + Math.round((D0[sup] || 0) + i * gap) * 864e5).toISOString().slice(0, 10));
+  return { rows: out, dates, D0 };
+}
+function viewMonthPlan(el) {
+  const _ae = document.activeElement, _keep = _ae && _ae.id === 'mpQ' ? [_ae.selectionStart, _ae.selectionEnd] : null;
+  if (!MP.co || !companies().includes(MP.co)) MP.co = S.f.co !== 'ALL' && companies().includes(S.f.co) ? S.f.co : (companies()[0] || 'SLC');
+  const N = MP.n, plan = monthPlan(MP.co, N), all = plan.rows;
+  const bySup = {};
+  for (const x of all) { const o = bySup[x.sup] || (bySup[x.sup] = { k: x.sup, n: 0, rv: Array(N).fill(0), val: 0, short: 0, ai: 0 }); o.n++; o.val += x.val; x.qs.forEach((q, i) => o.rv[i] += q * x.cost); if (x.short) o.short++; if (x.src === 'ai') o.ai++; }
+  const sups = Object.values(bySup).sort((a, b) => b.val - a.val);
+  const q = MP.q.trim().toLowerCase();
+  const list = all.filter(x => (!MP.sup || x.sup === MP.sup) && (!MP.onlyGap || x.short > 0) && (!q || `${x.it.code} ${x.it.inv_id || ''} ${x.it.name} ${x.sup}`.toLowerCase().includes(q)));
+  const cols = [
+    { k: 'sup', label: 'ผู้ขาย', get: x => x.sup + '|' + String(1e12 - x.val).padStart(13, '0') },
+    { k: 'code', label: 'SKU / ชื่อ', get: x => x.it.code },
+    { k: 'd30', label: 'ใช้ 30 วัน', num: true, get: x => x.d30, title: '🤖 = ค่าพยากรณ์ AI เดือนหน้า · Max = เดือนสูงสุด 3 เดือน +buffer' },
+    { k: 'have', label: 'มีอยู่ + PO', num: true, get: x => x.have },
+    ...Array.from({ length: N }, (_, i) => ({ k: 'r' + i, label: `รอบ ${i + 1}`, num: true, get: x => x.qs[i] })),
+    { k: 'total', label: 'รวมทั้งเดือน', num: true, get: x => x.total },
+    { k: 'val', label: 'มูลค่า', num: true, get: x => x.val },
+  ];
+  const col = cols.find(c => c.k === MP.sort) || cols[0];
+  list.sort((a, b) => { const p = col.get(a), q2 = col.get(b); return (p > q2 ? 1 : p < q2 ? -1 : 0) * MP.dir; });
+  const sumV = all.reduce((a, x) => a + x.val, 0), r1V = all.reduce((a, x) => a + x.qs[0] * x.cost, 0), nShort = all.filter(x => x.short).length, nAi = all.filter(x => x.src === 'ai').length;
+  const selRows = list.filter(x => MP.sel.has(x.key) && x.qs[0] > 0), selV = selRows.reduce((a, x) => a + x.qs[0] * x.cost, 0);
+  const dShort = s => fmtDate(s);
+  el.innerHTML = `
+  <div class="page-head"><div><h2>📅 แผนสั่งล่วงหน้า 1 เดือน</h2>
+    <p class="muted">บอกผู้ขายยอดทั้งเดือนล่วงหน้า แล้วแบ่งส่งเป็นรอบ — รวมทุก SKU ของผู้ขายเดียวกันส่งพร้อมกัน (ลดค่าขนส่ง) และให้ผู้ขายเตรียมของรอ (ลด Lead time รอบถัดไป)</p></div>
+    <div class="seg" id="mpCo">${companies().map(k => `<button data-k="${k}" class="${MP.co === k ? 'on' : ''}">${esc(COMPANY_LBL[k] || k)}</button>`).join('')}</div></div>
+  <div class="kpis">
+    <div class="kpi"><div class="n">${fmtBaht(sumV)}</div><div class="l">ยอดสั่งทั้งเดือน · ${fmt(all.length)} SKU · ${fmt(sups.length)} ผู้ขาย</div></div>
+    <div class="kpi"><div class="n">${fmtBaht(r1V)}</div><div class="l">รอบ 1 (ต้องเปิด PR/PO ตอนนี้)</div></div>
+    <div class="kpi" id="mpGapK" style="cursor:pointer" title="กดเพื่อกรอง"><div class="n bad">${fmt(nShort)} <small class="muted">SKU</small></div><div class="l">⚠ ของจะขาดก่อนรอบแรกมาถึง → สั่งแซม/เร่ง</div></div>
+    <div class="kpi"><div class="n">${fmt(nAi)} <small class="muted">/ ${fmt(all.length)}</small></div><div class="l">🤖 ใช้ค่าพยากรณ์ AI (ที่เหลือใช้ Max 3 เดือน)</div></div>
+  </div>
+  <div class="toolbar" style="margin-top:12px">
+    <span class="small muted">แบ่งส่ง</span><div class="seg" id="mpN">${[1, 2, 4].map(n => `<button data-n="${n}" class="${N === n ? 'on' : ''}">${n} รอบ/เดือน</button>`).join('')}</div>
+    <select id="mpSup"><option value="">ผู้ขายทั้งหมด (${sups.length})</option>${sups.map(s => `<option value="${esc(s.k)}" ${MP.sup === s.k ? 'selected' : ''}>${esc(s.k)} · ${fmtBaht(s.val)}</option>`).join('')}</select>
+    <input id="mpQ" placeholder="ค้นหา SKU / ชื่อ / ผู้ขาย" value="${esc(MP.q)}" style="min-width:220px">
+    <label class="chk small"><input type="checkbox" id="mpGap" ${MP.onlyGap ? 'checked' : ''}> เฉพาะที่ขาดก่อนรอบแรก</label>
+    <span class="small muted">${fmt(list.length)} รายการ</span>
+    ${isPlanner() ? `<button class="btn btn-primary btn-sm" id="mpSend" ${selRows.length ? '' : 'disabled'} style="margin-left:auto">🛒 ส่งรอบ 1 เข้าคิว PR ${fmt(selRows.length)} รายการ${selRows.length ? ' · ' + fmtBaht(selV) : ''}</button>` : ''}</div>
+  <div class="card" style="margin-top:12px"><h3>🤝 สรุปตามผู้ขาย <span class="small muted">(กดแถวเพื่อดูเฉพาะผู้ขายนั้น · วันที่ = วันส่งของแต่ละรอบ)</span></h3><div class="tbl-wrap"><table id="mpSTbl"><thead><tr>
+    <th>ผู้ขาย</th><th class="num">SKU</th><th class="num">รอบแรกส่งใน (วัน)</th>${Array.from({ length: N }, (_, i) => `<th class="num">รอบ ${i + 1}</th>`).join('')}<th class="num">รวมทั้งเดือน</th><th class="num">⚠ ขาดก่อนรอบแรก</th></tr></thead><tbody>
+    ${sups.map(s => { const ds = plan.dates(s.k); return `<tr class="row ${MP.sup === s.k ? 'row-hi' : ''}" data-sup="${esc(s.k)}"><td><b>${esc(s.k)}</b></td><td class="num">${fmt(s.n)}</td><td class="num">${fmt(plan.D0[s.k])}</td>
+      ${s.rv.map((v, i) => `<td class="num">${fmtBaht(v)}<br><span class="small muted">${esc(dShort(ds[i]))}</span></td>`).join('')}<td class="num"><b>${fmtBaht(s.val)}</b></td><td class="num ${s.short ? 'bad' : ''}">${s.short ? fmt(s.short) : '–'}</td></tr>`; }).join('') || `<tr><td colspan="${N + 5}" class="muted">ไม่มีรายการที่ต้องสั่งใน 1 เดือนข้างหน้า</td></tr>`}
+  </tbody></table></div></div>
+  <div class="card" style="margin-top:12px"><h3>📋 แผนราย SKU</h3><div class="tbl-wrap"><table id="mpTbl"><thead><tr>${isPlanner() ? '<th><input type="checkbox" id="mpAll" title="เลือกทั้งหมดที่เห็น"></th>' : ''}${cols.map(c => `<th class="sortable${c.num ? ' num' : ''}" data-k="${c.k}"${c.title ? ` title="${esc(c.title)}"` : ''}>${esc(c.label)}${MP.sort === c.k ? (MP.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead><tbody>
+    ${list.slice(0, 600).map(x => { const it = x.it, uom = esc(it.uom || ''), ds = plan.dates(x.sup);
+      return `<tr class="row" data-key="${x.key}">
+      ${isPlanner() ? `<td class="nodrawer">${x.qs[0] > 0 ? `<input type="checkbox" class="mp-sel" data-k="${esc(x.key)}" ${MP.sel.has(x.key) ? 'checked' : ''}>` : ''}</td>` : ''}
+      <td class="small">${esc(x.sup)}</td>
+      <td class="name"><b>${esc(it.code)}</b> <span class="tag">${esc(it.whs)}</span> ${chip(x.base.level)}${isAutoPO(it) ? ' <span class="tag" title="Class AR* — Odoo สั่งเองตาม reordering rule">Auto</span>' : ''}<br><span class="small muted">${esc(it.name)}</span>${x.short ? `<br><span class="small bad">⚠ ของจะขาด ~${fmt(x.short)} วันก่อนรอบแรก — สั่งแซม/เร่ง</span>` : ''}</td>
+      <td class="num">${fmt(x.d30)} <span class="small muted">${uom}</span><br><span class="small muted" title="${esc(x.cf.why)}">${x.src === 'ai' ? '🤖 AI' : 'Max 3 ด.'} · ${fmt(x.rate, 2)}/วัน</span></td>
+      <td class="num">${fmt(x.have)}<br><span class="small muted">${fmt(x.base.available)} + PO ${fmt(x.base.po)}</span></td>
+      ${x.qs.map((q2, i) => `<td class="num">${q2 ? `<b>${fmt(q2)}</b>` : '<span class="muted">–</span>'}<br><span class="small muted">${esc(dShort(ds[i]))}</span></td>`).join('')}
+      <td class="num"><b>${fmt(x.total)}</b> <span class="small muted">${uom}</span></td><td class="num">${fmtBaht(x.val)}</td></tr>`; }).join('') || `<tr><td colspan="${cols.length + 1}" class="muted">ไม่มีรายการ</td></tr>`}
+    ${list.length > 600 ? `<tr><td colspan="${cols.length + 1}" class="muted">แสดง 600 จาก ${fmt(list.length)} — เลือกผู้ขาย/ค้นหาเพื่อกรอง (Export Excel ได้เฉพาะที่แสดง)</td></tr>` : ''}
+  </tbody></table></div></div>
+  <div class="callout" style="margin-top:12px"><b>วิธีคิด</b>: ใช้ 30 วัน = ค่าพยากรณ์ AI เดือนหน้า (เฉพาะ SKU ที่ AI มั่นใจกลาง/สูง) ไม่มีก็ใช้ยอดเดือนสูงสุด 3 เดือนล่าสุด +${fmt(S.global.covBuffer ?? 20)}%
+    · รอบแรกของผู้ขาย = Lead time จริงที่ยาวสุดของ SKU ที่ต้องสั่ง (ส่งพร้อมกันทั้งเจ้า) · รอบถัดไปห่างกัน ${fmt(30 / N, 1)} วัน · แผนครอบคลุม 30 วันนับจากรอบแรก
+    · จำนวนแต่ละรอบ = ให้ของพอถึงรอบถัดไป + Safety − (พร้อมใช้ + PO ค้าง) − ที่สั่งรอบก่อน · ปัดตามทวีคูณ/ขั้นต่ำ (MOQ) ของ SKU ถ้าตั้งไว้
+    · SKU ที่ทีมใส่หมายเหตุ ปกติ/HOLD ไม่อยู่ในแผน · <b>ไม่เปลี่ยนสี/Status/ยอดแนะนำสั่งเดิม</b> · ปุ่ม Excel มุมบน = ไฟล์ส่งให้ผู้ขายเตรียมของ</div>`;
+  $('#mpCo', el).onclick = e => { const k = e.target.dataset.k; if (!k) return; MP.co = k; MP.sup = ''; MP.sel.clear(); viewMonthPlan(el); };
+  $('#mpN', el).onclick = e => { const n = +e.target.dataset.n; if (!n) return; MP.n = n; if (/^r\d/.test(MP.sort)) MP.sort = 'sup'; viewMonthPlan(el); };
+  $('#mpSup', el).onchange = e => { MP.sup = e.target.value; viewMonthPlan(el); };
+  $('#mpGap', el).onchange = e => { MP.onlyGap = e.target.checked; viewMonthPlan(el); };
+  $('#mpGapK', el).onclick = () => { MP.onlyGap = !MP.onlyGap; viewMonthPlan(el); };
+  $('#mpQ', el).oninput = e => { MP.q = e.target.value; if (e.isComposing) return; clearTimeout(MP._qt); MP._qt = setTimeout(() => { if ($('#mpQ', el)) viewMonthPlan(el); }, 150); };
+  $('#mpQ', el).addEventListener('compositionend', e => { MP.q = e.target.value; viewMonthPlan(el); });
+  if (_keep) { const i = $('#mpQ', el); i.focus(); try { i.setSelectionRange(_keep[0], _keep[1]); } catch { } }
+  bindSortTh($('#mpTbl', el), MP, () => viewMonthPlan(el));
+  $$('tr[data-sup]', el).forEach(r => r.onclick = () => { MP.sup = MP.sup === r.dataset.sup ? '' : r.dataset.sup; viewMonthPlan(el); });
+  $$('.nodrawer', el).forEach(td => td.onclick = e => e.stopPropagation());
+  $$('.mp-sel', el).forEach(cb => cb.onchange = () => { cb.checked ? MP.sel.add(cb.dataset.k) : MP.sel.delete(cb.dataset.k); viewMonthPlan(el); });
+  const ca = $('#mpAll', el); if (ca) { const able = list.filter(x => x.qs[0] > 0); ca.checked = able.length > 0 && able.every(x => MP.sel.has(x.key)); ca.onchange = () => { able.forEach(x => ca.checked ? MP.sel.add(x.key) : MP.sel.delete(x.key)); viewMonthPlan(el); }; }
+  $$('#mpTbl tr[data-key]', el).forEach(r => r.onclick = () => openDrawer(r.dataset.key));
+  const sb = $('#mpSend', el); if (sb) sb.onclick = () => {
+    for (const x of selRows) PR.qty.set(x.key, x.qs[0]);
+    confirmSendPr(el, selRows, () => { MP.sel.clear(); viewMonthPlan(el); });
+  };
 }
 
 /** หน้า 🏬 เบิกรายสาขา */
