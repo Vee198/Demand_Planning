@@ -27,7 +27,8 @@ export const DEFAULT_SETTINGS = {
   ved: null,                // null | 'V' | 'E' | 'D'
   maxMonths: 6,             // above this coverage = overstock (blue)
   noteAuthors: ['Vee', 'Hongta', 'Reen', 'Adinan'],   // 📝 รายชื่อผู้ใส่หมายเหตุทีม (2 ต.ค. 2569) — แก้ได้ที่หน้า ตั้งค่า
-  includeBranch: true,      // count branch / clinic stock as available
+  includeBranch: false,     // 13 พ.ย. 2569: เจ้าของสั่ง — นับเฉพาะ "คลังหลัก" เป็นของพร้อมใช้ (เดิม true = นับสาขา/คลินิกด้วย) · ตั้งรายสาขา/SKU ได้ที่ลิ้นชัก
+  mainZeroRed: true,        // 13 พ.ย. 2569: คลังหลักเป็น 0 (และมีการใช้) = วิกฤต (แดง) ทันที ไม่ว่าสาขามีของ/มี PO ค้างหรือไม่ — "ทุกอย่างต้องมีติดคลังไว้"
   headCap: true,            // 🔧 หัว · เครื่อง (6 ต.ค. 2569): แนะนำสั่งของที่ซื้อเป็นหัว ปัดเป็นหัวเต็ม + ไม่เกิน เครื่อง Running × หัว/เครื่อง
   // จับคู่เครื่อง↔หัว — แก้ที่หน้า 🔧 หัว · เครื่อง · shots = Shot ต่อหัวที่เจ้าของกำหนด (7 ต.ค. 2569) มาก่อนตัวเลขในชื่อสินค้า
   //   (เจ้าของยืนยัน 8 ต.ค.: MPT 20,080 = ตรงกับชื่อใน Odoo (เคยพิมพ์ผิดเป็น 20,800) · Volnewmer 3,040 (ชื่อ F Tip 4,040 / I Tip 6,040 ขัดกัน) · Ulthera 2,400)
@@ -77,6 +78,8 @@ export const DEFAULT_SETTINGS = {
   ltBuffer: 30,
   // 9 พ.ย. 2569: การ์ด "เหลือใช้" ในลิ้นชัก = คงเหลือ ÷ (ยอดใช้เดือนสูงสุดใน 3 เดือนล่าสุด ÷30 × (1+covBuffer%)) — เฉพาะการแสดงผล ไม่กระทบสี/ROP
   covBuffer: 20,
+  // 13 พ.ย. 2569: กฎ B (Backtest) — SKU กลุ่ม A (20% บนของมูลค่าใช้ 12 เดือนต่อบริษัท · item.abcA ที่ app.js ใส่ให้) คำนวณ ROP/Order-up-to จากอัตราใช้ = Max 3 เดือน ÷30 ×(1+covBuffer%) แทน AVG
+  peakRuleA: true,
   // 🏆 สลับราย SKU (26 ต.ค. 2569 · เจ้าของ: "ตัวไหนสูตรปกติแม่นกว่าก็ใช้ปกติ ตัวไหน AI แม่นกว่าก็ใช้ AI")
   //   item.champ = {m:'old'|'naive', src, acc} จาก app.js (score.js skuChampion — เกณฑ์เข้ม: ชนะ AI ≥ 10 จุด ใน 3 เดือนล่าสุด
   //   + ใช้จริง ≥ 6 หน่วย + ชนะรายเดือนมากกว่า) · ใช้เฉพาะ SKU ที่กำลังจะใช้ค่าพยากรณ์ (policy fc หรือสวิตช์ useForecast)
@@ -303,9 +306,14 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
     safetyDaysEff = num(cfg.safetyDays);
     safety = daily * safetyDaysEff;
   }
-  let rop = daily * lt + safety;                          // reorder point (units)
+  // 🅱️ กฎ B (13 พ.ย. 2569) — กลุ่ม A เท่านั้น · สูตรปกติ (ไม่ใช่ Min/Max) · safety แบบวัน: ROP = p×(LT+S) · Order-up-to = p×(LT+รอบสั่ง+S) โดย p = Max 3 เดือน/30 ×(1+covBuffer%)
+  //   Backtest SLC มี.ค.–ต.ค. 2569: กลุ่ม A ขายไม่ได้น้อยลง (SKU ที่เคยขาด 65→42) · บรรทัด PO −32% · เงินจมกลุ่ม A +฿38M · สีวิกฤต/ระวังยังคิดจากค่าเฉลี่ยเหมือนเดิม
+  const peakM0 = series.slice(-3).reduce((m0, v) => Math.max(m0, num(v)), 0);
+  const peakD0 = peakM0 / 30 * (1 + Math.max(0, Math.min(200, cfg.covBuffer === undefined ? 20 : num(cfg.covBuffer))) / 100);
+  const peakRule = !!(item.abcA && cfg.peakRuleA !== false && !mm && peakD0 > 0 && safetyDaysEff === num(cfg.safetyDays));
+  let rop = peakRule ? peakD0 * (lt + safetyDaysEff) : daily * lt + safety;                          // reorder point (units)
   if (cfg.minQty !== null && cfg.minQty !== undefined && num(cfg.minQty) > rop) rop = num(cfg.minQty);
-  let orderUpTo = daily * (lt + num(cfg.reviewDays)) + safety;   // target level
+  let orderUpTo = peakRule ? peakD0 * (lt + num(cfg.reviewDays) + safetyDaysEff) : daily * (lt + num(cfg.reviewDays)) + safety;   // target level
   if (cfg.maxQty !== null && cfg.maxQty !== undefined && num(cfg.maxQty) > 0) orderUpTo = Math.min(orderUpTo, num(cfg.maxQty));
   // 🧭 Min/Max (D · M · S ที่ใช้บ่อย) / สั่งตามเคส (S ที่นานๆ ใช้) — แทนสูตร LT×เฉลี่ย+safety (22 ต.ค. 2569)
   let mmInfo = null;
@@ -363,7 +371,8 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
     if (days > num(cfg.maxMonths) * 30) return 'blue';
     return 'green';
   }
-  const level = levelOf(basisDays);
+  let level = levelOf(basisDays);
+  if (cfg.mainZeroRed !== false && avg > 0 && sohMain <= 0) level = 'red';   // ⛔ คลังหลักไม่มีของ = วิกฤตเลย (13 พ.ย. 2569) — levelPO ไม่แตะ ให้ WAIT_PO ยังทำงานเมื่อ PO จะมาทัน
   const levelPO = levelOf(covDaysPO);
   // ตัวเลขที่ใช้ตัดสินเส้นสัดส่วน — ส่งออกไปให้หน้าจออธิบายได้ว่า "แดงเพราะอะไร" (กฎข้อ 1: หน้าจอห้ามคิดเอง)
   //   critUnit = 'qty' สำหรับ Min/Max (เทียบชิ้นกับ Min) · 'days' สำหรับสูตรปกติ (เทียบวันกับเกณฑ์ระวัง)
@@ -441,7 +450,7 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
   return {
     avg: round(avg, 1), daily: round(daily, 3), lt, newMode: newMode ? { days: nd, total: round(nt, 1), first: item.new_fu || null } : null,
     avgSrc: useFc ? 'forecast' : ch ? 'champ-' + ch.m : 'history', champ: ch, avgHist: round(avgHist, 1), fc,
-    policy: pol.key, policyWhy: pol.why, mm: mmInfo, alertShift: shift, ltBase, ltBuffer: ltBufPct,   // เก็บทั้ง 2 ค่าไว้เสมอ เพื่อให้เทียบกันได้ในหน้าจอ
+    peakRule, policy: pol.key, policyWhy: pol.why, mm: mmInfo, alertShift: shift, ltBase, ltBuffer: ltBufPct,   // เก็บทั้ง 2 ค่าไว้เสมอ เพื่อให้เทียบกันได้ในหน้าจอ
     safetySrc: (cfg.safetyMethod === 'stat') ? 'stat' : (cfg.useForecastSafety && item.fc_mult && +item.fc_mult > 1 && daily > 0 ? 'forecast' : 'days'),
     sohMain, sohBranch, sohAll, expQty, po, available, position,
     covPeak, covDays: isFinite(covDays) ? round(covDays, 0) : null, covMonths: isFinite(covDays) ? round(covDays / 30, 1) : null,

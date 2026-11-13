@@ -110,7 +110,21 @@ async function getSettings(env) {
   const out = {}; for (const r of rows) { try { out[r.key] = JSON.parse(r.value); } catch { out[r.key] = r.value; } }
   return out;
 }
+// 13 พ.ย. 2569 — ย้ายค่ากลางครั้งเดียว: ค่ากลางที่เคยบันทึกไว้มี includeBranch=true ทับค่าเริ่มต้นใหม่ → ตั้งเป็น false (นับเฉพาะคลังหลัก) + mainZeroRed=true
+//   ทำครั้งเดียว (ธง mainOnlyV1) · หลังจากนั้นเจ้าของแก้เองที่หน้า ตั้งค่า ได้ปกติ · ค่าราย SKU ไม่แตะ
+let _mainOnlyDone = false;
+async function ensureMainOnly(env) {
+  if (_mainOnlyDone) return;
+  const s = await getSettings(env), g = s.global || {};
+  if (!g.mainOnlyV1) {
+    const next = { ...g, includeBranch: false, mainZeroRed: true, mainOnlyV1: true };
+    await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind('global', JSON.stringify(next)).run();
+    try { await env.DB.prepare('INSERT INTO activity_log (ts, team, action, target, detail, ip, ua) VALUES (?,?,?,?,?,?,?)').bind(nowISO(), 'system', 'SETTINGS_MIGRATE', 'global', JSON.stringify({ includeBranch: [g.includeBranch ?? null, false], mainZeroRed: true }), '', '').run(); } catch { }
+  }
+  _mainOnlyDone = true;
+}
 app.get('/api/settings', async c => {
+  await ensureMainOnly(c.env);
   const s = await getSettings(c.env);
   return c.json({ global: { ...DEFAULT_SETTINGS, ...(s.global || {}) }, months: s.months || [], monthsBy: { SLC: s.months || [], ...(s.monthsBy || {}) }, asOf: s.asOf || null, lastImport: s.lastImport || null, defaults: DEFAULT_SETTINGS });
 });
@@ -154,6 +168,7 @@ async function newSkuInfo(env) {
 app.get('/api/items', async c => {
   await ensureHotIndexes(c.env);
   await ensureForecastCols(c.env);          // คอลัมน์ fc_* / pack_* ต้องมีก่อน SELECT i.*
+  await ensureMainOnly(c.env);
   const s = await getSettings(c.env);
   const activeOnly = c.req.query('all') !== '1';
   const sql = `SELECT i.*, k.settings_json, k.manual_status, k.note, k.updated_by AS k_updated_by, k.updated_at AS k_updated_at,
