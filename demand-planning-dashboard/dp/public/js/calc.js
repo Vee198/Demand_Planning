@@ -28,7 +28,8 @@ export const DEFAULT_SETTINGS = {
   maxMonths: 6,             // above this coverage = overstock (blue)
   noteAuthors: ['Vee', 'Hongta', 'Reen', 'Adinan'],   // 📝 รายชื่อผู้ใส่หมายเหตุทีม (2 ต.ค. 2569) — แก้ได้ที่หน้า ตั้งค่า
   includeBranch: false,     // 13 พ.ย. 2569: เจ้าของสั่ง — นับเฉพาะ "คลังหลัก" เป็นของพร้อมใช้ (เดิม true = นับสาขา/คลินิกด้วย) · ตั้งรายสาขา/SKU ได้ที่ลิ้นชัก
-  mainZeroRed: true,        // 13 พ.ย. 2569: คลังหลักเป็น 0 (และมีการใช้) = วิกฤต (แดง) ทันที ไม่ว่าสาขามีของ/มี PO ค้างหรือไม่ — "ทุกอย่างต้องมีติดคลังไว้"
+  mainZeroRed: true,
+  countReservedMain: true,     // 16 พ.ย. 2569: ของที่ถูกจองในคลังหลัก (EKW*) นับเป็นของในคลังหลัก = Available + res_main (= On hand ของ EKW)        // 13 พ.ย. 2569: คลังหลักเป็น 0 (และมีการใช้) = วิกฤต (แดง) ทันที ไม่ว่าสาขามีของ/มี PO ค้างหรือไม่ — "ทุกอย่างต้องมีติดคลังไว้"
   headCap: true,            // 🔧 หัว · เครื่อง (6 ต.ค. 2569): แนะนำสั่งของที่ซื้อเป็นหัว ปัดเป็นหัวเต็ม + ไม่เกิน เครื่อง Running × หัว/เครื่อง
   // จับคู่เครื่อง↔หัว — แก้ที่หน้า 🔧 หัว · เครื่อง · shots = Shot ต่อหัวที่เจ้าของกำหนด (7 ต.ค. 2569) มาก่อนตัวเลขในชื่อสินค้า
   //   (เจ้าของยืนยัน 8 ต.ค.: MPT 20,080 = ตรงกับชื่อใน Odoo (เคยพิมพ์ผิดเป็น 20,800) · Volnewmer 3,040 (ชื่อ F Tip 4,040 / I Tip 6,040 ขัดกัน) · Ulthera 2,400)
@@ -278,7 +279,8 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
 
   // stock by location — main = warehouse (EKW) + hospital (TLH) ; branch = Branch + TLH-Branch + PHM
   // (each import layout zeroes the columns that don't apply to the row, so summing is safe for both layouts)
-  const sohMain = num(item.soh_ekw) + num(item.soh_tlh);
+  const resMain = cfg.countReservedMain !== false ? Math.max(0, num(item.res_main)) : 0;
+  const sohMain = num(item.soh_ekw) + num(item.soh_tlh) + resMain;
   const sohBranch = num(item.soh_branch) + num(item.soh_tlh_branch) + num(item.soh_phm);
   const sohAll = sohMain + sohBranch;
   const expQty = num(item.exp_qty);
@@ -452,7 +454,7 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
     avgSrc: useFc ? 'forecast' : ch ? 'champ-' + ch.m : 'history', champ: ch, avgHist: round(avgHist, 1), fc,
     peakRule, policy: pol.key, policyWhy: pol.why, mm: mmInfo, alertShift: shift, ltBase, ltBuffer: ltBufPct,   // เก็บทั้ง 2 ค่าไว้เสมอ เพื่อให้เทียบกันได้ในหน้าจอ
     safetySrc: (cfg.safetyMethod === 'stat') ? 'stat' : (cfg.useForecastSafety && item.fc_mult && +item.fc_mult > 1 && daily > 0 ? 'forecast' : 'days'),
-    sohMain, sohBranch, sohAll, expQty, po, available, position,
+    sohMain, resMain, sohBranch, sohAll, expQty, po, available, position,
     covPeak, covDays: isFinite(covDays) ? round(covDays, 0) : null, covMonths: isFinite(covDays) ? round(covDays / 30, 1) : null,
     covDaysPO: isFinite(covDaysPO) ? round(covDaysPO, 0) : null, covMonthsPO: isFinite(covDaysPO) ? round(covDaysPO / 30, 1) : null,
     safety: round(safety, 1), safetyDays: round(safetyDaysEff, 0), rop: round(rop, 1), ropDays: round(ropDays, 0),

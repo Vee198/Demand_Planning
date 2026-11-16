@@ -249,6 +249,17 @@ app.get('/api/items', async c => {
       it.new_fu = x.fu; it.new_tot = x.tot; it.new_days = x.days;
     }
   } catch { }
+  // 16 พ.ย. 2569: ของที่ "ถูกจอง" ในคลังหลัก (location ขึ้นต้น EKW · ไม่นับ RHO) — soh_ekw จากบอทเป็น Available (หักจอง) แต่ของยังอยู่ในคลัง
+  //   → it.res_main = Σ sku_lots.reserved ของ EKW* ให้ calc.js บวกกลับเข้าคลังหลัก (cfg.countReservedMain · ค่าเริ่มต้นเปิด)
+  try {
+    const rr = (await c.env.DB.prepare(`SELECT company, code, product_code, SUM(reserved) AS r FROM sku_lots
+      WHERE UPPER(location) LIKE 'EKW%' AND UPPER(location) NOT LIKE '%RHO%' AND reserved > 0 GROUP BY company, code, product_code`).all()).results || [];
+    if (rr.length) {
+      const m = new Map();
+      for (const x of rr) for (const k of [x.code && `c|${x.company}|${x.code}`, x.product_code && `i|${x.company}|${x.product_code}`]) if (k) m.set(k, Math.max(m.get(k) || 0, +x.r || 0));
+      for (const it of items) { const co = it.company || 'SLC'; const v = m.get(`c|${co}|${it.code}`) ?? (it.inv_id ? m.get(`i|${co}|${it.inv_id}`) : undefined); if (v > 0) it.res_main = Math.round(v * 100) / 100; }
+    }
+  } catch { }
   // PO ค้าง = เฉพาะที่ยืนยันด้วยเลข PO (ดู verifiedPoOut) — ค่าเดิมจากบอทเก็บไว้ที่ po_out_odoo
   try {
     const vp = await verifiedPoOut(c.env);

@@ -1055,3 +1055,20 @@ Auto อยู่แล้วแต่แกว่งขึ้นแท็บ �
 - **แผน 📅 1 เดือน (monthPlan)**: รอบแรกของแต่ละ SKU = LT ของ SKU นั้น (d0 = c.lt; รอบ k ถึงที่ LT + k×(30/N)); วันสั่งของผู้ขายเดียวกันเป็นวันเดียวกัน (วันนี้ + i×ช่วง) ตารางสรุปผู้ขายแสดง "สั่ง dd" + LT ต่ำสุด–สูงสุด; ตาราง SKU แสดง "ถึง dd" (tooltip = วันสั่ง). `plan.dates(sup, lt)`; คืน `D0` (max) และ `D0min`.
 - ทดสอบ: node evaluate (ยอด 100–300/เดือน, LT 20) abcA=false ROP 243/ยอด 373 → abcA=true ROP 314/ยอด 482 · Playwright หน้า monthplan โหลดได้ ไม่มี error (ผู้ขาย ก: LT 12–60 วัน, สั่ง 13 พ.ย. / 28 พ.ย.).
 - แก้ public/ เท่านั้น (calc.js/app.js/sw.js) → Ctrl+F5 พอ ไม่ต้อง restart (sw dp-v109, build 2026-11-13b). ค่าแนะนำสั่งของ SKU กลุ่ม A จะเพิ่มขึ้น (ตั้งใจ) — เงินจมกลุ่ม A คาด +฿38M.
+
+
+## รอบ 39 (13 พ.ย. 2569) — ตัวกรอง 🏷️ Class หน้าเสนอซื้อ (AI)
+- เจ้าของ: Class Assembly กับ E ไม่สั่ง → เพิ่มดรอปดาวน์ **🏷️ Class** ในแถบตัวกรองหน้า `#/propose` (ติ๊กถูก = แสดง · ติ๊กออก = ซ่อน; ปุ่ม "แสดงทุก Class" / "ค่าเริ่มต้น (ซ่อน E + Assembly)"). รายการ Class นับ SKU จริงของบริษัทที่เลือก (Class เป็นตัวพิมพ์ใหญ่ · ว่าง = "(ไม่มี Class)").
+- **ค่าเริ่มต้น = ซ่อน E + ASSEMBLY** (เก็บ localStorage `dp-pr-clsoff` เป็น JSON ของ Class ที่ซ่อน; เครื่องที่ยังไม่เคยตั้ง = ค่าเริ่มต้น). Class ที่ซ่อนไม่นับใน KPI/ตาราง/กล่อง "ไม่ถูกเสนอเพราะ…" (`clsOff(it)` ใน proposeRows และ prSkipped). ไม่กระทบหน้ารายการ SKU/สี/Status/ยอดแนะนำสั่งของ SKU เอง และคำนวณวิธีซื้อตาม Class (calc.js policy) ไม่เปลี่ยน.
+- ฟังก์ชัน: `clsKey`, `clsOffSet`, `clsOff` (ก่อน mtoHide ใน app.js). แก้ public/ เท่านั้น → Ctrl+F5 (sw dp-v110, build 2026-11-13c).
+- ทดสอบ Playwright (ข้อมูลจำลอง): ดรอปดาวน์ขึ้น "ซ่อน 2" → กด "แสดงทุก Class" ขึ้น "(ทั้งหมด)" · ไม่มี error.
+
+
+## รอบ 40 (16 พ.ย. 2569) — คลังหลัก (EKW) นับของที่ถูกจอง (Reserved) ด้วย
+- เจ้าของ: Ellansé S หน้า Odoo มี EKW-CNI On hand 42 (Reserved 42 → Available 0) แต่ dp แสดงคลัง 0 · ต้องเป็น 42. บอทส่ง `soh_ekw` = Available (หักจองแล้ว — รอบ 4 วันที่ 23 ก.ย.) จึงเป็น 0. (ตอบคำถาม: นับเข้าคลังหลัก · ใช้ทุก SKU)
+- **src/index.js** (GET /api/items): หลัง newSkuInfo ใส่ `it.res_main` = Σ `sku_lots.reserved` ของ location ขึ้นต้น `EKW` (UPPER LIKE 'EKW%') **ไม่นับที่มี RHO** (EKW-CNI/RHO = ของรอคืน Supplier) จับคู่ด้วย code หรือ product_code=inv_id ต่อบริษัท. ต้องมีข้อมูล lot จากบอทแล้ว (ตาราง sku_lots) ไม่มีก็ไม่เปลี่ยนอะไร. ไม่นับ TLH/สาขา (ผู้ใช้ระบุ EKW เท่านั้น).
+- **calc.js**: `countReservedMain: true` (DEFAULT_SETTINGS) → `sohMain = soh_ekw + soh_tlh + res_main` (คืน `r.resMain` ด้วย) → กระทบ available/position/สี/Status/ยอดแนะนำสั่ง/แท็บ 🏭 คลังหลักใกล้หมด/กฎ "คลังหลัก 0 = วิกฤต" ทั้งระบบ (ตั้งใจ — ของที่จองยังอยู่ในคลังจริง). ปิดได้ที่ ตั้งค่า → "นับของที่ถูกจองในคลังหลัก" = ไม่ใช่ (กลับไปใช้ Available).
+- **app.js**: การ์ด "พร้อมใช้" แสดง "(รวมจอง 42)" ข้างตัวเลขคลัง · การ์ด "สต็อกตามที่เก็บ" ช่องคลัง (WHS) แสดง "+ จอง 42" (ตัวเลข soh_ekw เดิมยังเป็น Available) · select ตั้งค่า countReservedMain.
+- ข้อจำกัด: ถ้า lot ที่จองอยู่ในคลัง EKW แต่ใบเบิกจะย้ายของออกไปเร็วๆ นี้ (เช่นส่งสาขา) ตัวเลขจะลดลงเองรอบซิงก์ถัดไป · ยอดที่ Odoo "จอง" แต่ SKU นั้นไม่มีข้อมูล lot → ยังเป็นค่าเดิม.
+- ทดสอบ: node calc (soh_ekw 0 + res_main 42 → sohMain 42, ปิดสวิตช์ → 0) · API ฐานทดสอบ (EKW-CNI 42 ✔ · TLC-CNI 5 ✘ · EKW-CNI/RHO 9 ✘ → res_main 42).
+- แก้ src/ → **ต้อง restart Start-Dashboard** + Ctrl+F5 (sw dp-v111, build 2026-11-16a).
