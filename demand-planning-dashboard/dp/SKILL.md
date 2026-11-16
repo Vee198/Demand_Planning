@@ -1072,3 +1072,12 @@ Auto อยู่แล้วแต่แกว่งขึ้นแท็บ �
 - ข้อจำกัด: ถ้า lot ที่จองอยู่ในคลัง EKW แต่ใบเบิกจะย้ายของออกไปเร็วๆ นี้ (เช่นส่งสาขา) ตัวเลขจะลดลงเองรอบซิงก์ถัดไป · ยอดที่ Odoo "จอง" แต่ SKU นั้นไม่มีข้อมูล lot → ยังเป็นค่าเดิม.
 - ทดสอบ: node calc (soh_ekw 0 + res_main 42 → sohMain 42, ปิดสวิตช์ → 0) · API ฐานทดสอบ (EKW-CNI 42 ✔ · TLC-CNI 5 ✘ · EKW-CNI/RHO 9 ✘ → res_main 42).
 - แก้ src/ → **ต้อง restart Start-Dashboard** + Ctrl+F5 (sw dp-v111, build 2026-11-16a).
+
+
+## รอบ 41 (17 พ.ย. 2569) — คลังหลัก EKW ไม่นับ location ลงท้าย RHO / SHO
+- เจ้าของ: Stock on hand ของ Odoo มี `EKW-CNI/RHO` และ `EKW-CNI/SHO` — location ที่ตามหลังด้วย RHO, SHO ห้ามนับเป็นคลังหลัก.
+- **ฝั่ง dp** (src/index.js GET /api/items): อ่าน `sku_lots` ทุกแถว location ขึ้นต้น EKW แล้วแยกตามชื่อ segment (`/RHO`, `-SHO`, ลูกของมัน เช่น `EKW-CNI/SHO/x`): `res_main` = Σ reserved เฉพาะ location ปกติ (ไม่นับ RHO/SHO) · `exc_main` = Σ Available (qty−reserved) ของ SHO + ของ RHO **เฉพาะเมื่อ `soh_rho` ว่าง** (บอทรุ่นเก่า) — บอทรุ่นใหม่ตัด RHO ออกจาก `soh_ekw` เองเป็น `soh_rho` อยู่แล้ว (EXCLUDE_LOCATIONS_DEFAULT ["EKW-CNI/RHO"]) จึงไม่ตัดซ้ำ.
+- **calc.js**: `excludeRhoSho: true` → `sohMain = max(0, soh_ekw − exc_main) + soh_tlh + res_main` · คืน `r.excMain`. ปิดที่ตั้งค่า "ไม่นับ location ลงท้าย RHO / SHO" · การ์ดพร้อมใช้ขึ้น "(ตัด SHO n)".
+- **ยังไม่ได้แก้บอท** (ไม่มีสิทธิ์โฟลเดอร์บอทในรอบนี้): ถ้าอยากให้ `soh_ekw` จากบอทไม่รวม SHO ตั้งแต่ต้น ให้เพิ่ม `EKW-CNI/SHO` ใน `config.yaml → master_sync.exclude_locations` (แล้วบอทจะส่งเป็น soh_rho รวมกับ RHO) — dp จะยังตัด SHO จาก sku_lots ซ้ำอีกชั้น **ห้ามเปิดทั้งสองทางพร้อมกัน** ไม่งั้นตัดซ้ำ → ถ้าเพิ่มที่บอท ให้ปิดสวิตช์ excludeRhoSho (RHO ยังไม่ซ้ำเพราะ dp ตัด RHO เฉพาะ soh_rho ว่าง).
+- ข้อจำกัด: ต้องมีข้อมูล lot ของ SKU นั้นแล้ว (sku_lots) · SKU ที่ SHO อยู่แต่ไม่มี lot sync → ยังนับตาม soh_ekw เดิม.
+- ทดสอบ API ฐานทดสอบ: EKW-CNI 42 (จอง 42) · SHO 1 + SHO 3(จอง 1→2) + RHO 1 (soh_rho ว่าง) → res_main 42, exc_main 4; TLC ไม่นับ. แก้ src/ → **restart Start-Dashboard** + Ctrl+F5 (sw dp-v112, build 2026-11-17a).

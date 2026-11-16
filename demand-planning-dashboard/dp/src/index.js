@@ -249,15 +249,27 @@ app.get('/api/items', async c => {
       it.new_fu = x.fu; it.new_tot = x.tot; it.new_days = x.days;
     }
   } catch { }
-  // 16 พ.ย. 2569: ของที่ "ถูกจอง" ในคลังหลัก (location ขึ้นต้น EKW · ไม่นับ RHO) — soh_ekw จากบอทเป็น Available (หักจอง) แต่ของยังอยู่ในคลัง
-  //   → it.res_main = Σ sku_lots.reserved ของ EKW* ให้ calc.js บวกกลับเข้าคลังหลัก (cfg.countReservedMain · ค่าเริ่มต้นเปิด)
+  // 16 พ.ย. 2569: ของที่ "ถูกจอง" ในคลังหลัก (location ขึ้นต้น EKW) — soh_ekw จากบอทเป็น Available (หักจอง) แต่ของยังอยู่ในคลัง
+  //   → it.res_main = Σ reserved ของ EKW* ให้ calc.js บวกกลับเข้าคลังหลัก (cfg.countReservedMain · ค่าเริ่มต้นเปิด)
+  // 17 พ.ย. 2569: location ที่ลงท้ายด้วย RHO / SHO (เช่น EKW-CNI/RHO, EKW-CNI/SHO) ไม่นับเป็นคลังหลัก
+  //   → ไม่นับจองของมัน และ it.exc_main = Σ Available ของ SHO (บอทตัด RHO ออกจาก soh_ekw เองแล้วเป็น soh_rho — ถ้า soh_rho ว่าง = บอทรุ่นเก่า ให้ตัด RHO ที่นี่ด้วย)
   try {
-    const rr = (await c.env.DB.prepare(`SELECT company, code, product_code, SUM(reserved) AS r FROM sku_lots
-      WHERE UPPER(location) LIKE 'EKW%' AND UPPER(location) NOT LIKE '%RHO%' AND reserved > 0 GROUP BY company, code, product_code`).all()).results || [];
+    const rr = (await c.env.DB.prepare(`SELECT company, code, product_code, location, qty, reserved FROM sku_lots
+      WHERE UPPER(location) LIKE 'EKW%' AND (qty != 0 OR reserved > 0)`).all()).results || [];
     if (rr.length) {
-      const m = new Map();
-      for (const x of rr) for (const k of [x.code && `c|${x.company}|${x.code}`, x.product_code && `i|${x.company}|${x.product_code}`]) if (k) m.set(k, Math.max(m.get(k) || 0, +x.r || 0));
-      for (const it of items) { const co = it.company || 'SLC'; const v = m.get(`c|${co}|${it.code}`) ?? (it.inv_id ? m.get(`i|${co}|${it.inv_id}`) : undefined); if (v > 0) it.res_main = Math.round(v * 100) / 100; }
+      const m = new Map(), put = (k, f, v) => { if (!k) return; const o = m.get(k) || { res: 0, rho: 0, sho: 0 }; o[f] += v; m.set(k, o); };
+      for (const x of rr) {
+        const loc = String(x.location || '').toUpperCase(), q = +x.qty || 0, rs = +x.reserved || 0;
+        const kind = /(^|[\/\- ])RHO([\/ ]|$)/.test(loc) ? 'rho' : /(^|[\/\- ])SHO([\/ ]|$)/.test(loc) ? 'sho' : 'res';
+        const v = kind === 'res' ? rs : Math.max(0, q - rs);
+        for (const k of [x.code && `c|${x.company}|${x.code}`, x.product_code && `i|${x.company}|${x.product_code}`]) put(k, kind, v);
+      }
+      for (const it of items) {
+        const co = it.company || 'SLC', o = m.get(`c|${co}|${it.code}`) || (it.inv_id ? m.get(`i|${co}|${it.inv_id}`) : null); if (!o) continue;
+        if (o.res > 0) it.res_main = Math.round(o.res * 100) / 100;
+        const exc = o.sho + (it.soh_rho === null || it.soh_rho === undefined ? o.rho : 0);
+        if (exc > 0) it.exc_main = Math.round(exc * 100) / 100;
+      }
     }
   } catch { }
   // PO ค้าง = เฉพาะที่ยืนยันด้วยเลข PO (ดู verifiedPoOut) — ค่าเดิมจากบอทเก็บไว้ที่ po_out_odoo
