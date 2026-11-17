@@ -9,7 +9,7 @@ import { SC_MODELS, SC_LBL, SC_SHORT, SC_WINDOW, SC_MARGIN, SC_SKU_MARGIN, SC_SK
 
 // เวอร์ชันของโค้ดหน้าเว็บ — โชว์ที่แถบซ้ายล่างและหน้า "ตั้งค่า" เพื่อเช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหนอยู่
 // (8 ก.ย. 2569: เคยเจอเบราว์เซอร์แคช app.js เก่าไว้ ทำให้ดูเหมือนโค้ดใหม่ไม่ทำงาน)
-const APP_BUILD = '2026-11-17d · 📝 การ์ด PR ในหน้า SKU (กันเปิดซ้ำ) · 🅿️ Lumie วิกฤต/ระวัง เข้าเสนอซื้อแม้ไม่มี AI · 2026-11-17c · 🗓️ ตัวกรองช่วง พอใช้อีก (วัน) หน้าเสนอซื้อ · 2026-11-17b · 📝 PR ที่เปิดแล้วแต่ยังไม่มี PO (เลข PR + วันที่เปิด + รอกี่วัน) · 2026-11-17a · 🏭 คลังหลักไม่นับ location ลงท้าย RHO/SHO · 2026-11-16a · 🏭 คลังหลักนับของที่ถูกจอง (EKW On hand) · 2026-11-13c · 🏷️ ตัวกรอง Class หน้าเสนอซื้อ (ซ่อน E/Assembly) · 2026-11-13b · 🅱️ กฎ B กลุ่ม A (Max 3 เดือน) · แผน 1 เดือนใช้ LT ราย SKU · 2026-11-13a · วิกฤตเมื่อคลังหลักเป็น 0 + นับเฉพาะคลังหลัก · 11a · 📅 แผนสั่งล่วงหน้า 1 เดือน · 10a · แท็บ 🏭 คลังหลักใกล้หมด + 🚚 Tracking PO · 09d · Timeline เปิด PO · ยกเว้นถึง 1/3 วัน · บันทึกโดยไม่ต้องพิมพ์เหตุผล · 06g · การ์ด Lead time แก้ไขได้ · SKU ใหม่เฉลี่ยตามวันจริง · AVG SKU ใหม่ไม่หารเดือนว่าง · ตัวเลขบนแท่ง+เลื่อนดูได้ (WK15/วัน30) · 📆 กราฟรายสัปดาห์/รายวันใน drawer (กดแท่งเดือนเพื่อเจาะลง) · 2026-11-06a · 🏷️ Status: เอา ✎ ออก · ตัวกรอง/ช่องตั้งเอง/หมายเหตุ ใช้ลิสต์และป้ายเดียวกัน · 2026-11-05f · 🏷️ ตัวกรอง Status แยก PLAN (ระบบ) / PLAN ✎ (ทีมตั้งเอง) ตรงกับคอลัมน์ในตาราง · 2026-11-05e · 🏷️ Status ชุดเดียวกันทั้งตัวกรองและช่องตั้งเอง (เพิ่ม HOLD ในตัวกรอง · เพิ่ม OVER/DEAD ในช่องตั้งเอง) · 2026-11-05d · ตาราง Auto PR/PO แยกคอลัมน์ คะแนน / สถานะ · 2026-11-05c · ⇩ Export หน้า Auto PR/PO ได้ทุกแถว (ไม่ใช่แค่ 100) · 2026-11-05b · 🤖 Auto PR/PO: เลือกตัวหาร % Auto (ทุกรหัส / Active / Active+มียอดใช้) · นำเข้าเพดานคลัง/MOQ/ขนาดบรรจุ/VED จาก Excel · ธง MOQ > ระดับสั่ง · 2026-11-05a · 🤖 หน้า Auto PR/PO: คะแนนความพร้อม 0–10 ราย SKU (CV · ความแม่น AI · สม่ำเสมอ · LT · ผู้ขายตรงเวลา · พื้นที่คลัง · ความเสี่ยง) + เกจความคืบหน้าสู่เป้า · 2026-11-03a · 🔻 เส้นสัดส่วนวิกฤต: คงเหลือ ÷ เกณฑ์ระวัง < 0.85 = วิกฤต (Min/Max เทียบชิ้นกับ Min · ตั้งค่าได้ · 0 = ปิด) · 2026-11-02c · 🔢 ตัวกรอง AVG/ด. ด้วยเครื่องหมาย > ≥ < ≤ = ≠ (ตัวกรองเพิ่มเติม หน้ารายการ SKU) · 2026-11-02b · ⏱️ รอบสั่งซื้อสองความเร็ว (ตั้ง reviewDays ราย SKU ตามชั้น ABC + VED · พรีวิวผลต่อเงินจมก่อนกด) · 🏷️ VED ราย SKU · 2026-11-02a · ⚖️ การ์ดจุดดุลยภาพ Demand–Supply (MB=MC · newsvendor · คำแนะนำ ไม่ทับกฎเดิม) · 2026-10-27b · 📏 การ์ดสถานะ: สัดส่วน คงเหลือ ÷ เกณฑ์ (เช่น 88 ÷ 99 = 0.89) + แก้ข้อความ "LT + safety = เกณฑ์" ให้บวกตรง · 2026-10-27a · 📦 ปุ่ม "รับของแล้ว" ต่อ PO (ของเข้าคลังแล้วแต่ยังไม่กดรับใน Odoo → ย้ายจาก PO ค้างเป็นสต็อก · บันทึกผู้กด/วันที่ · ยกเลิกได้ · หมดอายุเองเมื่อ Odoo รับ) · 📊 กราฟ: เปลี่ยนชื่อ "ใช้จริง"/"Actual" ให้ชัด · 2026-10-26a · 📅 พยากรณ์เดือนที่ 2 (fc_next2) · 🏆 สลับราย SKU AI/สูตรเดิม/เดือนก่อน ตามคะแนน · 2026-10-25b · 🎯 กรองความมั่นใจ AI (สูง/ปานกลาง/ต่ำ) หน้ารายการ SKU + เสนอซื้อ · 2026-10-25a · ☑ ซ่อน EX* ในหน้ารายการ SKU · 🛒 ป้าย/Log เปิด PR แล้ว (กันเปิดซ้ำ) · 2026-10-24b · ⏱️ เผื่อ Lead time 30% (ltBuffer — 12 → 16 วัน · ใช้คู่กับ alertShift) · 2026-10-24a · 🔺 ความเข้มการเตือน (alertShift ค่าเริ่ม 1 ขั้น: ระวังเดิม→วิกฤต · เฝ้าดูเดิม→ระวัง) · 2026-10-22b · 🧭 วิธีซื้อตาม Class (A/AR/B/C/E = AI · D = Min/Max · M = Min/Max+อายุยา · S = Min/Max หรือสั่งตามเคส) · 2026-10-22a · 📅 กราฟการใช้รายเดือนมีเดือนปัจจุบัน (Actual ถึงวันนี้ / Forecast เต็มเดือน / ทั้งคู่) · 2026-10-21a · 📈 เส้น ROP+Buffer% ในกราฟ · % เหนือ/ต่ำกว่า ROP ในการ์ด · การ์ด Class (Auto/Non-Auto) + รูปแบบโมเดล · 📗 Excel ส่งทีมจัดซื้อ (หน้า SKU + เสนอซื้อ) · 2026-10-20i · ☑ ซ่อนรหัส EX* (หน้าเสนอซื้อ AI + ตาม PO) · 2026-10-20h · 📚 ค้นหา SKU ครบ: ค้นรหัส/ชื่อสินค้าทั้งหมดใน Odoo ได้แม้ไม่มีสต็อก/ยอดใช้ (กล่อง "พบใน Odoo") · 📈 เฉลี่ยการใช้ตั้งแต่เดือนที่ SKU เริ่มมีการใช้ (ไม่นับเดือนว่างก่อนเริ่มขาย) · 🏠 แก้หน้าภาพรวมถูกกรองด้วยคำค้นเก่าจากหน้า SKU · ✅ PO ค้างนับเฉพาะที่มีเลข PO ยืนยัน (ตัด PO ปลอม/ค้างเก่า) · 🚚 แท็บ ตาม PO/เร่งส่ง (หน้าเสนอซื้อ) · 🧴 ซ่อน Mentor/Motiva ในหน้าเสนอซื้อ + สาขาตุน · 🔗 เลข PO อ้างอิงข้างตัวเลข PO ค้าง/+PO (กด = คัดลอก + ไปการ์ด PO) · 🚚 การ์ด PO ค้างใน drawer (เลข PO คัดลอกไปค้น Odoo · นัดส่ง · เลยกำหนดกี่วัน · ประวัติความตรงเวลา) · 🧴 ซ่อนซิลิโคน (Mentor/Motiva = Make-to-order) ในรายการ SKU · 🔎 หน้าเสนอซื้อ AI: แจงเหตุผลที่วิกฤต/ระวังไม่ถูกเสนอ · 🔎 ค้นเจอ SKU ที่ INACTIVE แต่ยังมีของ · 🟢 ตารางสาขา: แสดงแถวที่ปกติด้วย · 🏬 ตารางสาขา: เลือกหลาย SKU · 🔧 ตัวเลือก รวม/ไม่รวมของหมดอายุ (หน้าหัว·เครื่อง) · 🏬 สาขาที่ต้องจัดการ: เอาตัวกรองทีมระบุ/ผู้ใส่ความเห็นออก + บอกหัว Depth อื่นที่สาขามี · 📦 Lot ยืด/หุบ · 🔧 เลือกหลาย SKU + กางดูสาขาต่อ SKU · จำนวนเครื่องกำหนดเอง (MPT SLC 21 / Lumie 5) · 2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
+const APP_BUILD = '2026-11-18a · 🔀 กราฟ Product Move เข้า/ออกคลัง · 📈 Trend + Forecast 15 วัน/2 เดือน + ความแม่น · ⚙️ ซ่อนตั้งค่าขั้นสูง · 2026-11-17d · 📝 การ์ด PR ในหน้า SKU (กันเปิดซ้ำ) · 🅿️ Lumie วิกฤต/ระวัง เข้าเสนอซื้อแม้ไม่มี AI · 2026-11-17c · 🗓️ ตัวกรองช่วง พอใช้อีก (วัน) หน้าเสนอซื้อ · 2026-11-17b · 📝 PR ที่เปิดแล้วแต่ยังไม่มี PO (เลข PR + วันที่เปิด + รอกี่วัน) · 2026-11-17a · 🏭 คลังหลักไม่นับ location ลงท้าย RHO/SHO · 2026-11-16a · 🏭 คลังหลักนับของที่ถูกจอง (EKW On hand) · 2026-11-13c · 🏷️ ตัวกรอง Class หน้าเสนอซื้อ (ซ่อน E/Assembly) · 2026-11-13b · 🅱️ กฎ B กลุ่ม A (Max 3 เดือน) · แผน 1 เดือนใช้ LT ราย SKU · 2026-11-13a · วิกฤตเมื่อคลังหลักเป็น 0 + นับเฉพาะคลังหลัก · 11a · 📅 แผนสั่งล่วงหน้า 1 เดือน · 10a · แท็บ 🏭 คลังหลักใกล้หมด + 🚚 Tracking PO · 09d · Timeline เปิด PO · ยกเว้นถึง 1/3 วัน · บันทึกโดยไม่ต้องพิมพ์เหตุผล · 06g · การ์ด Lead time แก้ไขได้ · SKU ใหม่เฉลี่ยตามวันจริง · AVG SKU ใหม่ไม่หารเดือนว่าง · ตัวเลขบนแท่ง+เลื่อนดูได้ (WK15/วัน30) · 📆 กราฟรายสัปดาห์/รายวันใน drawer (กดแท่งเดือนเพื่อเจาะลง) · 2026-11-06a · 🏷️ Status: เอา ✎ ออก · ตัวกรอง/ช่องตั้งเอง/หมายเหตุ ใช้ลิสต์และป้ายเดียวกัน · 2026-11-05f · 🏷️ ตัวกรอง Status แยก PLAN (ระบบ) / PLAN ✎ (ทีมตั้งเอง) ตรงกับคอลัมน์ในตาราง · 2026-11-05e · 🏷️ Status ชุดเดียวกันทั้งตัวกรองและช่องตั้งเอง (เพิ่ม HOLD ในตัวกรอง · เพิ่ม OVER/DEAD ในช่องตั้งเอง) · 2026-11-05d · ตาราง Auto PR/PO แยกคอลัมน์ คะแนน / สถานะ · 2026-11-05c · ⇩ Export หน้า Auto PR/PO ได้ทุกแถว (ไม่ใช่แค่ 100) · 2026-11-05b · 🤖 Auto PR/PO: เลือกตัวหาร % Auto (ทุกรหัส / Active / Active+มียอดใช้) · นำเข้าเพดานคลัง/MOQ/ขนาดบรรจุ/VED จาก Excel · ธง MOQ > ระดับสั่ง · 2026-11-05a · 🤖 หน้า Auto PR/PO: คะแนนความพร้อม 0–10 ราย SKU (CV · ความแม่น AI · สม่ำเสมอ · LT · ผู้ขายตรงเวลา · พื้นที่คลัง · ความเสี่ยง) + เกจความคืบหน้าสู่เป้า · 2026-11-03a · 🔻 เส้นสัดส่วนวิกฤต: คงเหลือ ÷ เกณฑ์ระวัง < 0.85 = วิกฤต (Min/Max เทียบชิ้นกับ Min · ตั้งค่าได้ · 0 = ปิด) · 2026-11-02c · 🔢 ตัวกรอง AVG/ด. ด้วยเครื่องหมาย > ≥ < ≤ = ≠ (ตัวกรองเพิ่มเติม หน้ารายการ SKU) · 2026-11-02b · ⏱️ รอบสั่งซื้อสองความเร็ว (ตั้ง reviewDays ราย SKU ตามชั้น ABC + VED · พรีวิวผลต่อเงินจมก่อนกด) · 🏷️ VED ราย SKU · 2026-11-02a · ⚖️ การ์ดจุดดุลยภาพ Demand–Supply (MB=MC · newsvendor · คำแนะนำ ไม่ทับกฎเดิม) · 2026-10-27b · 📏 การ์ดสถานะ: สัดส่วน คงเหลือ ÷ เกณฑ์ (เช่น 88 ÷ 99 = 0.89) + แก้ข้อความ "LT + safety = เกณฑ์" ให้บวกตรง · 2026-10-27a · 📦 ปุ่ม "รับของแล้ว" ต่อ PO (ของเข้าคลังแล้วแต่ยังไม่กดรับใน Odoo → ย้ายจาก PO ค้างเป็นสต็อก · บันทึกผู้กด/วันที่ · ยกเลิกได้ · หมดอายุเองเมื่อ Odoo รับ) · 📊 กราฟ: เปลี่ยนชื่อ "ใช้จริง"/"Actual" ให้ชัด · 2026-10-26a · 📅 พยากรณ์เดือนที่ 2 (fc_next2) · 🏆 สลับราย SKU AI/สูตรเดิม/เดือนก่อน ตามคะแนน · 2026-10-25b · 🎯 กรองความมั่นใจ AI (สูง/ปานกลาง/ต่ำ) หน้ารายการ SKU + เสนอซื้อ · 2026-10-25a · ☑ ซ่อน EX* ในหน้ารายการ SKU · 🛒 ป้าย/Log เปิด PR แล้ว (กันเปิดซ้ำ) · 2026-10-24b · ⏱️ เผื่อ Lead time 30% (ltBuffer — 12 → 16 วัน · ใช้คู่กับ alertShift) · 2026-10-24a · 🔺 ความเข้มการเตือน (alertShift ค่าเริ่ม 1 ขั้น: ระวังเดิม→วิกฤต · เฝ้าดูเดิม→ระวัง) · 2026-10-22b · 🧭 วิธีซื้อตาม Class (A/AR/B/C/E = AI · D = Min/Max · M = Min/Max+อายุยา · S = Min/Max หรือสั่งตามเคส) · 2026-10-22a · 📅 กราฟการใช้รายเดือนมีเดือนปัจจุบัน (Actual ถึงวันนี้ / Forecast เต็มเดือน / ทั้งคู่) · 2026-10-21a · 📈 เส้น ROP+Buffer% ในกราฟ · % เหนือ/ต่ำกว่า ROP ในการ์ด · การ์ด Class (Auto/Non-Auto) + รูปแบบโมเดล · 📗 Excel ส่งทีมจัดซื้อ (หน้า SKU + เสนอซื้อ) · 2026-10-20i · ☑ ซ่อนรหัส EX* (หน้าเสนอซื้อ AI + ตาม PO) · 2026-10-20h · 📚 ค้นหา SKU ครบ: ค้นรหัส/ชื่อสินค้าทั้งหมดใน Odoo ได้แม้ไม่มีสต็อก/ยอดใช้ (กล่อง "พบใน Odoo") · 📈 เฉลี่ยการใช้ตั้งแต่เดือนที่ SKU เริ่มมีการใช้ (ไม่นับเดือนว่างก่อนเริ่มขาย) · 🏠 แก้หน้าภาพรวมถูกกรองด้วยคำค้นเก่าจากหน้า SKU · ✅ PO ค้างนับเฉพาะที่มีเลข PO ยืนยัน (ตัด PO ปลอม/ค้างเก่า) · 🚚 แท็บ ตาม PO/เร่งส่ง (หน้าเสนอซื้อ) · 🧴 ซ่อน Mentor/Motiva ในหน้าเสนอซื้อ + สาขาตุน · 🔗 เลข PO อ้างอิงข้างตัวเลข PO ค้าง/+PO (กด = คัดลอก + ไปการ์ด PO) · 🚚 การ์ด PO ค้างใน drawer (เลข PO คัดลอกไปค้น Odoo · นัดส่ง · เลยกำหนดกี่วัน · ประวัติความตรงเวลา) · 🧴 ซ่อนซิลิโคน (Mentor/Motiva = Make-to-order) ในรายการ SKU · 🔎 หน้าเสนอซื้อ AI: แจงเหตุผลที่วิกฤต/ระวังไม่ถูกเสนอ · 🔎 ค้นเจอ SKU ที่ INACTIVE แต่ยังมีของ · 🟢 ตารางสาขา: แสดงแถวที่ปกติด้วย · 🏬 ตารางสาขา: เลือกหลาย SKU · 🔧 ตัวเลือก รวม/ไม่รวมของหมดอายุ (หน้าหัว·เครื่อง) · 🏬 สาขาที่ต้องจัดการ: เอาตัวกรองทีมระบุ/ผู้ใส่ความเห็นออก + บอกหัว Depth อื่นที่สาขามี · 📦 Lot ยืด/หุบ · 🔧 เลือกหลาย SKU + กางดูสาขาต่อ SKU · จำนวนเครื่องกำหนดเอง (MPT SLC 21 / Lumie 5) · 2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -2038,10 +2038,11 @@ function openDrawer(key) {
   </div>
   ${aiAdviceBox(it)}
   ${promoDrawerNote(it)}
+  <div class="card" id="drDaily" style="margin-top:12px"></div>
+  <div class="card" id="drMoves" style="margin-top:12px"></div>
   <div class="dgrid">
   <div class="dcol">
   <div class="card" style="margin-top:12px"><h3>การใช้รายเดือน <span id="drCurSw" class="small" style="float:right;font-weight:400"></span></h3><div class="chart-box"><canvas id="drChart"></canvas></div><div id="drStats" class="small muted" style="margin-top:6px"></div></div>
-  <div class="card" id="drDaily" style="margin-top:12px"></div>
   ${fcCard(it, row.r)}
   ${timelineCard(it, row.r)}
   <div class="card" style="margin-top:12px"><h3>📉 คาดการณ์สต็อกล่วงหน้า <span class="small muted">(Stock runway — ใช้ AVG ปัจจุบัน)</span> <label class="small muted" style="float:right;font-weight:400" title="เส้นเหลือง = ROP + buffer — จุดที่ควรเริ่มสั่งก่อนถึง ROP จริง เผื่อของมาช้า/ใช้เกินคาด (ใส่ 0 = ซ่อนเส้น)">Buffer เหนือ ROP <input type="number" id="drBuf" min="0" max="100" step="5" style="width:54px;padding:1px 4px"> %</label></h3><div class="chart-box" style="height:260px"><canvas id="drProj"></canvas></div>
@@ -2064,9 +2065,10 @@ function openDrawer(key) {
   </div>
   <div class="dcol">
   <div class="card note-card" style="margin-top:12px" id="drNotes"><h3>📝 หมายเหตุทีม <span class="small muted">(ใส่วันที่ + ชื่อผู้ใส่ · เลือกเปลี่ยน status ได้)</span></h3><div class="small muted">กำลังโหลด…</div></div>
+  <details id="drAdv" style="margin-top:12px"><summary class="btn btn-ghost" style="display:inline-flex;cursor:pointer" title="ข้อมูลหลัก (Class/เพดานคลัง/INACTIVE …) · ปรับค่าเฉพาะ SKU (Safety/Min-Max/Status ตั้งเอง …)">⚙️ ตั้งค่าขั้นสูง <span class="small muted">(ข้อมูลหลัก · ปรับค่าเฉพาะ SKU · Status ตั้งเอง)</span></summary>
   ${masterCard(it)}
   <form id="drForm">
-  <div class="card comment-card" style="margin-top:12px"><h3>💬 ความคิดเห็น / เหตุผลพิเศษ</h3>
+  <div class="card comment-card" style="display:none"><h3>💬 ความคิดเห็น / เหตุผลพิเศษ</h3>
     <p class="small muted" style="margin:0 0 8px">เช่น สินค้านี้วิกฤตแต่มีเหตุผลพิเศษว่าทำไม (นอกเหนือจากสินค้าทดแทน) — ทีมอื่นที่มาดูจะได้รู้ว่าเกิดอะไรขึ้น</p>
     ${isPlanner() ? '' : '<div class="viewer-note" style="margin-bottom:8px">ทีมของคุณดูได้อย่างเดียว — พิมพ์ดูได้ แต่บันทึกไม่ได้</div>'}
     <textarea name="note" rows="3" style="width:100%;resize:vertical" placeholder="เช่น supplier ส่งช้าช่วงปีใหม่ / รอ QC ล็อตใหม่ / โปรฯ 100 แถม 5">${esc(it.note || '')}</textarea>
@@ -2098,11 +2100,12 @@ function openDrawer(key) {
   <div id="drWhatIf"></div>
   <div class="form-actions"><span class="small muted" style="margin-right:auto">${it.k_updated_by ? `แก้ล่าสุดโดย ${esc(it.k_updated_by)} · ${fmtDate(it.k_updated_at)}` : ''}</span>
     ${isPlanner() ? `<button class="btn btn-ghost btn-danger" id="drReset">รีเซ็ตเป็นค่ากลาง</button><button class="btn btn-primary" id="drSave">💾 บันทึก</button>` : ''}</div>
+  </details>
   <div class="card" style="margin-top:12px" id="drBranch"><h3>🏬 การเบิกรายสาขา</h3><div class="small muted">กำลังโหลด…</div></div>
   <div class="card" style="margin-top:12px"><h3>ประวัติการแก้ไข SKU นี้</h3><div id="drLogs" class="small muted">กำลังโหลด…</div></div>
   </div></div></div>`;
 
-  const close = () => { document.removeEventListener('keydown', onEsc); dr.classList.add('hidden'); $('#drawerBackdrop').classList.add('hidden'); S.charts.dr?.destroy(); delete S.charts.dr; S.charts.proj?.destroy(); delete S.charts.proj; };
+  const close = () => { document.removeEventListener('keydown', onEsc); dr.classList.add('hidden'); $('#drawerBackdrop').classList.add('hidden'); S.charts.dr?.destroy(); delete S.charts.dr; S.charts.proj?.destroy(); delete S.charts.proj; S.charts.mv?.destroy(); delete S.charts.mv; };
   $('#drClose').onclick = close; $('#drawerBackdrop').onclick = close;
   // เต็มหน้าจอแล้วไม่มี "ข้างนอก" ให้คลิกปิด → ผูก Esc ไว้แทน (ถอด listener ตอนปิดกันซ้อนกันหลายตัว)
   // Esc ปิดกล่อง (openModal) ที่ซ้อนอยู่ก่อน — ไม่ปิด drawer ไปพร้อมกัน (22 ก.ย. 2569: กด Esc ในกล่องเปิด PR แล้ว drawer หายทั้งแผง)
@@ -2545,6 +2548,7 @@ function renderSummary(it, r, manual) {
     </div>`; bindPoRefs();
   fillPxFacts(it, r);
   fillAiAcc(it);
+  renderMoves(it);
   bindMoqFact(it);
   bindLtFact(it);
 }
@@ -2742,6 +2746,86 @@ function dySelect(it, r, month, week = '') {
   DY.key = (it.company || 'SLC') + '|' + it.whs + '|' + it.code; DY.month = month; DY.week = week;
   drawChart(it, r);   // วาดกราฟเดือนใหม่ให้ไฮไลต์ + เรียก renderDaily ต่อให้เอง
 }
+/* 📈 17 พ.ย. 2569 — อัตราพยากรณ์ต่อวัน + ความแม่น (การ์ดรายสัปดาห์·รายวัน) */
+const dyNextYM = ym => { let y = +ym.slice(0, 4), m = +ym.slice(5, 7) + 1; if (m > 12) { m = 1; y++; } return `${y}-${dyP(m)}`; };
+function dyRate(it, r) {
+  const fcM = String(it.fc_month || '').slice(0, 7), has = it.fc_next !== null && it.fc_next !== undefined && /^\d{4}-\d{2}$/.test(fcM);
+  const avgDay = r.avg > 0 ? r.avg / 30 : 0, dim = ym => +dyMonthEnd(ym).slice(8);
+  const n2 = has && it.fc_next2 !== null && it.fc_next2 !== undefined ? +it.fc_next2 : null;
+  const monthQ = ym => !has ? null : ym <= fcM ? +it.fc_next : ym === dyNextYM(fcM) ? (n2 ?? +it.fc_next) : (n2 ?? +it.fc_next);
+  const rate = d => { const ym = d.slice(0, 7), q = monthQ(ym); return q === null ? avgDay : Math.max(0, q) / dim(ym); };
+  const sum = (a, b) => { let s = 0; for (let x = a; x <= b; x = dyAdd(x, 1)) s += rate(x); return s; };
+  return { has, fcM, rate, sum, src: has ? `AI ${fmtYM(fcM)}${n2 !== null ? ' + ' + fmtYM(dyNextYM(fcM)) : ''}` : 'ไม่มีค่าพยากรณ์ AI — ใช้ AVG/วัน' };
+}
+const FCH = {};
+async function loadFch(co) {
+  if (FCH[co] !== undefined) return FCH[co] instanceof Promise ? await FCH[co] : FCH[co];
+  FCH[co] = (async () => { try { const j = await api(`/api/fc-history?company=${encodeURIComponent(co)}`); const m = new Map(); for (const [mo, code, fc] of j.rows || []) { if (!m.has(code)) m.set(code, {}); m.get(code)[String(mo).slice(0, 7)] = +fc; } return m; } catch { return new Map(); } })();
+  FCH[co] = await FCH[co]; return FCH[co];
+}
+// ความแม่น = 1 − |จริง − พยากรณ์| ÷ จริง (ต่ำสุด 0) · 15 วัน = เดือนนี้ตั้งแต่วันที่ 1 ถึงข้อมูลล่าสุด (พยากรณ์เดือนนี้ × วันที่ผ่าน ÷ วันในเดือน)
+//   2 เดือน = เดือนที่ปิดแล้วที่เคยมีพยากรณ์ (fc_history) ล่าสุด 2 เดือน + ผลทดสอบย้อนหลังของ SKU (backtest_detail)
+async function dyAccFill(it, r, map, asof, fr) {
+  const key = S.drKey, co = it.company || 'SLC';
+  const accOf = (a, f) => a > 0 ? Math.max(0, 1 - Math.abs(a - f) / a) : null;
+  const pc = v => v === null ? '–' : `${fmt(v * 100, 0)}%`;
+  const col = v => v === null ? '' : v >= 0.8 ? 'color:var(--good,#12a36b)' : v >= 0.6 ? 'color:#d9760a' : 'color:var(--critical,#e0475b)';
+  const [fch, bt] = await Promise.all([loadFch(co), loadBtCo(co).catch(() => null)]);
+  if (S.drKey !== key || !$('#dyAcc')) return;
+  const h = fch.get(it.code) || {}, curYM = asof.slice(0, 7), el = +asof.slice(8), dimC = +dyMonthEnd(curYM).slice(8);
+  let A = 0; for (let x = curYM + '-01'; x <= asof; x = dyAdd(x, 1)) A += map.get(x) || 0;
+  const fcCur = h[curYM] ?? (fr.has && fr.fcM === curYM ? +it.fc_next : null);
+  const F15 = fcCur === null ? null : fcCur * el / dimC, a15 = F15 === null ? null : accOf(A, F15);
+  const ms = monthsOf(co).map(m => String(m).slice(0, 7));
+  const past = Object.keys(h).filter(m => m < curYM && ms.includes(m)).sort().slice(-2).map(m => ({ m, f: h[m], a: +it.u[ms.indexOf(m)] || 0 }));
+  const sa = past.reduce((s, x) => s + x.a, 0), sf = past.reduce((s, x) => s + Math.abs(x.a - x.f), 0), aM = sa > 0 ? Math.max(0, 1 - sf / sa) : null;
+  const rows = bt ? (bt.byCode[it.code] || []) : [], s = rows.find(x => x.w === it.whs) || rows[0], M = bt?.data?.months?.length || 0;
+  const aBt = s ? btSkuAcc(s, 'p', M) : null;
+  const t15 = F15 === null ? '<span class="muted">ไม่มีค่าพยากรณ์ของเดือนนี้</span>'
+    : `<b style="${col(a15)}">${pc(a15)}</b> <span class="muted">(1–${el} ${esc(fmtYM(curYM))}: พยากรณ์ ${fmt(F15, 1)} vs จริง ${fmt(A, 1)}${el < 7 ? ' · เพิ่งเริ่มเดือน เชื่อได้น้อย' : ''})</span>`;
+  const t2 = past.length ? `<b style="${col(aM)}">${pc(aM)}</b> <span class="muted">(${past.map(x => `${esc(fmtYM(x.m))} พยากรณ์ ${fmt(x.f, 1)} vs จริง ${fmt(x.a, 1)}`).join(' · ')})</span>` : '<span class="muted">ยังไม่มีเดือนที่ปิดแล้วให้เทียบ</span>';
+  const tb = aBt === null ? '' : ` · ทดสอบย้อนหลัง ${M} เดือน <b style="${col(Math.max(0, aBt))}">${aBt < 0 ? '&lt; 0%' : pc(aBt)}</b>`;
+  $('#dyAcc').innerHTML = `🎯 <b>ความแม่นของพยากรณ์</b> · 15 วัน: ${t15}<br>🎯 2 เดือน (รายเดือน): ${t2}${tb}${fr.has ? '' : ' · <span class="tr-down">SKU นี้ไม่มีค่าพยากรณ์ AI — เส้น Forecast ใช้ AVG/วัน</span>'}`;
+}
+/* 🔀 17 พ.ย. 2569 — Product Move: ของเข้า/ออกคลังหลัก EKW (stock.move.line จริงจาก Odoo ผ่านบอท · GET /moves) */
+const MOVES = new Map(), MV = { mode: 'week' };
+const MV_K = { in_po: ['รับจากผู้ขาย', '#12a36b'], in_tr: ['โอนเข้าจากสาขา/คลังอื่น', '#7fd1a8'], in_adj: ['เข้าอื่นๆ/ปรับเพิ่ม', '#b9c7cc'],
+  out_use: ['ออกให้ลูกค้า/ใช้', '#e0475b'], out_tr: ['โอนออกไปสาขา/คลังอื่น', '#f07b4f'], out_ret: ['คืนผู้ขาย', '#8e5cd9'], out_adj: ['ออกอื่นๆ/ปรับลด', '#8a9aa0'] };
+function renderMoves(it) {
+  const box = $('#drMoves'); if (!box) return;
+  const key = S.drKey, dk = (it.company || 'SLC') + '|' + it.code, d = MOVES.get(dk);
+  const head = `<h3>🔀 Product Move — ของเข้า / ออกคลังหลัก (EKW) <span class="small muted">(stock.move จาก Odoo · ไม่นับย้ายภายใน EKW · RHO/SHO นับเป็นนอกคลัง)</span>
+    <span class="seg" id="mvMode" style="float:right">${[['week', 'รายสัปดาห์'], ['day', 'รายวัน']].map(([k, l]) => `<button type="button" data-k="${k}" class="${MV.mode === k ? 'on' : ''}">${l}</button>`).join('')}</span></h3>`;
+  if (d === undefined) {
+    MOVES.set(dk, null);
+    api(`/api/items/${encodeURIComponent(it.company || 'SLC')}/${encodeURIComponent(it.whs)}/${encodeURIComponent(it.code)}/moves?inv=${encodeURIComponent(it.inv_id || '')}`)
+      .then(x => { MOVES.set(dk, x); if (S.drKey === key) renderMoves(it); }).catch(() => { MOVES.set(dk, { has: false, rows: [] }); if (S.drKey === key) renderMoves(it); });
+  }
+  if (!d) { box.innerHTML = head + '<p class="small muted">⏳ กำลังโหลด…</p>'; return; }
+  if (!d.has) { box.innerHTML = head + '<p class="small muted" style="margin:6px 0 0">ยังไม่มีข้อมูล Product Move — ต้องอัปเดตบอท Auto_Approve_Odoo (รุ่น 17 พ.ย. 2569) แล้วเปิด RUN.bat กด 🔄 ส่งขึ้น dp 1 รอบ</p>'; S.charts.mv?.destroy(); return; }
+  const from = d.from, to = d.asof || thTodayISO();
+  const keyOf = x => MV.mode === 'week' ? dyMon(x) : x;
+  const buckets = []; if (MV.mode === 'week') { for (let m = dyMon(from); m <= to; m = dyAdd(m, 7)) buckets.push(m); } else buckets.push(...dyDays(from, to));
+  const ix = new Map(buckets.map((b, i) => [b, i])), ser = {}, tot = {};
+  for (const k of Object.keys(MV_K)) { ser[k] = buckets.map(() => 0); tot[k] = 0; }
+  for (const [day, k, q] of d.rows) { const i = ix.get(keyOf(day)); if (i === undefined || !ser[k]) continue; ser[k][i] += q; tot[k] += q; }
+  const tin = ['in_po', 'in_tr', 'in_adj'].reduce((a, k) => a + tot[k], 0), tout = ['out_use', 'out_tr', 'out_ret', 'out_adj'].reduce((a, k) => a + tot[k], 0);
+  const uom = esc(it.uom || '');
+  box.innerHTML = head + `<div class="small muted" style="margin:2px 0 6px">${esc(fmtDate(from))} – ${esc(fmtDate(to))} · เข้า <b style="color:#12a36b">${fmt(tin, 1)}</b> · ออก <b style="color:#e0475b">${fmt(tout, 1)}</b> ${uom} · สุทธิ <b>${fmt(tin - tout, 1)}</b> · แท่งบน = เข้า · แท่งล่าง = ออก · กดชื่อในคำอธิบายเพื่อซ่อน/แสดง</div>
+    <div style="position:relative;height:260px"><canvas id="drMv"></canvas></div>
+    <div class="tbl-wrap" style="margin-top:8px"><table><thead><tr>${Object.entries(MV_K).map(([k, [l, c]]) => `<th class="num"><i style="display:inline-block;width:9px;height:9px;background:${c};border-radius:2px"></i> ${esc(l)}</th>`).join('')}</tr></thead>
+    <tbody><tr>${Object.keys(MV_K).map(k => `<td class="num">${tot[k] ? fmt(tot[k], 1) : '<span class="muted">–</span>'}</td>`).join('')}</tr></tbody></table></div>`;
+  $$('#mvMode button', box).forEach(b => b.onclick = () => { MV.mode = b.dataset.k; renderMoves(it); });
+  if (!window.Chart) return;
+  S.charts.mv?.destroy();
+  S.charts.mv = new Chart($('#drMv'), { type: 'bar',
+    data: { labels: buckets.map(b => MV.mode === 'week' ? `WK${dyWkNo(b)} ${dyShort(b)}` : dyShort(b)),
+      datasets: Object.entries(MV_K).map(([k, [l, c]]) => ({ label: l, data: ser[k].map(v => k.startsWith('out') ? -v : v), backgroundColor: c, stack: 's', borderRadius: 2 })) },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } },
+        tooltip: { filter: x => x.raw !== 0, callbacks: { title: t => MV.mode === 'week' ? `สัปดาห์เริ่ม ${fmtDate(buckets[t[0].dataIndex])}` : fmtDate(buckets[t[0].dataIndex]), label: x => `${x.dataset.label}: ${fmt(Math.abs(x.raw), 1)}` } } },
+      scales: { x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 60, autoSkip: MV.mode === 'day' } }, y: { stacked: true, ticks: { callback: v => fmt(Math.abs(v)) } } } } });
+}
 function renderDaily(it, r) {
   const box = $('#drDaily'); if (!box) return;
   const key = (it.company || 'SLC') + '|' + it.whs + '|' + it.code;
@@ -2778,6 +2862,20 @@ function renderDaily(it, r) {
   else if (DY.month) { dFrom = mFrom; dTo = mTo; }
   else { dTo = asof; dFrom = dyAdd(asof, -30); }
   const days = dyDays(dFrom, dTo).map(x => ({ d: x, q: map.get(x) || 0, we: [0, 6].includes(dyDate(x).getUTCDay()) }));
+  // 📈 17 พ.ย. 2569 — เส้น Trend + Forecast ล่วงหน้า (เฉพาะมุมมอง "ทั้งหมด"): รายวัน +15 วัน · รายสัปดาห์ +2 เดือน
+  //   อัตราพยากรณ์ต่อวัน = ค่าพยากรณ์ AI ของเดือนนั้น ÷ จำนวนวันในเดือน (fc_month → fc_next · เดือนถัดไป → fc_next2 · ไกลกว่านั้น = ต่อด้วยเดือนสุดท้ายที่มี)
+  //   ไม่มีค่าพยากรณ์ AI → ใช้ AVG/วัน (r.avg ÷ 30) · Trend = ค่าเฉลี่ยเคลื่อนที่ (รายวัน 7 วัน · รายสัปดาห์ 4 สัปดาห์) · ใช้ดูอย่างเดียว ไม่เข้าสูตร
+  const fut = !DY.month;
+  const fr = dyRate(it, r);
+  if (fut) {
+    for (const x of days) x.ma = (() => { let s = 0; for (let k = 0; k < 7; k++) s += map.get(dyAdd(x.d, -k)) || 0; return s / 7; })();
+    for (let k = 1; k <= 15; k++) { const d2 = dyAdd(asof, k); days.push({ d: d2, q: null, fc: fr.rate(d2), fut: true, we: [0, 6].includes(dyDate(d2).getUTCDay()) }); }
+    const curMon = dyMon(asof), horizon = dyAdd(asof, 61);
+    weeks.forEach((w, i) => { const sl = weeks.slice(Math.max(0, i - 3), i + 1); w.ma = sl.reduce((a, z) => a + z.q, 0) / sl.length; });
+    const cw = weeks.find(w => w.mon === curMon);
+    if (cw) { let add = 0; for (let x = dyAdd(asof, 1); x <= dyAdd(curMon, 6); x = dyAdd(x, 1)) add += fr.rate(x); cw.fc = cw.q + add; cw.cur = true; }
+    for (let m = dyAdd(curMon, 7); m <= horizon; m = dyAdd(m, 7)) { let f = 0; for (let x = m; x <= dyAdd(m, 6); x = dyAdd(x, 1)) f += fr.rate(x); weeks.push({ mon: m, a: m, b: dyAdd(m, 6), q: null, fc: f, fut: true, no: dyWkNo(m) }); }
+  }
   // ---- ชิปตัวกรอง ----
   const mLbl = DY.month ? fmtYM(DY.month) : '';
   const wk = DY.week ? weeks.find(w => w.mon === DY.week) : null;
@@ -2787,10 +2885,11 @@ function renderDaily(it, r) {
     ${wk ? `<span>›</span><button type="button" class="btn btn-sm btn-primary" data-dy="week">WK ${wk.no} (${dyShort(wk.mon)}–${dyShort(dyAdd(wk.mon, 6))})</button>` : ''}
     <span class="muted">ข้อมูลล่าสุด ${esc(fmtDate(asof))}</span></span>`;
   box.innerHTML = head + crumb + `
-    <div class="small muted">รายสัปดาห์ (จันทร์–อาทิตย์)${DY.month ? ` — ${esc(mLbl)} · สีอ่อน = สัปดาห์คาบเกี่ยวเดือน นับเฉพาะวันในเดือน` : ''}</div>
-    <div id="dyLgW" class="small muted" style="margin:2px 0 4px"></div><div id="drWkSc" style="overflow-x:auto;overflow-y:hidden;padding-bottom:4px"><div id="drWkIn" style="position:relative;height:190px"><canvas id="drWk"></canvas></div></div>
-    <div class="small muted" style="margin-top:8px">รายวัน — ${DY.week ? `WK ${wk.no}` : DY.month ? esc(mLbl) : '31 วันล่าสุด'} · แท่งสีอ่อน = เสาร์–อาทิตย์</div>
-    <div id="dyLgD" class="small muted" style="margin:2px 0 4px"></div><div id="drDaySc" style="overflow-x:auto;overflow-y:hidden;padding-bottom:4px"><div id="drDayIn" style="position:relative;height:190px"><canvas id="drDay"></canvas></div></div>
+    ${fut ? `<div id="dyAcc" class="small" style="margin:0 0 8px;padding:6px 10px;border-radius:8px;background:var(--bg2,#f3f8fa)">🎯 กำลังคำนวณความแม่นของพยากรณ์…</div>` : ''}
+    <div class="small muted">รายสัปดาห์ (จันทร์–อาทิตย์)${fut ? ` · ต่อ <b>Forecast 2 เดือน</b> (${esc(fr.src)})` : ''}${DY.month ? ` — ${esc(mLbl)} · สีอ่อน = สัปดาห์คาบเกี่ยวเดือน นับเฉพาะวันในเดือน` : ''}</div>
+    <div id="dyLgW" class="small muted" style="margin:2px 0 4px"></div><div id="drWkSc" style="overflow-x:auto;overflow-y:hidden;padding-bottom:4px"><div id="drWkIn" style="position:relative;height:230px"><canvas id="drWk"></canvas></div></div>
+    <div class="small muted" style="margin-top:8px">รายวัน — ${DY.week ? `WK ${wk.no}` : DY.month ? esc(mLbl) : `31 วันล่าสุด + <b>Forecast 15 วัน</b> (${esc(fr.src)})`} · แท่งสีอ่อน = เสาร์–อาทิตย์</div>
+    <div id="dyLgD" class="small muted" style="margin:2px 0 4px"></div><div id="drDaySc" style="overflow-x:auto;overflow-y:hidden;padding-bottom:4px"><div id="drDayIn" style="position:relative;height:230px"><canvas id="drDay"></canvas></div></div>
     <div id="dyStats" class="small muted" style="margin-top:6px"></div>`;
   box.querySelectorAll('[data-dy]').forEach(b => b.onclick = () => {
     const k = b.dataset.dy;
@@ -2801,50 +2900,56 @@ function renderDaily(it, r) {
   if (!window.Chart) return;
   S.charts.dw?.destroy(); S.charts.dd?.destroy();
   // กว้างตามจำนวนแท่ง: เห็นพร้อมกันสูงสุด WK 15 / วัน 30 แท่ง เกินนั้นเลื่อนซ้าย-ขวา (เปิดมาที่ปลายขวา = ข้อมูลล่าสุด)
-  const DY_MAXW = 15, DY_MAXD = 30;
+  const DY_MAXW = 40, DY_MAXD = 50;   // 17 พ.ย. 2569: การ์ดเต็มความกว้างจอ → เห็นทั้ง 26 สัปดาห์ + 2 เดือนล่วงหน้า / 31 วัน + 15 วัน โดยไม่ต้องเลื่อน
   const dySize = (id, n, mx) => { const inn = $('#' + id + 'In'), sc = $('#' + id + 'Sc'); inn.style.width = n > mx ? (n / mx * 100) + '%' : '100%'; requestAnimationFrame(() => { sc.scrollLeft = sc.scrollWidth; }); };
   dySize('drWk', weeks.length, DY_MAXW); dySize('drDay', days.length, DY_MAXD);
   // ตัวเลขบนแท่ง (จำนวนเต็ม ไม่โชว์ 0) — plugin เล็กในไฟล์ ไม่พึ่ง chartjs-plugin-datalabels
   const dyLbl = { id: 'dyLbl', afterDatasetsDraw(ch) {
     const m = ch.getDatasetMeta(0), ds = ch.data.datasets[0], c = ch.ctx; c.save(); c.font = '600 10px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillStyle = getComputedStyle(document.body).color || '#333';
     m.data.forEach((b, i) => { const v = ds.data[i]; if (!(v > 0)) return; c.fillText(Math.round(v).toLocaleString('en-US'), b.x, b.y - 2); }); c.restore(); } };
-  const dyLg = (el, a, avgTxt) => { el.innerHTML = `<span><i style="display:inline-block;width:10px;height:10px;background:#2eaeca;border-radius:2px"></i> ${a}</span>${avgTxt ? ` · <span><i style="display:inline-block;width:14px;border-top:2px dashed #f07b4f;vertical-align:middle"></i> ${avgTxt}</span>` : ''}`; };
+  const dyLg = (el, a, avgTxt, trTxt) => { el.innerHTML = `<span><i style="display:inline-block;width:10px;height:10px;background:#2eaeca;border-radius:2px"></i> ${a}</span>${avgTxt ? ` · <span><i style="display:inline-block;width:14px;border-top:2px dashed #f07b4f;vertical-align:middle"></i> ${avgTxt}</span>` : ''}${fut ? ` · <span><i style="display:inline-block;width:14px;border-top:2px solid #155f70;vertical-align:middle"></i> Trend (${trTxt})</span> · <span><i style="display:inline-block;width:14px;border-top:2px dashed #8e5cd9;vertical-align:middle"></i> Forecast (${esc(fr.src)})</span>` : ''}`; };
   const avgDay = r.avg > 0 ? r.avg / 30 : 0;
-  dyLg($('#dyLgW'), 'ใช้ต่อสัปดาห์', avgDay > 0 ? `AVG/สัปดาห์ ${fmt(avgDay * 7, 1)}` : '');
-  dyLg($('#dyLgD'), 'ใช้ต่อวัน', avgDay > 0 ? `AVG/วัน ${fmt(avgDay, 2)} (รายเดือน ÷ 30)` : '');
+  dyLg($('#dyLgW'), 'ใช้ต่อสัปดาห์', avgDay > 0 ? `AVG/สัปดาห์ ${fmt(avgDay * 7, 1)}` : '', 'เฉลี่ย 4 สัปดาห์');
+  dyLg($('#dyLgD'), 'ใช้ต่อวัน', avgDay > 0 ? `AVG/วัน ${fmt(avgDay, 2)} (รายเดือน ÷ 30)` : '', 'เฉลี่ย 7 วัน');
+  const trW = fut ? [{ type: 'line', label: 'Trend (เฉลี่ย 4 สัปดาห์)', data: weeks.map(w => w.ma ?? null), borderColor: '#155f70', borderWidth: 2, pointRadius: 0, tension: .3, spanGaps: false },
+    { type: 'line', label: `Forecast (${fr.src})`, data: weeks.map(w => w.fc ?? null), borderColor: '#8e5cd9', backgroundColor: 'rgba(142,92,217,.12)', fill: true, borderWidth: 2, borderDash: [5, 4], pointRadius: 2, tension: .2 }] : [];
+  const trD = fut ? [{ type: 'line', label: 'Trend (เฉลี่ย 7 วัน)', data: days.map(x => x.ma ?? null), borderColor: '#155f70', borderWidth: 2, pointRadius: 0, tension: .3 },
+    { type: 'line', label: `Forecast (${fr.src})`, data: days.map(x => x.fc ?? null), borderColor: '#8e5cd9', backgroundColor: 'rgba(142,92,217,.12)', fill: true, borderWidth: 2, borderDash: [5, 4], pointRadius: 2, tension: .2 }] : [];
   const tipTitle = x => dyDate(x).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' });
   S.charts.dw = new Chart($('#drWk'), {
     type: 'bar',
-    data: { labels: weeks.map(w => `WK${w.no} ${dyShort(w.a)}`),
+    data: { labels: weeks.map(w => `${w.fut ? '◇' : ''}WK${w.no} ${dyShort(w.a)}`),
       datasets: [
         { type: 'bar', label: 'ใช้ต่อสัปดาห์', data: weeks.map(w => w.q), borderRadius: 3, borderSkipped: false,
           backgroundColor: weeks.map(w => w.mon === DY.week ? '#155f70' : w.part ? '#9fdbe9' : '#2eaeca'), borderColor: weeks.map(w => w.mon === DY.week ? '#f07b4f' : 'transparent'), borderWidth: 2 },
-        ...(avgDay > 0 ? [{ type: 'line', label: `AVG/สัปดาห์ ${fmt(avgDay * 7, 1)}`, data: weeks.map(() => avgDay * 7), borderColor: '#f07b4f', borderWidth: 2, pointRadius: 0, borderDash: [6, 4] }] : [])] },
+        ...(avgDay > 0 ? [{ type: 'line', label: `AVG/สัปดาห์ ${fmt(avgDay * 7, 1)}`, data: weeks.map(() => avgDay * 7), borderColor: '#f07b4f', borderWidth: 2, pointRadius: 0, borderDash: [6, 4] }] : []), ...trW] },
     plugins: [dyLbl],
     options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
       plugins: { legend: { display: false }, tooltip: { callbacks: { title: it2 => { const w = weeks[it2[0].dataIndex]; return `WK ${w.no} · ${dyShort(w.a)}–${dyShort(w.b)}${w.part ? ' (นับเฉพาะวันในเดือน)' : ''}`; } } } },
       scales: { x: { grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 60, autoSkip: false } }, y: { beginAtZero: true, grace: '12%', ticks: { precision: 0 } } },
-      onClick: (ev, _e, ch) => { const els = ch.getElementsAtEventForMode(ev, 'index', { intersect: false }, true); if (!els.length) return; const w = weeks[els[0].index]; DY.week = DY.week === w.mon ? '' : w.mon; renderDaily(it, r); },
+      onClick: (ev, _e, ch) => { const els = ch.getElementsAtEventForMode(ev, 'index', { intersect: false }, true); if (!els.length) return; const w = weeks[els[0].index]; if (w.fut) return; DY.week = DY.week === w.mon ? '' : w.mon; renderDaily(it, r); },
       onHover: (ev, el) => { ev.native && (ev.native.target.style.cursor = el.length ? 'pointer' : 'default'); } } });
   S.charts.dd = new Chart($('#drDay'), {
     type: 'bar',
-    data: { labels: days.map(x => dyShort(x.d)),
+    data: { labels: days.map(x => (x.fut ? '◇' : '') + dyShort(x.d)),
       datasets: [
         { type: 'bar', label: 'ใช้ต่อวัน', data: days.map(x => x.q), borderRadius: 3, borderSkipped: false, backgroundColor: days.map(x => x.we ? '#9fdbe9' : '#2eaeca') },
-        ...(avgDay > 0 ? [{ type: 'line', label: `AVG/วัน ${fmt(avgDay, 2)} (รายเดือน ÷ 30)`, data: days.map(() => avgDay), borderColor: '#f07b4f', borderWidth: 2, pointRadius: 0, borderDash: [6, 4] }] : [])] },
+        ...(avgDay > 0 ? [{ type: 'line', label: `AVG/วัน ${fmt(avgDay, 2)} (รายเดือน ÷ 30)`, data: days.map(() => avgDay), borderColor: '#f07b4f', borderWidth: 2, pointRadius: 0, borderDash: [6, 4] }] : []), ...trD] },
     plugins: [dyLbl],
     options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
       plugins: { legend: { display: false }, tooltip: { callbacks: { title: it2 => tipTitle(days[it2[0].dataIndex].d) } } },
       scales: { x: { grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 60, autoSkip: false } }, y: { beginAtZero: true, grace: '12%', ticks: { precision: 0 } } } } });
   // ---- สถิติ + ตรวจว่าตรงกับรายเดือน ----
-  const tot = days.reduce((a, x) => a + x.q, 0), used = days.filter(x => x.q > 0).length, peak = days.reduce((a, x) => x.q > a.q ? x : a, { q: 0, d: '' });
+  if (fut) dyAccFill(it, r, map, asof, fr);
+  const actD = days.filter(x => !x.fut);
+  const tot = actD.reduce((a, x) => a + x.q, 0), used = actD.filter(x => x.q > 0).length, peak = actD.reduce((a, x) => x.q > a.q ? x : a, { q: 0, d: '' });
   let chk = '';
   if (DY.month && !DY.week) {
     const ms = monthsOf(it.company || 'SLC').map(m => String(m).slice(0, 7)), ix = ms.indexOf(DY.month);
     if (ix >= 0) { const mq = +it.u[ix] || 0, diff = Math.abs(tot - mq); chk = ` · ${diff < 0.01 ? '✓ ตรงกับแท่งรายเดือน' : `⚠ รายเดือน ${fmt(mq, 1)} ต่างจากผลรวมรายวัน ${fmt(tot, 1)} (ข้อมูลคนละรอบส่ง? ส่งรายวันใหม่ด้วย RUN.bat)`}`; }
     else if (DY.month === curYM) chk = ' · เดือนปัจจุบัน (ยังไม่ปิด)';
   }
-  $('#dyStats').innerHTML = `รวม <b>${fmt(tot, 1)}</b> ${esc(it.uom || '')} ใน ${fmt(days.length)} วัน · มียอด ${fmt(used)} วัน${peak.q > 0 ? ` · วันสูงสุด ${esc(dyShort(peak.d))} = ${fmt(peak.q, 1)}` : ''}${chk}`;
+  $('#dyStats').innerHTML = `รวม <b>${fmt(tot, 1)}</b> ${esc(it.uom || '')} ใน ${fmt(actD.length)} วัน${fut ? ` · Forecast 15 วันข้างหน้า <b>${fmt(days.filter(x => x.fut).reduce((a, x) => a + x.fc, 0), 1)}</b> · 2 เดือนข้างหน้า <b>${fmt(fr.sum(dyAdd(asof, 1), dyAdd(asof, 61)), 1)}</b>` : ''} · มียอด ${fmt(used)} วัน${peak.q > 0 ? ` · วันสูงสุด ${esc(dyShort(peak.d))} = ${fmt(peak.q, 1)}` : ''}${chk}`;
 }
 function drawChart(it, r) {
   const ctx = $('#drChart'); if (!ctx || !window.Chart) return;

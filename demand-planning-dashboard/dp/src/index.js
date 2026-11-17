@@ -1600,6 +1600,60 @@ app.get('/api/items/:company/:whs/:code/daily', async c => {
     return c.json({ has: true, asof: any.mx, rows: (rs.results || []).map(r => [r.d, +r.q]) });
   } catch { return c.json({ has: false, asof: null, rows: [] }); }
 });
+// ============================================================
+// 🔀 Product Move — ของเข้า/ออกคลังหลัก EKW รายวัน (17 พ.ย. 2569 · เจ้าของ: "ขอกราฟ Product Move แบบ Outgoing กับ Incoming ว่าของเข้า-ออกคลังตอนไหน จำนวนเท่าไร" · ตอบ: ต้องเป็น stock.move จริงจาก Odoo)
+// บอท (master_sync.fetch_moves) อ่าน stock.move.line state=done ที่ต้นทางหรือปลายทางเป็น location ขึ้นต้น EKW (ไม่นับ RHO/SHO) ฝั่งเดียว (ย้ายภายใน EKW ไม่นับ)
+//   kind: in_po (จากผู้ขาย) · in_tr (โอนเข้าจากคลัง/สาขาอื่น) · in_adj (ปรับยอด/อื่นๆ) · out_use (ออกให้ลูกค้า/ใช้) · out_tr (โอนออกไปสาขา/คลังอื่น) · out_ret (คืนผู้ขาย) · out_adj (ปรับลด/ทิ้ง/อื่นๆ)
+// 1 แถว = (บริษัท, code, วัน, kind) · replace = ลบวัน ≥ from ของบริษัทนั้นแล้วใส่ใหม่ · ใช้โชว์กราฟอย่างเดียว ไม่แตะสูตร
+let _movesReady = false;
+async function ensureMovesTable(env) {
+  if (_movesReady) return;
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS sku_moves (company TEXT NOT NULL, code TEXT NOT NULL, inv_id TEXT, d TEXT NOT NULL, kind TEXT NOT NULL, qty REAL, PRIMARY KEY (company, code, d, kind))`),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS sku_moves_meta (company TEXT PRIMARY KEY, d_from TEXT, asof TEXT, ts TEXT)'),
+  ]);
+  _movesReady = true;
+}
+const MOVE_KINDS = ['in_po', 'in_tr', 'in_adj', 'out_use', 'out_tr', 'out_ret', 'out_adj'];
+// body: { company, from, asof, replace, rows:[{code, inv_id, days:[[d, kind, qty], …]}] }
+app.post('/api/import/moves', requirePlanner, async c => {
+  await ensureMovesTable(c.env);
+  const body = await c.req.json().catch(() => ({}));
+  const company = String(body.company || 'SLC'), from = String(body.from || '').slice(0, 10);
+  const rows = Array.isArray(body.rows) ? body.rows : [];
+  if (body.replace) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return c.json({ error: 'replace ต้องมี from (YYYY-MM-DD)' }, 400);
+    await c.env.DB.prepare('DELETE FROM sku_moves WHERE company = ? AND d >= ?').bind(company, from).run();
+    await c.env.DB.prepare('INSERT INTO sku_moves_meta (company, d_from, asof, ts) VALUES (?,?,?,?) ON CONFLICT(company) DO UPDATE SET d_from = excluded.d_from, asof = excluded.asof, ts = excluded.ts')
+      .bind(company, from, String(body.asof || '').slice(0, 10) || null, new Date().toISOString()).run();
+  }
+  const st = c.env.DB.prepare('INSERT INTO sku_moves (company, code, inv_id, d, kind, qty) VALUES (?,?,?,?,?,?) ON CONFLICT(company, code, d, kind) DO UPDATE SET inv_id = excluded.inv_id, qty = excluded.qty');
+  let n = 0, batch = [];
+  for (const r of rows) {
+    if (!r || !r.code || !Array.isArray(r.days)) continue;
+    const code = String(r.code).trim(), inv = r.inv_id ? String(r.inv_id).trim() : null;
+    for (const x of r.days) {
+      const d = String(x?.[0] || '').slice(0, 10), k = String(x?.[1] || ''), q = +x?.[2];
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !MOVE_KINDS.includes(k) || !isFinite(q) || !q) continue;
+      batch.push(st.bind(company, code, inv, d, k, q)); n++;
+      if (batch.length >= 400) await c.env.DB.batch(batch.splice(0, batch.length));
+    }
+  }
+  if (batch.length) await c.env.DB.batch(batch);
+  if (!body.quiet) await log(c.env, c, c.get('session').team, 'IMPORT_MOVES', company, { rows: rows.length, n, from, replace: !!body.replace, note: body.note });
+  return c.json({ ok: true, codes: rows.length, n });
+});
+// GET /api/items/:company/:whs/:code/moves?inv= → { has, from, asof, rows:[[d, kind, qty], …] }
+app.get('/api/items/:company/:whs/:code/moves', async c => {
+  const company = c.req.param('company'), code = c.req.param('code'), inv = c.req.query('inv') || '';
+  try {
+    await ensureMovesTable(c.env);
+    const m = await c.env.DB.prepare('SELECT d_from, asof FROM sku_moves_meta WHERE company = ?').bind(company).first();
+    if (!m) return c.json({ has: false, from: null, asof: null, rows: [] });
+    const rs = await c.env.DB.prepare("SELECT d, kind, SUM(qty) AS q FROM sku_moves WHERE company = ? AND (code = ? OR (inv_id IS NOT NULL AND inv_id != '' AND inv_id = ?)) GROUP BY d, kind ORDER BY d").bind(company, code, inv).all();
+    return c.json({ has: true, from: m.d_from, asof: m.asof, rows: (rs.results || []).map(r => [r.d, r.kind, +r.q]) });
+  } catch { return c.json({ has: false, from: null, asof: null, rows: [] }); }
+});
 let _catReady = false;
 async function ensureCatalogTable(env) {
   if (_catReady) return;
