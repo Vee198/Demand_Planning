@@ -1167,3 +1167,15 @@ Auto อยู่แล้วแต่แกว่งขึ้นแท็บ �
 - **dp**: ช่อง Note ในกล่องเปิด PR สูง 5 บรรทัด · ข้อความบอก "ไปอยู่แท็บ Notes ของใบ PR ใน Odoo · พิมพ์หลายบรรทัดได้" · ยาวได้ 1,500 ตัว (app.js readPrDetail + src/index.js prqTxt pr_note 1500).
 - ทดสอบ: unit `find_note_field` (arch มี page "Notes" → x_notes html ✔ · config ผิดชื่อ → แจ้งเหตุผล) · `_note_val` html หลายบรรทัด ✔ · ยังไม่ได้เปิด PR จริง — รอบแรกให้ดูผลในแท็บ 🛒 PR รอเปิด ของบอท ว่าบอกช่องอะไร.
 - แก้ src/ → **restart Start-Dashboard** + Ctrl+F5 (sw dp-v123, build 2026-11-18h) · บอท: ปิด/เปิด RUN.bat ใหม่.
+
+
+## รอบ 53 (18 พ.ย. 2569) — 📦 แท็บ "สินค้านี้สั่งไปหรือยัง" (ค้นชื่อสินค้า → PR / PO / ของเข้าล่าสุด)
+- เจ้าของ: "Search ชื่อ Product แล้วรู้เลยว่ามีเปิด PR ไปไหม หรือไม่มีเลย เป็น PO ยัง — เช่น Nabota 200 U แล้วรู้ว่า Lot ล่าสุดเข้ามาครบแล้ว จะสั่งใหม่ก็เปิดเพิ่ม".
+- **แท็บ `#/prodtrace`** (เมนูงานประจำวัน ต่อจาก ค้นหา PR/PO · `viewProdTrace`, state `PT2`): ช่องค้น (datalist = ชื่อสินค้าใน dp) + ย้อนหลัง 90/180/365/730 วัน · เจอหลายตัว = ให้เลือก · ผล:
+  - **กล่องสรุป (verdict)** สีตามสถานะ: 🚚 มี PO ค้างรับ (ยังไม่ต้องเปิดใหม่ ตามเร่งผู้ขาย) · ⏳ PO รอยืนยัน · 📝 มี PR ค้าง (รออนุมัติ / อนุมัติแล้วยังไม่เปิด PO) · ✅ ไม่มีค้าง — ของเข้าล่าสุดวันไหน จำนวน Lot → เปิด PR ได้ · ⚪ ไม่มีความเคลื่อนไหวในช่วงนี้. ลำดับความสำคัญ PO ค้างรับ > PO รอยืนยัน > PR ค้าง > เคลียร์.
+  - ปุ่ม **"📋 เปิดหน้า SKU (เปิด PR ได้)"** เมื่อจับคู่กับ SKU ใน dp ได้ (inv_id = default_code / code = ref_old_id) + สถานะ/พร้อมใช้/PO ค้างของ dp.
+  - ตาราง PR (เลข PR → ลิงก์หน้า ค้นหา PR/PO · เปิดเมื่อ · โดย · จำนวน · สถานะ · ผล "มี PO แล้ว (PO…)/รออนุมัติ/อนุมัติแล้ว—ยังไม่เปิด PO") · ตาราง PO (สั่ง/รับแล้ว/ค้างรับ/นัดส่ง/ผล) · ตารางของเข้าคลัง (วันที่รับ · จำนวน · Lot · ใบรับ · จาก PO · ล่าสุดติดป้าย).
+- **dp** src/index.js `GET /api/prod-trace?q=&pick=&days=` proxy ไปบอท `/api/product_trace` (เหมือน /api/doc-trace · DP_BOT_URL · timeout 90 วิ · ข้อความไทยเมื่อบอทไม่ตอบ).
+- **บอท** `odoo/doc_trace.py`: `product_search(q)` (name ilike ทุกคำ AND / default_code / ref_old_id) · `product_trace(rpc, q, cfg, pick, days)` → product.request.line (หา many2one ไป purchase.request จาก fields_get · จำนวน amount_required/…) + หัว PR · purchase.order.line (product_qty, qty_received) + หัว PO + PR↔PO (pick_link_field) · stock.move ขาเข้า done (picking_code/picking_type_id.code = incoming) + stock.move.line lot · verdict. `ui/server.py` `GET /api/product_trace`.
+- ทดสอบ: rpc จำลอง (PR อนุมัติ→PO รับครบ + PR ใหม่รออนุมัติ → "มี PR ค้าง"; ยกเลิก PR ใหม่ → "✅ ไม่มีค้าง ของเข้าล่าสุด … Lot LOT-A1") · Playwright หน้าแท็บ + ปุ่มเปิด SKU ทำงาน · ยังไม่ได้รันกับ Odoo จริง.
+- แก้ src/ → **restart Start-Dashboard** + Ctrl+F5 (sw dp-v124, build 2026-11-18i) · บอท: ปิด/เปิด RUN.bat ใหม่.

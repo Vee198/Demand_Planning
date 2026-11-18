@@ -416,6 +416,20 @@ app.get('/api/doc-trace', async c => {
     return c.json({ error: `ติดต่อบอท Auto_Approve_Odoo ไม่ได้ (${base}) — เปิด RUN.bat และ login Odoo ก่อน แล้วลองใหม่`, detail: String(e && e.message || e) }, 502);
   } finally { clearTimeout(tm); }
 });
+// 📦 18 พ.ย. 2569 — ค้นชื่อ/รหัสสินค้า → PR / PO / ของเข้าล่าสุด (proxy ไปบอท /api/product_trace · เหมือน /api/doc-trace)
+app.get('/api/prod-trace', async c => {
+  const q = String(c.req.query('q') || '').trim(), pick = String(c.req.query('pick') || ''), days = String(c.req.query('days') || '365');
+  if (q.length < 2 && !pick) return c.json({ error: 'พิมพ์ชื่อหรือรหัสสินค้าอย่างน้อย 2 ตัวอักษร' }, 400);
+  const base = String((c.env && c.env.DP_BOT_URL) || (globalThis.process && globalThis.process.env && globalThis.process.env.DP_BOT_URL) || 'http://127.0.0.1:8765').replace(/\/$/, '');
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 90000);
+  try {
+    const r = await fetch(`${base}/api/product_trace?q=${encodeURIComponent(q)}&days=${encodeURIComponent(days)}${pick ? '&pick=' + encodeURIComponent(pick) : ''}`, { signal: ctl.signal });
+    const j = await r.json().catch(() => ({ error: `บอทตอบไม่ใช่ JSON (HTTP ${r.status}) — บอทรุ่นเก่าที่ยังไม่มี /api/product_trace? อัปเดตบอทแล้วเปิด RUN.bat ใหม่` }));
+    return c.json(j, r.ok ? 200 : (r.status === 404 ? 502 : r.status));
+  } catch (e) {
+    return c.json({ error: `ติดต่อบอท Auto_Approve_Odoo ไม่ได้ (${base}) — เปิด RUN.bat และ login Odoo ก่อน แล้วลองใหม่`, detail: String(e && e.message || e) }, 502);
+  } finally { clearTimeout(tm); }
+});
 app.get('/api/open-pos', async c => {
   const company = c.req.query('company') || 'SLC';
   try {
