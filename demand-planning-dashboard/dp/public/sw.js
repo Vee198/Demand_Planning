@@ -1,5 +1,5 @@
 // Service worker — app shell cached for offline; network-first so new deploys show up immediately
-const VERSION = 'dp-v122';   // ขึ้นเวอร์ชันทุกครั้งที่แก้ไฟล์ใน public/ เพื่อล้างแคชเก่าของทุกเครื่อง
+const VERSION = 'dp-v123';   // ขึ้นเวอร์ชันทุกครั้งที่แก้ไฟล์ใน public/ เพื่อล้างแคชเก่าของทุกเครื่อง
 const SHELL = ['/', '/index.html', '/css/app.css', '/js/app.js', '/js/calc.js', '/js/score.js', '/js/parser.js', '/js/icons.js', '/js/branches.js', '/vendor/chart.umd.min.js', '/vendor/xlsx.full.min.js', '/img/slc-logo.png', '/manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

@@ -2113,7 +2113,7 @@ app.post('/api/pr-queue', requirePlanner, async c => {
       prqNum(r.qty), prqNum(r.pack_qty), prqTxt(r.pack_label, 30), prqTxt(r.reason, 300),
       prqNum(r.fc_next), prqNum(r.fc_mult), prqTxt(r.fc_abc, 4), prqTxt(r.fc_seg, 60),
       prqNum(r.avail), prqNum(r.po_out), prqNum(r.cov_days), prqNum(r.suggest_qty), prqNum(r.cost),
-      prqLvl(r.urgency), prqLvl(r.impact), prqDate(r.target_date), prqTxt(r.location, 80), prqTxt(r.pr_note, 500),
+      prqLvl(r.urgency), prqLvl(r.impact), prqDate(r.target_date), prqTxt(r.location, 80), prqTxt(r.pr_note, 1500),
       'queued', team, ts, ts)));
   }
   await log(c.env, c, team, 'PR_QUEUE_ADD', batch, { n: items.length, note: body.note || '', codes: items.slice(0, 40).map(r => r.code),

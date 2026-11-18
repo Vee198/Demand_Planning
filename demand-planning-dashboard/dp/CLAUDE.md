@@ -2871,3 +2871,12 @@ Active ที่ยังไม่ Auto แต่มียอดใช้ 529 (C
 - ตัด: แถว KPI 4 ช่อง · กล่องแดง "ตอนนี้ติดที่…" · การ์ด 📄 เอกสารในสายนี้ (ข้อมูลรอ/สถานะย้ายเข้าเส้นใหม่).
 - เพิ่ม `dtLine(d)` การ์ด "🧭 เปิด PR → รับของเข้า" บนสุด: 6 จุด (เปิด PR · อนุมัติ PR ครบ · เปิด PO · ยืนยัน PO · รับของครั้งแรก · รับของครบ) จาก `d.milestones` · ผ่านแล้ว = จุดเขียว ✓ + วันเวลา + ผู้กด · จุดแรกที่ยังไม่ถึง = วงแดง "กำลังรอ" + รอใคร (activity) · เส้นเชื่อมมีจำนวนวันระหว่างจุด · หัวการ์ด "รวม n วัน" (ยังไม่จบ = นับถึงตอนนี้) · "ตอนนี้: <ขั้น> · <เอกสาร> สถานะ <state> · ค้างมา n วัน" หรือ "จบแล้ว — รับของครบ".
 - Playwright (บอทจำลอง): เส้นขึ้นครบ 4 จุดเขียว + จุดรับของแดง "รอ Store K" · รวม 17.3 วัน · ไม่มี error. public/ เท่านั้น → Ctrl+F5 (sw dp-v122, build 2026-11-18g).
+
+
+## รอบ 52 (18 พ.ย. 2569) — Note ตอนเปิด PR → แท็บ Notes ของใบ PR ใน Odoo
+- เจ้าของ: "ตอนเปิด PR ขอให้พิมพ์ในช่อง Note ได้ (จัดซื้อต้องคอยกำกับ)" · ตอบคำถาม: พิมพ์แล้วไม่ขึ้นแท็บ Notes ใน Odoo (PR2611-0182 ข้อความ "แบ่งส่ง 2 Lot…" พิมพ์เองใน Odoo).
+- สาเหตุ: บอท `pr_create.build_vals` เขียน Note ลงฟิลด์ `description` อย่างเดียว — ถ้าแท็บ Notes ของโมดูล PR เป็นฟิลด์อื่น (หรือไม่มี description) ข้อความหายเงียบ.
+- **บอท** `odoo/pr_create.py`: `find_note_field(rpc, pr_fields, forced)` หา "ฟิลด์ของแท็บ Notes" จากระบบจริง: config `pr_create.note_field` → arch ฟอร์ม (`<page>` ที่ string มี note/หมายเหตุ/remark → `<field>` แรกที่เป็น text/html/char เขียนได้) → ชื่อที่พบบ่อย (description, note, notes, remark …) · จำผลต่อ process · `_note_val` แปลงขึ้นบรรทัดเป็น `<p>` ถ้าเป็น html. `create_pr` ใส่ `desc["note_field"]` · ถ้าฟิลด์ Notes ≠ description → Notes = **เฉพาะข้อความที่คนพิมพ์ (+ Target date)** สูงสุด 2,000 ตัว · description = เหตุผลระบบเหมือนเดิม · ถ้าเป็น description ตัวเดียว = เหมือนเดิม. ผลลัพธ์บอกด้วยว่าลงช่องไหน (`Note: … → ช่อง x (แท็บ “Notes” ในฟอร์ม)`). `ui/server.py` `/api/pr_fields` คืน `note_field` ด้วย (เปิดดูได้ที่ http://127.0.0.1:8765/api/pr_fields).
+- **dp**: ช่อง Note ในกล่องเปิด PR สูง 5 บรรทัด · ข้อความบอก "ไปอยู่แท็บ Notes ของใบ PR ใน Odoo · พิมพ์หลายบรรทัดได้" · ยาวได้ 1,500 ตัว (app.js readPrDetail + src/index.js prqTxt pr_note 1500).
+- ทดสอบ: unit `find_note_field` (arch มี page "Notes" → x_notes html ✔ · config ผิดชื่อ → แจ้งเหตุผล) · `_note_val` html หลายบรรทัด ✔ · ยังไม่ได้เปิด PR จริง — รอบแรกให้ดูผลในแท็บ 🛒 PR รอเปิด ของบอท ว่าบอกช่องอะไร.
+- แก้ src/ → **restart Start-Dashboard** + Ctrl+F5 (sw dp-v123, build 2026-11-18h) · บอท: ปิด/เปิด RUN.bat ใหม่.
