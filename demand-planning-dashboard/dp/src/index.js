@@ -272,6 +272,23 @@ app.get('/api/items', async c => {
       }
     }
   } catch { }
+  // 18 พ.ย. 2569: วันที่มียอดใช้ครั้งล่าสุด (usage_daily qty > 0) → it.last_use ('YYYY-MM-DD') · it.daily_asof = วันล่าสุดที่บอทส่งรายวันของบริษัทนั้น
+  //   ใช้กับตัวกรอง "ไม่มียอดใช้มาแล้ว (วัน)" หน้าเสนอซื้อ · ไม่มีแถว = ไม่เคยมียอดในช่วงที่บอทเก็บ (24 เดือน)
+  try {
+    await ensureDailyTable(c.env);
+    const lu = (await c.env.DB.prepare('SELECT company, code, inv_id, MAX(d) AS d FROM usage_daily WHERE qty > 0 GROUP BY company, code').all()).results || [];
+    const mx = (await c.env.DB.prepare('SELECT company, MAX(d) AS d FROM usage_daily GROUP BY company').all()).results || [];
+    if (mx.length) {
+      const asofBy = Object.fromEntries(mx.map(r => [r.company, r.d])), m = new Map();
+      for (const r of lu) { for (const k of [`c|${r.company}|${r.code}`, r.inv_id && `i|${r.company}|${r.inv_id}`]) if (k && (!m.has(k) || m.get(k) < r.d)) m.set(k, r.d); }
+      for (const it of items) {
+        const co = it.company || 'SLC'; if (!asofBy[co]) continue;
+        it.daily_asof = asofBy[co];
+        const a = m.get(`c|${co}|${it.code}`), b = it.inv_id ? m.get(`i|${co}|${it.inv_id}`) : null;
+        it.last_use = (a && b ? (a > b ? a : b) : (a || b)) || null;
+      }
+    }
+  } catch { }
   // PO ค้าง = เฉพาะที่ยืนยันด้วยเลข PO (ดู verifiedPoOut) — ค่าเดิมจากบอทเก็บไว้ที่ po_out_odoo
   try {
     const vp = await verifiedPoOut(c.env);
