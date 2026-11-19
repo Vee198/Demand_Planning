@@ -313,7 +313,7 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
   // 🅱️ กฎ B (13 พ.ย. 2569) — กลุ่ม A เท่านั้น · สูตรปกติ (ไม่ใช่ Min/Max) · safety แบบวัน: ROP = p×(LT+S) · Order-up-to = p×(LT+รอบสั่ง+S) โดย p = Max 3 เดือน/30 ×(1+covBuffer%)
   //   Backtest SLC มี.ค.–ต.ค. 2569: กลุ่ม A ขายไม่ได้น้อยลง (SKU ที่เคยขาด 65→42) · บรรทัด PO −32% · เงินจมกลุ่ม A +฿38M · สีวิกฤต/ระวังยังคิดจากค่าเฉลี่ยเหมือนเดิม
   const peakM0 = series.slice(-3).reduce((m0, v) => Math.max(m0, num(v)), 0);
-  const peakD0 = peakM0 / 30 * (1 + Math.max(0, Math.min(200, cfg.covBuffer === undefined ? 20 : num(cfg.covBuffer))) / 100);
+  const peakD0 = Math.max(peakM0 / 30, daily) * (1 + Math.max(0, Math.min(200, cfg.covBuffer === undefined ? 20 : num(cfg.covBuffer))) / 100);
   const peakRule = !!(item.abcA && cfg.peakRuleA !== false && !mm && peakD0 > 0 && safetyDaysEff === num(cfg.safetyDays));
   let rop = peakRule ? peakD0 * (lt + safetyDaysEff) : daily * lt + safety;                          // reorder point (units)
   if (cfg.minQty !== null && cfg.minQty !== undefined && num(cfg.minQty) > rop) rop = num(cfg.minQty);
@@ -433,11 +433,15 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
   else if (level === 'blue') status = 'OVER';
 
   // 📅 เหลือใช้แบบเผื่อช่วงใช้หนัก (9 พ.ย. 2569) — Max รายเดือนใน 3 เดือนล่าสุด ÷30 + buffer
+  // 19 พ.ย. 2569: แก้ — เดิมใช้ Max รายเดือนอย่างเดียว · SKU ใหม่ (AVG คิดจากยอดรายวันจริง เช่น 782/วัน) มีเดือนปิดยอดน้อย (เดือนแรกเริ่มขายกลางเดือน)
+  //   → Max 3 เดือน (7,750/ด. = 258/วัน) ต่ำกว่า AVG มาก ทำให้ "เผื่อช่วงใช้หนัก" กลับนานกว่า "ตามค่าเฉลี่ย" (26 vs 10 วัน) = ผิดหลัก
+  //   ใหม่: อัตราฐาน = ค่าที่สูงกว่าระหว่าง Max 3 เดือน ÷30 กับ AVG ÷30 แล้ว + buffer → เผื่อช่วงใช้หนัก ≤ ตามค่าเฉลี่ยเสมอ
   const peakM = series.slice(-3).reduce((m, v) => Math.max(m, num(v)), 0);
   const covBufPct = Math.max(0, Math.min(200, cfg.covBuffer === undefined ? 20 : num(cfg.covBuffer)));
-  const peakDaily = peakM / 30 * (1 + covBufPct / 100);
+  const peakBase = Math.max(peakM / 30, daily), peakSrc = daily > peakM / 30 ? 'avg' : 'max3';
+  const peakDaily = peakBase * (1 + covBufPct / 100);
   const covPeakDays = peakDaily > 0 ? available / peakDaily : null;
-  const covPeak = covPeakDays === null ? null : { days: round(covPeakDays, 0), peakM, buf: covBufPct, daily: peakDaily, runOut: new Date(asOf.getTime() + covPeakDays * 86400000) };
+  const covPeak = covPeakDays === null ? null : { days: round(covPeakDays, 0), peakM, base: peakBase, src: peakSrc, buf: covBufPct, daily: peakDaily, runOut: new Date(asOf.getTime() + covPeakDays * 86400000) };
   const runOut = daily > 0 && isFinite(covDays) ? new Date(asOf.getTime() + covDays * 86400000) : null;
   const daysToROP = daily > 0 ? (available - rop) / daily : null;
   const orderBy = daysToROP !== null ? new Date(asOf.getTime() + Math.max(0, daysToROP) * 86400000) : null;

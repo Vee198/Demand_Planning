@@ -1179,3 +1179,12 @@ Auto อยู่แล้วแต่แกว่งขึ้นแท็บ �
 - **บอท** `odoo/doc_trace.py`: `product_search(q)` (name ilike ทุกคำ AND / default_code / ref_old_id) · `product_trace(rpc, q, cfg, pick, days)` → product.request.line (หา many2one ไป purchase.request จาก fields_get · จำนวน amount_required/…) + หัว PR · purchase.order.line (product_qty, qty_received) + หัว PO + PR↔PO (pick_link_field) · stock.move ขาเข้า done (picking_code/picking_type_id.code = incoming) + stock.move.line lot · verdict. `ui/server.py` `GET /api/product_trace`.
 - ทดสอบ: rpc จำลอง (PR อนุมัติ→PO รับครบ + PR ใหม่รออนุมัติ → "มี PR ค้าง"; ยกเลิก PR ใหม่ → "✅ ไม่มีค้าง ของเข้าล่าสุด … Lot LOT-A1") · Playwright หน้าแท็บ + ปุ่มเปิด SKU ทำงาน · ยังไม่ได้รันกับ Odoo จริง.
 - แก้ src/ → **restart Start-Dashboard** + Ctrl+F5 (sw dp-v124, build 2026-11-18i) · บอท: ปิด/เปิด RUN.bat ใหม่.
+
+
+## รอบ 54 (19 พ.ย. 2569) — แก้ "เหลือใช้ (เผื่อช่วงใช้หนัก)" นานกว่าค่าเฉลี่ย (SKU ใหม่)
+- เจ้าของ: SKU ใหม่ AVG 23,485.7/ด. (782.86/วัน · คิดจากยอดรายวันจริง 35 วัน) พร้อมใช้ 8,000 → ควรเหลือ ~10 วัน แต่การ์ดขึ้น 26 วัน.
+- สาเหตุ: `covPeak` ใช้ **Max รายเดือนของเดือนที่ปิดแล้ว 3 เดือน** (7,750/ด. = 258/วัน ×1.2 = 310/วัน → 8,000 ÷ 310 = 26) · SKU ใหม่เริ่มขายกลางเดือน เดือนปิดยอดจึงต่ำกว่า AVG ที่คิดจากวันจริงมาก → "เผื่อช่วงใช้หนัก" กลับยาวกว่า "ตามค่าเฉลี่ย" (ผิดหลัก). สถานะ/สี (covDays 10 วัน) ถูกอยู่แล้ว.
+- แก้ calc.js: อัตราฐาน = **max(Max 3 เดือน ÷ 30, AVG ÷ 30)** แล้ว ×(1+covBuffer%) → เผื่อช่วงใช้หนัก ≤ ตามค่าเฉลี่ยเสมอ · `covPeak` เพิ่ม `base`, `src` ('avg'|'max3'). ตัวอย่างนี้: 782.86 ×1.2 = 939/วัน → 8,000 ÷ 939 = **8.5 ≈ 9 วัน** (ไม่บวก buffer = 10.2 วัน = เท่ากับที่เจ้าของคิด). กฎ B กลุ่ม A (`peakD0`) ใช้ max เดียวกัน.
+- กระทบทุกที่ที่ใช้ `r.covPeak.daily`: การ์ดเหลือใช้ · 🗓️ Timeline เปิด PO · 🏭 คลังหลักใกล้หมด · 📅 แผน 1 เดือน (กรณีไม่มี AI) · Tracking PO (วันของหมด) · กฎ B — เฉพาะ SKU ที่ AVG > Max 3 เดือน (ส่วนใหญ่คือ SKU ใหม่/เพิ่งโต) ตัวเลขจะสั้นลง (ตั้งใจ).
+- app.js การ์ดแสดงที่มา: "ใช้ AVG 782.86/วัน (สูงกว่าเดือนสูงสุด 3 เดือน 7,750/ด.) +20% = 939.43/วัน · 8,000 ÷ 939.43 = 9 วัน" หรือ "ใช้สูงสุด …/เดือน (3 เดือนล่าสุด) +20% = …".
+- ทดสอบ node: SKU ใหม่ (new_tot 27,400 / 35 วัน · เดือนปิด 7,750 · ของ 8,000) → AVG 23,485.7 · covDays 10 · covPeak 9 (src avg) · SKU ปกติ (Max 200 > AVG 108) → src max3 เหมือนเดิม. public/ เท่านั้น → Ctrl+F5 (sw dp-v125, build 2026-11-19a).
