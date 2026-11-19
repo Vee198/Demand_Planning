@@ -400,6 +400,14 @@ async function verifiedPoOut(env) {
   return out;
 }
 // PO ค้างทุก SKU ในครั้งเดียว — ใช้กับแท็บ "ตาม PO / เร่งส่ง" ในหน้าเสนอซื้อ (20 ต.ค. 2569) · เกณฑ์ค้างเดียวกับ /open-pos
+// 19 พ.ย. 2569: แยกสาเหตุที่ติดต่อบอทไม่ได้ (เดิมขึ้นข้อความเดียว "เปิด RUN.bat" ทั้งที่บอทเปิดอยู่แต่ไม่ว่าง)
+//   AbortError = บอทรับแล้วแต่ตอบไม่ทัน 90 วิ (กำลังถือ lock ทำงานอื่น — บอทรุ่นใหม่ตอบ 503 busy ใน ~10 วิแทน) · ECONNREFUSED = ไม่มีโปรแกรมฟังพอร์ตนั้น (บอทปิด/คนละพอร์ต)
+function botErr(e, base) {
+  const code = (e && e.cause && e.cause.code) || (e && e.code) || '';
+  if (e && e.name === 'AbortError') return { busy: true, error: `บอทตอบช้าเกิน 90 วินาที — น่าจะกำลังซิงก์ข้อมูลขึ้น dp หรือทำงานอื่นอยู่ รอ 1–2 นาทีแล้วลองใหม่`, detail: 'timeout' };
+  if (code === 'ECONNREFUSED') return { error: `บอท Auto_Approve_Odoo ไม่ได้เปิดอยู่ที่ ${base} — เปิด RUN.bat และ login Odoo ก่อน แล้วลองใหม่`, detail: code };
+  return { error: `ติดต่อบอท Auto_Approve_Odoo ไม่ได้ (${base}) — ${code || (e && e.message) || e}`, detail: String(e && e.message || e) };
+}
 // 🔎 18 พ.ย. 2569 — ค้นหา PR/PO + Timeline (PR → อนุมัติ → PO → ยืนยัน → รับของ → บิล) แบบสดจาก Odoo
 //   dp ไม่ต่อ Odoo เอง → ส่งต่อไปบอท Auto_Approve_Odoo ที่รันในเครื่องเดียวกัน (GET {DP_BOT_URL}/api/doc_trace · ค่าตั้งต้น http://127.0.0.1:8765)
 //   บอทต้องเปิดอยู่ + login Odoo แล้ว · อ่านอย่างเดียว · ตอบ 502 พร้อมข้อความไทยเมื่อบอทไม่ตอบ
@@ -412,9 +420,7 @@ app.get('/api/doc-trace', async c => {
     const r = await fetch(`${base}/api/doc_trace?q=${encodeURIComponent(q)}${pick ? '&pick=' + encodeURIComponent(pick) : ''}`, { signal: ctl.signal });
     const j = await r.json().catch(() => ({ error: `บอทตอบไม่ใช่ JSON (HTTP ${r.status}) — บอทรุ่นเก่าที่ยังไม่มี /api/doc_trace? อัปเดตบอทแล้วเปิด RUN.bat ใหม่` }));
     return c.json(j, r.ok ? 200 : (r.status === 404 ? 502 : r.status));
-  } catch (e) {
-    return c.json({ error: `ติดต่อบอท Auto_Approve_Odoo ไม่ได้ (${base}) — เปิด RUN.bat และ login Odoo ก่อน แล้วลองใหม่`, detail: String(e && e.message || e) }, 502);
-  } finally { clearTimeout(tm); }
+  } catch (e) { return c.json(botErr(e, base), 502); } finally { clearTimeout(tm); }
 });
 // 📦 18 พ.ย. 2569 — ค้นชื่อ/รหัสสินค้า → PR / PO / ของเข้าล่าสุด (proxy ไปบอท /api/product_trace · เหมือน /api/doc-trace)
 app.get('/api/prod-trace', async c => {
@@ -426,9 +432,7 @@ app.get('/api/prod-trace', async c => {
     const r = await fetch(`${base}/api/product_trace?q=${encodeURIComponent(q)}&days=${encodeURIComponent(days)}${pick ? '&pick=' + encodeURIComponent(pick) : ''}`, { signal: ctl.signal });
     const j = await r.json().catch(() => ({ error: `บอทตอบไม่ใช่ JSON (HTTP ${r.status}) — บอทรุ่นเก่าที่ยังไม่มี /api/product_trace? อัปเดตบอทแล้วเปิด RUN.bat ใหม่` }));
     return c.json(j, r.ok ? 200 : (r.status === 404 ? 502 : r.status));
-  } catch (e) {
-    return c.json({ error: `ติดต่อบอท Auto_Approve_Odoo ไม่ได้ (${base}) — เปิด RUN.bat และ login Odoo ก่อน แล้วลองใหม่`, detail: String(e && e.message || e) }, 502);
-  } finally { clearTimeout(tm); }
+  } catch (e) { return c.json(botErr(e, base), 502); } finally { clearTimeout(tm); }
 });
 app.get('/api/open-pos', async c => {
   const company = c.req.query('company') || 'SLC';
