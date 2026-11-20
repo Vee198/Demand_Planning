@@ -1197,3 +1197,12 @@ Auto อยู่แล้วแต่แกว่งขึ้นแท็บ �
 - **dp** src/index.js `botErr(e, base)`: แยก AbortError (บอทตอบช้าเกิน 90 วิ = น่าจะกำลังซิงก์) · ECONNREFUSED (บอทไม่ได้เปิด/คนละพอร์ต) · อื่นๆ (แสดง code/ข้อความจริง) — ใช้ทั้ง `/api/doc-trace` และ `/api/prod-trace` · 503 จากบอทส่งต่อข้อความเดิม.
 - **app.js**: กล่องข้อผิดพลาดทั้งสองแท็บมีปุ่ม "↻ ลองใหม่".
 - ทดสอบ: ปิดบอทจำลอง → "บอทไม่ได้เปิดอยู่ที่ http://127.0.0.1:8765 …" · บอทจำลองตอบ 503 → "บอทกำลังทำงานอื่นอยู่ …" · มีปุ่มลองใหม่. แก้ src/ → **restart Start-Dashboard** + Ctrl+F5 (sw dp-v126, build 2026-11-19b) · บอท: ปิด/เปิด RUN.bat ใหม่.
+
+
+## 📝 รอบ 20 พ.ย. 2569 (รอบ 56) — 🚫 location ลงท้าย RHO/SHO ไม่นับคลังหลัก (ตัดที่บอทตั้งแต่ต้นทาง) — `APP_BUILD 2026-11-20a` · `sw dp-v127`
+เจ้าของ: "โฟกัสของใน EKW แต่ถ้า location ลงท้าย RHO/SHO เช่น EKW-CNI/RHO, EKW-CNI/SHO ไม่นับ เพราะส่งเคลม รอคืน" (พิมพ์ SOH/ROH = พิมพ์สลับ — SOH/ROH ไม่ได้ตัด)
+- **ของเดิม (รอบ 41, 17 พ.ย.)**: SHO ตัดฝั่ง dp จาก `sku_lots` เท่านั้น (`exc_main`) — ถ้า SKU ไม่มีแถว Lot ของ SHO จะหลุดเข้าคลังหลัก · บอทตัดแค่ `EKW-CNI/RHO` (ชื่อเต็มใน `EXCLUDE_LOCATIONS_DEFAULT`).
+- **บอท `master_sync.py`**: `CLAIM_TAILS = ("RHO","SHO")` · `is_excluded_location` = มี segment RHO/SHO (ไม่นับ segment แรก = ชื่อคลัง · ตัดคำด้วย `[/\- ]` เหมือน `is_main_loc`) **หรือ** อยู่ใน config → `bucket_of` ส่งเข้า `soh_rho` (ไม่นับ soh_ekw/จอง) · ใช้เสมอแม้ config ว่าง · ทดสอบ: EKW-CNI/RHO, /SHO, /SHO/Shelf 1 → soh_rho · EKW-CNI, /SOH, /ROH, /PRO, SHO เดี่ยว → ไม่โดน.
+- **dp `src/index.js`**: กันตัดซ้ำ — `botTookSho = soh_rho > RHO(Lot) + 0.5×SHO(Lot)` (บอทใหม่รวม SHO ใน soh_rho แล้ว) → `exc_main = 0` · บอทเก่า (soh_rho = RHO อย่างเดียว) ยังตัด SHO จาก Lot เหมือนเดิม · soh_rho ว่าง = บอทเก่ามาก ตัด RHO ที่ dp. ทดสอบจำลอง: EKW-CNI 100 (จอง 10) + SHO 50 + RHO 20 → คลังหลักได้ **100** ทั้งบอทเก่า/ใหม่ (ไม่ตัดซ้ำ).
+- **app.js**: ป้าย "🚫 รอคืน/เคลม (RHO·SHO)" ในการ์ดสต็อก (ค่าจาก `soh_rho` = RHO+SHO รวม) · ตั้งค่า `excludeRhoSho` ยังเปิด/ปิดได้.
+- ⚠️ ค่าใหม่เริ่มมีผลหลัง **บอทซิงก์ Master รอบถัดไป** (ก่อนซิงก์ใช้ทางตัดจาก Lot เดิม) · แก้แล้ว restart Start-Dashboard + Ctrl+F5 · ปิด/เปิด RUN.bat ใหม่.

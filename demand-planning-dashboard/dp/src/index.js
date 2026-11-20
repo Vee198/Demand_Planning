@@ -267,7 +267,11 @@ app.get('/api/items', async c => {
       for (const it of items) {
         const co = it.company || 'SLC', o = m.get(`c|${co}|${it.code}`) || (it.inv_id ? m.get(`i|${co}|${it.inv_id}`) : null); if (!o) continue;
         if (o.res > 0) it.res_main = Math.round(o.res * 100) / 100;
-        const exc = o.sho + (it.soh_rho === null || it.soh_rho === undefined ? o.rho : 0);
+        // 20 พ.ย. 2569: บอทรุ่นใหม่ตัด RHO+SHO (ทุก location ลงท้าย RHO/SHO) ลง soh_rho ตั้งแต่ต้นทางแล้ว → soh_ekw ไม่มี SHO อยู่แล้ว ห้ามตัดซ้ำ
+        //   รู้ได้จาก soh_rho > RHO ใน Lot + ครึ่งของ SHO ใน Lot (บอทเก่า soh_rho = RHO อย่างเดียว · soh_rho ว่าง = บอทเก่ามาก ตัด RHO ที่นี่ด้วย)
+        const sr = it.soh_rho === null || it.soh_rho === undefined ? null : +it.soh_rho || 0;
+        const botTookSho = sr !== null && o.sho > 0 && sr > o.rho + 0.5 * o.sho;
+        const exc = (botTookSho ? 0 : o.sho) + (sr === null ? o.rho : 0);
         if (exc > 0) it.exc_main = Math.round(exc * 100) / 100;
       }
     }
