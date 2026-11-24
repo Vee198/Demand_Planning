@@ -29,6 +29,10 @@ export const DEFAULT_SETTINGS = {
   noteAuthors: ['Vee', 'Hongta', 'Reen', 'Adinan'],   // 📝 รายชื่อผู้ใส่หมายเหตุทีม (2 ต.ค. 2569) — แก้ได้ที่หน้า ตั้งค่า
   includeBranch: false,     // 13 พ.ย. 2569: เจ้าของสั่ง — นับเฉพาะ "คลังหลัก" เป็นของพร้อมใช้ (เดิม true = นับสาขา/คลินิกด้วย) · ตั้งรายสาขา/SKU ได้ที่ลิ้นชัก
   mainZeroRed: true,
+  icMarkup: 3,                 // 24 พ.ย. 2569: 🔁 ซื้อขายระหว่างบริษัท — ราคา = ต้นทุนของผู้ขาย + Markup %
+  icVatRate: 7,                //   อัตรา VAT
+  icVat: { SLC: true, Claire: true, AAS: true, InterLab: true, Lumie: false, LumieLab: false },   //   บริษัทไหนจด VAT
+  icCostInclVat: true,         //   ผู้ขายที่ไม่จด VAT: ต้นทุนใน Odoo รวม VAT ที่จ่ายผู้ขายต้นทางแล้ว (false = บวก VAT ก่อน markup)
   excludeRhoSho: true,         // 17 พ.ย. 2569: location ลงท้าย RHO/SHO (EKW-CNI/SHO …) ไม่นับเป็นคลังหลัก — it.exc_main (dp ใส่จาก sku_lots)
   countReservedMain: true,     // 16 พ.ย. 2569: ของที่ถูกจองในคลังหลัก (EKW*) นับเป็นของในคลังหลัก = Available + res_main (= On hand ของ EKW)        // 13 พ.ย. 2569: คลังหลักเป็น 0 (และมีการใช้) = วิกฤต (แดง) ทันที ไม่ว่าสาขามีของ/มี PO ค้างหรือไม่ — "ทุกอย่างต้องมีติดคลังไว้"
   headCap: true,            // 🔧 หัว · เครื่อง (6 ต.ค. 2569): แนะนำสั่งของที่ซื้อเป็นหัว ปัดเป็นหัวเต็ม + ไม่เกิน เครื่อง Running × หัว/เครื่อง
@@ -498,3 +502,14 @@ export function abcClassify(list, valueKey) {
   return out;
 }
 export function xyzOf(cv) { return cv < 0.5 ? 'X' : cv < 1 ? 'Y' : 'Z'; }
+
+// 🔁 24 พ.ย. 2569 — ราคาขายระหว่างบริษัทในเครือ (สูตรเดียวกับบอท odoo/ic_order.py ic_unit_price)
+//   ฐาน = ต้นทุน · ผู้ขายไม่จด VAT และต้นทุนยังไม่รวม VAT → × (1+VAT%) · ราคาขาย (ไม่รวม VAT) = ฐาน × (1+markup%) ปัด 2 ตำแหน่ง
+//   VAT = ราคาขาย × VAT% เฉพาะผู้ขายจด VAT · ต้นทุนของผู้ซื้อ = ราคาขาย (ขอคืน VAT ได้/ไม่มี VAT) หรือ ราคาขาย + VAT (ผู้ซื้อไม่จด VAT)
+export function icPrice(cost, { markup = 3, sellerVat = true, buyerVat = true, vatRate = 7, costInclVat = true } = {}) {
+  const c = Math.max(0, +cost || 0);
+  const base = (sellerVat || costInclVat) ? c : c * (1 + vatRate / 100);
+  const unit = Math.round((base * (1 + (+markup || 0) / 100) + 1e-9) * 100) / 100;
+  const vat = sellerVat ? Math.round(unit * vatRate / 100 * 10000) / 10000 : 0;
+  return { cost: c, base, unit, vat, unitIncl: unit + vat, buyerCost: (buyerVat || !sellerVat) ? unit : unit + vat };
+}

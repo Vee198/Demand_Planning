@@ -438,6 +438,52 @@ app.get('/api/prod-trace', async c => {
     return c.json(j, r.ok ? 200 : (r.status === 404 ? 502 : r.status));
   } catch (e) { return c.json(botErr(e, base), 502); } finally { clearTimeout(tm); }
 });
+// 🔁 24 พ.ย. 2569 — ซื้อขายระหว่างบริษัทในเครือ: เปิด SO (ร่าง) ฝั่งผู้ขาย + PR (ส่งขออนุมัติ) ฝั่งผู้ซื้อ ผ่านบอท (POST /api/ic_order)
+//   dry_run (ค่าเริ่มต้น) = ให้บอทคำนวณจากต้นทุนจริงใน Odoo + ตรวจว่าจับคู่สินค้าได้ทั้ง 2 บริษัท โดยไม่เขียนอะไร
+//   เปิดจริง → เก็บผลลง ic_orders (ประวัติในหน้า 🔁) · ค่า markup/VAT มาจากตั้งค่ากลาง (icMarkup/icVat/icVatRate/icCostInclVat) ถ้าหน้าเว็บไม่ส่งมา
+let _icReady = false;
+async function ensureIcTable(env) {
+  if (_icReady) return;
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS ic_orders (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, team TEXT, seller TEXT, buyer TEXT,
+    lines_json TEXT, total_ex REAL, total_vat REAL, so_name TEXT, pr_name TEXT, ok INTEGER, msg TEXT, result_json TEXT)`).run();
+  _icReady = true;
+}
+app.post('/api/ic', requirePlanner, async c => {
+  const body = await c.req.json().catch(() => ({}));
+  const g = { ...DEFAULT_SETTINGS, ...((await getSettings(c.env)).global || {}) };
+  const team = c.get('session')?.team || 'dp';
+  const payload = {
+    seller: body.seller, buyer: body.buyer, lines: Array.isArray(body.lines) ? body.lines.slice(0, 200) : [],
+    markup: body.markup ?? g.icMarkup, vat_rate: body.vat_rate ?? g.icVatRate, vat: body.vat || g.icVat,
+    cost_incl_vat: body.cost_incl_vat ?? g.icCostInclVat, note: String(body.note || '').slice(0, 500), target_date: body.target_date || null,
+    user: team, dry_run: body.dry_run !== false, submit: body.submit !== false,
+  };
+  if (!payload.seller || !payload.buyer || payload.seller === payload.buyer) return c.json({ ok: false, error: 'เลือกบริษัทผู้ขายและผู้ซื้อให้ต่างกัน' }, 400);
+  if (!payload.lines.length) return c.json({ ok: false, error: 'ยังไม่มีรายการสินค้า' }, 400);
+  const base = String((c.env && c.env.DP_BOT_URL) || (globalThis.process && globalThis.process.env && globalThis.process.env.DP_BOT_URL) || 'http://127.0.0.1:8765').replace(/\/$/, '');
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 180000);
+  let j, status = 200;
+  try {
+    const r = await fetch(`${base}/api/ic_order`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal: ctl.signal });
+    j = await r.json().catch(() => ({ ok: false, error: `บอทตอบไม่ใช่ JSON (HTTP ${r.status}) — บอทรุ่นเก่าที่ยังไม่มี /api/ic_order? อัปเดตบอทแล้วเปิด RUN.bat ใหม่` }));
+    status = r.ok ? 200 : (r.status === 404 ? 502 : r.status);
+  } catch (e) { j = botErr(e, base); status = 502; } finally { clearTimeout(tm); }
+  if (!payload.dry_run && (j.so_name || j.pr_name || status === 200)) {
+    try {
+      await ensureIcTable(c.env);
+      await c.env.DB.prepare('INSERT INTO ic_orders (ts, team, seller, buyer, lines_json, total_ex, total_vat, so_name, pr_name, ok, msg, result_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+        .bind(nowISO(), team, payload.seller, payload.buyer, JSON.stringify(j.lines || payload.lines), +j.total_ex || 0, +j.total_vat || 0, j.so_name || null, j.pr_name || null, j.ok ? 1 : 0,
+          String(j.error || (j.warn || []).join(' · ') || '').slice(0, 1000), JSON.stringify(j).slice(0, 20000)).run();
+    } catch { }
+    await log(c.env, c, team, 'IC_ORDER', `${payload.seller}→${payload.buyer}`, { so: j.so_name, pr: j.pr_name, ok: j.ok, lines: payload.lines.length });
+  }
+  return c.json(j, status);
+});
+app.get('/api/ic/log', async c => {
+  await ensureIcTable(c.env);
+  const rows = (await c.env.DB.prepare('SELECT id, ts, team, seller, buyer, lines_json, total_ex, total_vat, so_name, pr_name, ok, msg FROM ic_orders ORDER BY id DESC LIMIT 200').all()).results || [];
+  return c.json({ rows });
+});
 app.get('/api/open-pos', async c => {
   const company = c.req.query('company') || 'SLC';
   try {

@@ -1,7 +1,7 @@
 // ============================================================
 //  Demand Planning Dashboard — frontend (vanilla ES module)
 // ============================================================
-import { evaluate, mergeSettings, DEFAULT_SETTINGS, LEVELS, STATUS_LABEL, PATTERN_LABEL, seasonalIndex, abcClassify, xyzOf, analyzeSeries, Z_TABLE, POLICY_LABEL } from './calc.js';
+import { evaluate, mergeSettings, DEFAULT_SETTINGS, LEVELS, STATUS_LABEL, PATTERN_LABEL, seasonalIndex, abcClassify, xyzOf, analyzeSeries, Z_TABLE, POLICY_LABEL, icPrice } from './calc.js';
 import { parseMaster, parseLumieMaster, parseCostSheet, parseVendorSheet, applyCosts, pickMasterSheet, pickLumieSheet, parsePoDates, parseLots } from './parser.js';
 import { iconFor, categoryOf, CATEGORY_LABEL } from './icons.js';
 import { brFull, brHasName } from './branches.js';
@@ -9,7 +9,7 @@ import { SC_MODELS, SC_LBL, SC_SHORT, SC_WINDOW, SC_MARGIN, SC_SKU_MARGIN, SC_SK
 
 // เวอร์ชันของโค้ดหน้าเว็บ — โชว์ที่แถบซ้ายล่างและหน้า "ตั้งค่า" เพื่อเช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหนอยู่
 // (8 ก.ย. 2569: เคยเจอเบราว์เซอร์แคช app.js เก่าไว้ ทำให้ดูเหมือนโค้ดใหม่ไม่ทำงาน)
-const APP_BUILD = '2026-11-20a · 🚫 RHO/SHO ทุก location ลงท้าย RHO/SHO ไม่นับคลังหลัก (บอทตัดตั้งแต่ต้นทาง) · 2026-11-19b · ค้นหา PR/PO/สินค้า: แยกข้อความ บอทไม่ว่าง/บอทปิด + ปุ่มลองใหม่ · 2026-11-19a · แก้ เหลือใช้ (เผื่อช่วงใช้หนัก) ใช้ max(Max 3 เดือน, AVG) · 2026-11-18i · 📦 แท็บ สินค้านี้สั่งไปหรือยัง (ค้นชื่อสินค้า → PR/PO/ของเข้า) · 2026-11-18h · Note ตอนเปิด PR ไปแท็บ Notes ของ Odoo (ช่องใหญ่ หลายบรรทัด) · 2026-11-18g · 🧭 เส้น Timeline PR→รับของ ในหน้าค้นหา PR/PO · 2026-11-18f · Product Move รายวัน 15 วัน / รายสัปดาห์ 7 WK · 2026-11-18e · ⏸️ ตัวกรองไม่มียอดใช้มาแล้ว (วัน) · 2026-11-18d · 📊 ตัวกรองใช้เฉลี่ย/เดือน หน้าเสนอซื้อ · 2026-11-18c · 🔎 แท็บค้นหา PR/PO + Timeline · ตัวเลขบนกราฟ Product Move · กราฟรายเดือนเต็มจอ · 2026-11-18b · แก้กราฟใน drawer หาย · เสนอซื้อ: วิกฤต/สัดส่วน<0.7 เข้าตามกฎเดิมทุกบริษัท · 2026-11-18a · 🔀 กราฟ Product Move เข้า/ออกคลัง · 📈 Trend + Forecast 15 วัน/2 เดือน + ความแม่น · ⚙️ ซ่อนตั้งค่าขั้นสูง · 2026-11-17d · 📝 การ์ด PR ในหน้า SKU (กันเปิดซ้ำ) · 🅿️ Lumie วิกฤต/ระวัง เข้าเสนอซื้อแม้ไม่มี AI · 2026-11-17c · 🗓️ ตัวกรองช่วง พอใช้อีก (วัน) หน้าเสนอซื้อ · 2026-11-17b · 📝 PR ที่เปิดแล้วแต่ยังไม่มี PO (เลข PR + วันที่เปิด + รอกี่วัน) · 2026-11-17a · 🏭 คลังหลักไม่นับ location ลงท้าย RHO/SHO · 2026-11-16a · 🏭 คลังหลักนับของที่ถูกจอง (EKW On hand) · 2026-11-13c · 🏷️ ตัวกรอง Class หน้าเสนอซื้อ (ซ่อน E/Assembly) · 2026-11-13b · 🅱️ กฎ B กลุ่ม A (Max 3 เดือน) · แผน 1 เดือนใช้ LT ราย SKU · 2026-11-13a · วิกฤตเมื่อคลังหลักเป็น 0 + นับเฉพาะคลังหลัก · 11a · 📅 แผนสั่งล่วงหน้า 1 เดือน · 10a · แท็บ 🏭 คลังหลักใกล้หมด + 🚚 Tracking PO · 09d · Timeline เปิด PO · ยกเว้นถึง 1/3 วัน · บันทึกโดยไม่ต้องพิมพ์เหตุผล · 06g · การ์ด Lead time แก้ไขได้ · SKU ใหม่เฉลี่ยตามวันจริง · AVG SKU ใหม่ไม่หารเดือนว่าง · ตัวเลขบนแท่ง+เลื่อนดูได้ (WK15/วัน30) · 📆 กราฟรายสัปดาห์/รายวันใน drawer (กดแท่งเดือนเพื่อเจาะลง) · 2026-11-06a · 🏷️ Status: เอา ✎ ออก · ตัวกรอง/ช่องตั้งเอง/หมายเหตุ ใช้ลิสต์และป้ายเดียวกัน · 2026-11-05f · 🏷️ ตัวกรอง Status แยก PLAN (ระบบ) / PLAN ✎ (ทีมตั้งเอง) ตรงกับคอลัมน์ในตาราง · 2026-11-05e · 🏷️ Status ชุดเดียวกันทั้งตัวกรองและช่องตั้งเอง (เพิ่ม HOLD ในตัวกรอง · เพิ่ม OVER/DEAD ในช่องตั้งเอง) · 2026-11-05d · ตาราง Auto PR/PO แยกคอลัมน์ คะแนน / สถานะ · 2026-11-05c · ⇩ Export หน้า Auto PR/PO ได้ทุกแถว (ไม่ใช่แค่ 100) · 2026-11-05b · 🤖 Auto PR/PO: เลือกตัวหาร % Auto (ทุกรหัส / Active / Active+มียอดใช้) · นำเข้าเพดานคลัง/MOQ/ขนาดบรรจุ/VED จาก Excel · ธง MOQ > ระดับสั่ง · 2026-11-05a · 🤖 หน้า Auto PR/PO: คะแนนความพร้อม 0–10 ราย SKU (CV · ความแม่น AI · สม่ำเสมอ · LT · ผู้ขายตรงเวลา · พื้นที่คลัง · ความเสี่ยง) + เกจความคืบหน้าสู่เป้า · 2026-11-03a · 🔻 เส้นสัดส่วนวิกฤต: คงเหลือ ÷ เกณฑ์ระวัง < 0.85 = วิกฤต (Min/Max เทียบชิ้นกับ Min · ตั้งค่าได้ · 0 = ปิด) · 2026-11-02c · 🔢 ตัวกรอง AVG/ด. ด้วยเครื่องหมาย > ≥ < ≤ = ≠ (ตัวกรองเพิ่มเติม หน้ารายการ SKU) · 2026-11-02b · ⏱️ รอบสั่งซื้อสองความเร็ว (ตั้ง reviewDays ราย SKU ตามชั้น ABC + VED · พรีวิวผลต่อเงินจมก่อนกด) · 🏷️ VED ราย SKU · 2026-11-02a · ⚖️ การ์ดจุดดุลยภาพ Demand–Supply (MB=MC · newsvendor · คำแนะนำ ไม่ทับกฎเดิม) · 2026-10-27b · 📏 การ์ดสถานะ: สัดส่วน คงเหลือ ÷ เกณฑ์ (เช่น 88 ÷ 99 = 0.89) + แก้ข้อความ "LT + safety = เกณฑ์" ให้บวกตรง · 2026-10-27a · 📦 ปุ่ม "รับของแล้ว" ต่อ PO (ของเข้าคลังแล้วแต่ยังไม่กดรับใน Odoo → ย้ายจาก PO ค้างเป็นสต็อก · บันทึกผู้กด/วันที่ · ยกเลิกได้ · หมดอายุเองเมื่อ Odoo รับ) · 📊 กราฟ: เปลี่ยนชื่อ "ใช้จริง"/"Actual" ให้ชัด · 2026-10-26a · 📅 พยากรณ์เดือนที่ 2 (fc_next2) · 🏆 สลับราย SKU AI/สูตรเดิม/เดือนก่อน ตามคะแนน · 2026-10-25b · 🎯 กรองความมั่นใจ AI (สูง/ปานกลาง/ต่ำ) หน้ารายการ SKU + เสนอซื้อ · 2026-10-25a · ☑ ซ่อน EX* ในหน้ารายการ SKU · 🛒 ป้าย/Log เปิด PR แล้ว (กันเปิดซ้ำ) · 2026-10-24b · ⏱️ เผื่อ Lead time 30% (ltBuffer — 12 → 16 วัน · ใช้คู่กับ alertShift) · 2026-10-24a · 🔺 ความเข้มการเตือน (alertShift ค่าเริ่ม 1 ขั้น: ระวังเดิม→วิกฤต · เฝ้าดูเดิม→ระวัง) · 2026-10-22b · 🧭 วิธีซื้อตาม Class (A/AR/B/C/E = AI · D = Min/Max · M = Min/Max+อายุยา · S = Min/Max หรือสั่งตามเคส) · 2026-10-22a · 📅 กราฟการใช้รายเดือนมีเดือนปัจจุบัน (Actual ถึงวันนี้ / Forecast เต็มเดือน / ทั้งคู่) · 2026-10-21a · 📈 เส้น ROP+Buffer% ในกราฟ · % เหนือ/ต่ำกว่า ROP ในการ์ด · การ์ด Class (Auto/Non-Auto) + รูปแบบโมเดล · 📗 Excel ส่งทีมจัดซื้อ (หน้า SKU + เสนอซื้อ) · 2026-10-20i · ☑ ซ่อนรหัส EX* (หน้าเสนอซื้อ AI + ตาม PO) · 2026-10-20h · 📚 ค้นหา SKU ครบ: ค้นรหัส/ชื่อสินค้าทั้งหมดใน Odoo ได้แม้ไม่มีสต็อก/ยอดใช้ (กล่อง "พบใน Odoo") · 📈 เฉลี่ยการใช้ตั้งแต่เดือนที่ SKU เริ่มมีการใช้ (ไม่นับเดือนว่างก่อนเริ่มขาย) · 🏠 แก้หน้าภาพรวมถูกกรองด้วยคำค้นเก่าจากหน้า SKU · ✅ PO ค้างนับเฉพาะที่มีเลข PO ยืนยัน (ตัด PO ปลอม/ค้างเก่า) · 🚚 แท็บ ตาม PO/เร่งส่ง (หน้าเสนอซื้อ) · 🧴 ซ่อน Mentor/Motiva ในหน้าเสนอซื้อ + สาขาตุน · 🔗 เลข PO อ้างอิงข้างตัวเลข PO ค้าง/+PO (กด = คัดลอก + ไปการ์ด PO) · 🚚 การ์ด PO ค้างใน drawer (เลข PO คัดลอกไปค้น Odoo · นัดส่ง · เลยกำหนดกี่วัน · ประวัติความตรงเวลา) · 🧴 ซ่อนซิลิโคน (Mentor/Motiva = Make-to-order) ในรายการ SKU · 🔎 หน้าเสนอซื้อ AI: แจงเหตุผลที่วิกฤต/ระวังไม่ถูกเสนอ · 🔎 ค้นเจอ SKU ที่ INACTIVE แต่ยังมีของ · 🟢 ตารางสาขา: แสดงแถวที่ปกติด้วย · 🏬 ตารางสาขา: เลือกหลาย SKU · 🔧 ตัวเลือก รวม/ไม่รวมของหมดอายุ (หน้าหัว·เครื่อง) · 🏬 สาขาที่ต้องจัดการ: เอาตัวกรองทีมระบุ/ผู้ใส่ความเห็นออก + บอกหัว Depth อื่นที่สาขามี · 📦 Lot ยืด/หุบ · 🔧 เลือกหลาย SKU + กางดูสาขาต่อ SKU · จำนวนเครื่องกำหนดเอง (MPT SLC 21 / Lumie 5) · 2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
+const APP_BUILD = '2026-11-24a · 🔁 ซื้อขายระหว่างบริษัทในเครือ (SO ร่าง + PR · Markup · VAT) · 2026-11-20a · 🚫 RHO/SHO ทุก location ลงท้าย RHO/SHO ไม่นับคลังหลัก (บอทตัดตั้งแต่ต้นทาง) · 2026-11-19b · ค้นหา PR/PO/สินค้า: แยกข้อความ บอทไม่ว่าง/บอทปิด + ปุ่มลองใหม่ · 2026-11-19a · แก้ เหลือใช้ (เผื่อช่วงใช้หนัก) ใช้ max(Max 3 เดือน, AVG) · 2026-11-18i · 📦 แท็บ สินค้านี้สั่งไปหรือยัง (ค้นชื่อสินค้า → PR/PO/ของเข้า) · 2026-11-18h · Note ตอนเปิด PR ไปแท็บ Notes ของ Odoo (ช่องใหญ่ หลายบรรทัด) · 2026-11-18g · 🧭 เส้น Timeline PR→รับของ ในหน้าค้นหา PR/PO · 2026-11-18f · Product Move รายวัน 15 วัน / รายสัปดาห์ 7 WK · 2026-11-18e · ⏸️ ตัวกรองไม่มียอดใช้มาแล้ว (วัน) · 2026-11-18d · 📊 ตัวกรองใช้เฉลี่ย/เดือน หน้าเสนอซื้อ · 2026-11-18c · 🔎 แท็บค้นหา PR/PO + Timeline · ตัวเลขบนกราฟ Product Move · กราฟรายเดือนเต็มจอ · 2026-11-18b · แก้กราฟใน drawer หาย · เสนอซื้อ: วิกฤต/สัดส่วน<0.7 เข้าตามกฎเดิมทุกบริษัท · 2026-11-18a · 🔀 กราฟ Product Move เข้า/ออกคลัง · 📈 Trend + Forecast 15 วัน/2 เดือน + ความแม่น · ⚙️ ซ่อนตั้งค่าขั้นสูง · 2026-11-17d · 📝 การ์ด PR ในหน้า SKU (กันเปิดซ้ำ) · 🅿️ Lumie วิกฤต/ระวัง เข้าเสนอซื้อแม้ไม่มี AI · 2026-11-17c · 🗓️ ตัวกรองช่วง พอใช้อีก (วัน) หน้าเสนอซื้อ · 2026-11-17b · 📝 PR ที่เปิดแล้วแต่ยังไม่มี PO (เลข PR + วันที่เปิด + รอกี่วัน) · 2026-11-17a · 🏭 คลังหลักไม่นับ location ลงท้าย RHO/SHO · 2026-11-16a · 🏭 คลังหลักนับของที่ถูกจอง (EKW On hand) · 2026-11-13c · 🏷️ ตัวกรอง Class หน้าเสนอซื้อ (ซ่อน E/Assembly) · 2026-11-13b · 🅱️ กฎ B กลุ่ม A (Max 3 เดือน) · แผน 1 เดือนใช้ LT ราย SKU · 2026-11-13a · วิกฤตเมื่อคลังหลักเป็น 0 + นับเฉพาะคลังหลัก · 11a · 📅 แผนสั่งล่วงหน้า 1 เดือน · 10a · แท็บ 🏭 คลังหลักใกล้หมด + 🚚 Tracking PO · 09d · Timeline เปิด PO · ยกเว้นถึง 1/3 วัน · บันทึกโดยไม่ต้องพิมพ์เหตุผล · 06g · การ์ด Lead time แก้ไขได้ · SKU ใหม่เฉลี่ยตามวันจริง · AVG SKU ใหม่ไม่หารเดือนว่าง · ตัวเลขบนแท่ง+เลื่อนดูได้ (WK15/วัน30) · 📆 กราฟรายสัปดาห์/รายวันใน drawer (กดแท่งเดือนเพื่อเจาะลง) · 2026-11-06a · 🏷️ Status: เอา ✎ ออก · ตัวกรอง/ช่องตั้งเอง/หมายเหตุ ใช้ลิสต์และป้ายเดียวกัน · 2026-11-05f · 🏷️ ตัวกรอง Status แยก PLAN (ระบบ) / PLAN ✎ (ทีมตั้งเอง) ตรงกับคอลัมน์ในตาราง · 2026-11-05e · 🏷️ Status ชุดเดียวกันทั้งตัวกรองและช่องตั้งเอง (เพิ่ม HOLD ในตัวกรอง · เพิ่ม OVER/DEAD ในช่องตั้งเอง) · 2026-11-05d · ตาราง Auto PR/PO แยกคอลัมน์ คะแนน / สถานะ · 2026-11-05c · ⇩ Export หน้า Auto PR/PO ได้ทุกแถว (ไม่ใช่แค่ 100) · 2026-11-05b · 🤖 Auto PR/PO: เลือกตัวหาร % Auto (ทุกรหัส / Active / Active+มียอดใช้) · นำเข้าเพดานคลัง/MOQ/ขนาดบรรจุ/VED จาก Excel · ธง MOQ > ระดับสั่ง · 2026-11-05a · 🤖 หน้า Auto PR/PO: คะแนนความพร้อม 0–10 ราย SKU (CV · ความแม่น AI · สม่ำเสมอ · LT · ผู้ขายตรงเวลา · พื้นที่คลัง · ความเสี่ยง) + เกจความคืบหน้าสู่เป้า · 2026-11-03a · 🔻 เส้นสัดส่วนวิกฤต: คงเหลือ ÷ เกณฑ์ระวัง < 0.85 = วิกฤต (Min/Max เทียบชิ้นกับ Min · ตั้งค่าได้ · 0 = ปิด) · 2026-11-02c · 🔢 ตัวกรอง AVG/ด. ด้วยเครื่องหมาย > ≥ < ≤ = ≠ (ตัวกรองเพิ่มเติม หน้ารายการ SKU) · 2026-11-02b · ⏱️ รอบสั่งซื้อสองความเร็ว (ตั้ง reviewDays ราย SKU ตามชั้น ABC + VED · พรีวิวผลต่อเงินจมก่อนกด) · 🏷️ VED ราย SKU · 2026-11-02a · ⚖️ การ์ดจุดดุลยภาพ Demand–Supply (MB=MC · newsvendor · คำแนะนำ ไม่ทับกฎเดิม) · 2026-10-27b · 📏 การ์ดสถานะ: สัดส่วน คงเหลือ ÷ เกณฑ์ (เช่น 88 ÷ 99 = 0.89) + แก้ข้อความ "LT + safety = เกณฑ์" ให้บวกตรง · 2026-10-27a · 📦 ปุ่ม "รับของแล้ว" ต่อ PO (ของเข้าคลังแล้วแต่ยังไม่กดรับใน Odoo → ย้ายจาก PO ค้างเป็นสต็อก · บันทึกผู้กด/วันที่ · ยกเลิกได้ · หมดอายุเองเมื่อ Odoo รับ) · 📊 กราฟ: เปลี่ยนชื่อ "ใช้จริง"/"Actual" ให้ชัด · 2026-10-26a · 📅 พยากรณ์เดือนที่ 2 (fc_next2) · 🏆 สลับราย SKU AI/สูตรเดิม/เดือนก่อน ตามคะแนน · 2026-10-25b · 🎯 กรองความมั่นใจ AI (สูง/ปานกลาง/ต่ำ) หน้ารายการ SKU + เสนอซื้อ · 2026-10-25a · ☑ ซ่อน EX* ในหน้ารายการ SKU · 🛒 ป้าย/Log เปิด PR แล้ว (กันเปิดซ้ำ) · 2026-10-24b · ⏱️ เผื่อ Lead time 30% (ltBuffer — 12 → 16 วัน · ใช้คู่กับ alertShift) · 2026-10-24a · 🔺 ความเข้มการเตือน (alertShift ค่าเริ่ม 1 ขั้น: ระวังเดิม→วิกฤต · เฝ้าดูเดิม→ระวัง) · 2026-10-22b · 🧭 วิธีซื้อตาม Class (A/AR/B/C/E = AI · D = Min/Max · M = Min/Max+อายุยา · S = Min/Max หรือสั่งตามเคส) · 2026-10-22a · 📅 กราฟการใช้รายเดือนมีเดือนปัจจุบัน (Actual ถึงวันนี้ / Forecast เต็มเดือน / ทั้งคู่) · 2026-10-21a · 📈 เส้น ROP+Buffer% ในกราฟ · % เหนือ/ต่ำกว่า ROP ในการ์ด · การ์ด Class (Auto/Non-Auto) + รูปแบบโมเดล · 📗 Excel ส่งทีมจัดซื้อ (หน้า SKU + เสนอซื้อ) · 2026-10-20i · ☑ ซ่อนรหัส EX* (หน้าเสนอซื้อ AI + ตาม PO) · 2026-10-20h · 📚 ค้นหา SKU ครบ: ค้นรหัส/ชื่อสินค้าทั้งหมดใน Odoo ได้แม้ไม่มีสต็อก/ยอดใช้ (กล่อง "พบใน Odoo") · 📈 เฉลี่ยการใช้ตั้งแต่เดือนที่ SKU เริ่มมีการใช้ (ไม่นับเดือนว่างก่อนเริ่มขาย) · 🏠 แก้หน้าภาพรวมถูกกรองด้วยคำค้นเก่าจากหน้า SKU · ✅ PO ค้างนับเฉพาะที่มีเลข PO ยืนยัน (ตัด PO ปลอม/ค้างเก่า) · 🚚 แท็บ ตาม PO/เร่งส่ง (หน้าเสนอซื้อ) · 🧴 ซ่อน Mentor/Motiva ในหน้าเสนอซื้อ + สาขาตุน · 🔗 เลข PO อ้างอิงข้างตัวเลข PO ค้าง/+PO (กด = คัดลอก + ไปการ์ด PO) · 🚚 การ์ด PO ค้างใน drawer (เลข PO คัดลอกไปค้น Odoo · นัดส่ง · เลยกำหนดกี่วัน · ประวัติความตรงเวลา) · 🧴 ซ่อนซิลิโคน (Mentor/Motiva = Make-to-order) ในรายการ SKU · 🔎 หน้าเสนอซื้อ AI: แจงเหตุผลที่วิกฤต/ระวังไม่ถูกเสนอ · 🔎 ค้นเจอ SKU ที่ INACTIVE แต่ยังมีของ · 🟢 ตารางสาขา: แสดงแถวที่ปกติด้วย · 🏬 ตารางสาขา: เลือกหลาย SKU · 🔧 ตัวเลือก รวม/ไม่รวมของหมดอายุ (หน้าหัว·เครื่อง) · 🏬 สาขาที่ต้องจัดการ: เอาตัวกรองทีมระบุ/ผู้ใส่ความเห็นออก + บอกหัว Depth อื่นที่สาขามี · 📦 Lot ยืด/หุบ · 🔧 เลือกหลาย SKU + กางดูสาขาต่อ SKU · จำนวนเครื่องกำหนดเอง (MPT SLC 21 / Lumie 5) · 2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -647,7 +647,7 @@ function viewAutoPo(el) {
   };
 }
 
-const VIEWS = { autopo: viewAutoPo, dashboard: viewDashboard, skus: viewSkus, branches: viewBranches, propose: viewPropose, promo: viewPromo, events: viewEvents, kpi: viewKpi, stats: viewStats, score: viewScore, hoard: viewHoard, mainwatch: viewMainWatch, monthplan: viewMonthPlan, potrack: viewPoTrack, doctrace: viewDocTrace, prodtrace: viewProdTrace, heads: viewHeads, clearance: viewClearance, findings: viewFindings, feedback: viewFeedback, expiry: viewExpiry, vendors: viewVendors, import: viewImport, settings: viewSettings, logs: viewLogs, guide: viewGuide };
+const VIEWS = { autopo: viewAutoPo, dashboard: viewDashboard, skus: viewSkus, branches: viewBranches, propose: viewPropose, promo: viewPromo, events: viewEvents, kpi: viewKpi, stats: viewStats, score: viewScore, hoard: viewHoard, mainwatch: viewMainWatch, monthplan: viewMonthPlan, potrack: viewPoTrack, doctrace: viewDocTrace, prodtrace: viewProdTrace, ic: viewIc, heads: viewHeads, clearance: viewClearance, findings: viewFindings, feedback: viewFeedback, expiry: viewExpiry, vendors: viewVendors, import: viewImport, settings: viewSettings, logs: viewLogs, guide: viewGuide };
 function route() {
   const name = (location.hash.replace('#/', '') || 'dashboard').split('?')[0];
   const fn = VIEWS[name] || viewDashboard;
@@ -673,7 +673,7 @@ function route() {
    Email = draftMailDialog ชุดเดียวกับโปรพิเศษ/งานพิเศษ (dp ส่งเองไม่ได้ → คัดลอก / เปิดโปรแกรมอีเมล · mailto แนบไฟล์ไม่ได้ จึงบอกให้แนบไฟล์ที่ export)
      เนื้อหา = หัวเรื่อง + ไทล์ + ตาราง (ไม่เกิน 40 แถว/ตาราง) · ผู้รับตั้งต้น FOCUS_TO แก้ได้ · log POST /api/notify kind PAGE_REPORT
    ไม่แสดงที่หน้า อัปเดตข้อมูล / ตั้งค่า / คู่มือ (ไม่ใช่รายงาน) · ไม่ยิง API ตอน export (ไม่กินโควตา D1) */
-const PAGE_LABEL = { autopo: 'Auto PR/PO', dashboard: 'ภาพรวม', skus: 'รายการ SKU', branches: 'การเบิกรายสาขา', propose: 'เสนอซื้อ (AI)', promo: 'โปรพิเศษ', events: 'งานพิเศษ', kpi: 'KPI', stats: 'ความแม่นของ AI', score: 'กระดานคะแนน AI', hoard: 'สาขาตุน · คลังขาด', mainwatch: 'คลังหลักใกล้หมด', monthplan: 'แผนสั่งล่วงหน้า 1 เดือน', potrack: 'Tracking PO', doctrace: 'ค้นหา PR/PO', prodtrace: 'สินค้านี้สั่งไปหรือยัง', heads: 'หัว · เครื่อง',
+const PAGE_LABEL = { autopo: 'Auto PR/PO', dashboard: 'ภาพรวม', skus: 'รายการ SKU', branches: 'การเบิกรายสาขา', propose: 'เสนอซื้อ (AI)', promo: 'โปรพิเศษ', events: 'งานพิเศษ', kpi: 'KPI', stats: 'ความแม่นของ AI', score: 'กระดานคะแนน AI', hoard: 'สาขาตุน · คลังขาด', mainwatch: 'คลังหลักใกล้หมด', monthplan: 'แผนสั่งล่วงหน้า 1 เดือน', potrack: 'Tracking PO', doctrace: 'ค้นหา PR/PO', prodtrace: 'สินค้านี้สั่งไปหรือยัง', ic: 'ซื้อขายระหว่างบริษัท', heads: 'หัว · เครื่อง',
   clearance: 'ระบายของใกล้หมดอายุ', findings: 'บันทึกสิ่งที่พบ', feedback: 'เสียงจากหน้างาน', expiry: 'วันหมดอายุ', vendors: 'ผู้ขาย', logs: 'Log การใช้งาน' };
 const PAGE_TOOLS_HIDE = new Set(['import', 'settings', 'guide']);
 function mountPageTools(name) {
@@ -2032,7 +2032,7 @@ function openDrawer(key) {
   const g = S.global; const s = it.s || {};
   const opt = (v, cur, l) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${l}</option>`;
   dr.innerHTML = `
-  <div class="drawer-head"><div><div class="small muted"><span class="tag tag-co">${esc(COMPANY_LBL[it.company] || it.company || 'SLC')}</span> ${esc(it.whs)} · ${esc(it.code)} · ${esc(it.inv_id)} · Class ${esc(it.class)}${prLogTag(it)}</div><h2>${esc(it.name)}</h2><div class="small" style="color:var(--ink-2);margin:2px 0 4px" title="ชื่อเต็มแบบเดียวกับช่อง Description ใน Odoo: [Inventory ID] [รหัส SLC-MASTER-INV] ชื่อสินค้า">📝 <span class="muted">Description:</span> <b id="drDesc" style="font-weight:500">${esc(descOf(it))}</b> <button type="button" class="btn btn-sm btn-ghost" id="drDescCopy" title="คัดลอกชื่อเต็ม" style="padding:0 6px;font-size:11px">📋</button></div><div class="small muted">${esc(it.supplier || '')} · ${uomChip(it)}${it.cost ? ` · ต้นทุน ${it.cost_src === 'shot' ? fmtPx(it.cost) : fmtBaht(it.cost)}/${esc(it.uom)} ${costSrcTag(it)}${it.cost_src === 'shot' ? ` <span class="small muted">(แท่งละ ${fmtBaht(it.cost_pen)})</span>` : ''}` : ' · <span class="tag tag-crit" title="Odoo ไม่มีต้นทุน (Cost = 0), ไม่มีต้นทุนเฉลี่ย, ไม่เคยมี PO และไม่มีราคาผู้ขายในหน่วยเดียวกัน">ไม่มีต้นทุน</span>'}${it.moq ? ` · MOQ ${fmt(it.moq)}` : ''}${it.mult ? ` · ทวีคูณ ${fmt(it.mult)}` : ''}</div></div><div style="display:flex;gap:8px;align-items:flex-start;flex-shrink:0">${isPlanner() ? `<button class="btn btn-primary" id="drOpenPr" title="ส่งสินค้าตัวนี้เข้าคิวให้บอท Auto Approve เปิด PR ใน Odoo — กดยืนยันจำนวนก่อน ยังไม่มีอะไรถูกสั่งทันที">🛒 เปิด PR</button>` : ''}<button class="btn btn-ghost" id="drClose" title="ปิด (หรือกดปุ่ม Esc)">✕ ปิด</button></div></div>
+  <div class="drawer-head"><div><div class="small muted"><span class="tag tag-co">${esc(COMPANY_LBL[it.company] || it.company || 'SLC')}</span> ${esc(it.whs)} · ${esc(it.code)} · ${esc(it.inv_id)} · Class ${esc(it.class)}${prLogTag(it)}</div><h2>${esc(it.name)}</h2><div class="small" style="color:var(--ink-2);margin:2px 0 4px" title="ชื่อเต็มแบบเดียวกับช่อง Description ใน Odoo: [Inventory ID] [รหัส SLC-MASTER-INV] ชื่อสินค้า">📝 <span class="muted">Description:</span> <b id="drDesc" style="font-weight:500">${esc(descOf(it))}</b> <button type="button" class="btn btn-sm btn-ghost" id="drDescCopy" title="คัดลอกชื่อเต็ม" style="padding:0 6px;font-size:11px">📋</button></div><div class="small muted">${esc(it.supplier || '')} · ${uomChip(it)}${it.cost ? ` · ต้นทุน ${it.cost_src === 'shot' ? fmtPx(it.cost) : fmtBaht(it.cost)}/${esc(it.uom)} ${costSrcTag(it)}${it.cost_src === 'shot' ? ` <span class="small muted">(แท่งละ ${fmtBaht(it.cost_pen)})</span>` : ''}` : ' · <span class="tag tag-crit" title="Odoo ไม่มีต้นทุน (Cost = 0), ไม่มีต้นทุนเฉลี่ย, ไม่เคยมี PO และไม่มีราคาผู้ขายในหน่วยเดียวกัน">ไม่มีต้นทุน</span>'}${it.moq ? ` · MOQ ${fmt(it.moq)}` : ''}${it.mult ? ` · ทวีคูณ ${fmt(it.mult)}` : ''}</div></div><div style="display:flex;gap:8px;align-items:flex-start;flex-shrink:0">${isPlanner() ? `<button class="btn btn-primary" id="drOpenPr" title="ส่งสินค้าตัวนี้เข้าคิวให้บอท Auto Approve เปิด PR ใน Odoo — กดยืนยันจำนวนก่อน ยังไม่มีอะไรถูกสั่งทันที">🛒 เปิด PR</button><button class="btn" id="drIc" title="ขอซื้อสินค้าตัวนี้จากบริษัทในเครือ — เปิด SO (ผู้ขาย) + PR (บริษัทนี้) คู่กัน">🔁 ซื้อจากบริษัทในเครือ</button>` : ''}<button class="btn btn-ghost" id="drClose" title="ปิด (หรือกดปุ่ม Esc)">✕ ปิด</button></div></div>
   <div class="drawer-inner">
   <div class="media-row">
     <div class="media-col" style="flex:none;width:200px;display:flex;flex-direction:column;gap:10px">
@@ -2159,6 +2159,7 @@ loadDrLogs();
   { const mf = $('#drMasterForm'); if (mf && mf.pen_uses) { const f = () => renderPenCalc(it, mf); ['pen_uses', 'pen_dose', 'pen_vol', 'pen_apply'].forEach(k => mf[k].addEventListener('input', f)); f(); } }
   const prBtn = $('#drOpenPr');
   if (prBtn) prBtn.onclick = () => drawerPrDialog(row, prBtn);
+  { const ib = $('#drIc'); if (ib) ib.onclick = () => { icAdd(it, Math.max(1, Math.round((row.r && row.r.suggestQty) || 1))); $('#drClose').click(); location.hash = '#/ic'; }; }
   { const cp = $('#drDescCopy'); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(descOf(it)); toast('คัดลอกชื่อเต็มแล้ว ✓'); } catch { toast('คัดลอกไม่ได้ — เลือกข้อความแล้วกด Ctrl+C แทน', 4000); } }; }
   loadSkuPrices(it).then(() => { if ($('#drawer').classList.contains('hidden') || S.drKey !== key) return; fillPxFacts(it, S.drLastR || row.r); });
 
@@ -4016,6 +4017,163 @@ function viewProdTrace(el, internal) {
   $$('.pt-pick', el).forEach(b => b.onclick = () => pt2Run(el, PT2.q, b.dataset.pick));
   const os = $('#ptOpenSku', el); if (os && sku) os.onclick = () => openDrawer(selKey(sku.it));
   if (!PT2.loading && !d) $('#ptQ2', el).focus();
+}
+/* ==========================================================================
+   🔁 ซื้อขายระหว่างบริษัทในเครือ (24 พ.ย. 2569 · เจ้าของ: "Lumie ขอซื้อของจาก SLC หรือ SLC ขอซื้อจาก Lumie
+   ต้องเปิดทั้ง SO และ PR คู่กัน · Lumie ไม่มี VAT แต่ SLC มี VAT · ราคา = ต้นทุน + Markup 3%")
+   ผู้ขาย = SO ร่าง (ใบเสนอราคา ให้ฝ่ายขายกดยืนยันเอง) · ผู้ซื้อ = PR ส่งขออนุมัติ · ผ่านบอท (POST /api/ic → บอท /api/ic_order)
+   ราคาในหน้านี้ = ประมาณจากต้นทุนใน dp · ตัวเลขจริงคิดจาก standard_price ใน Odoo ตอนกด "ตรวจก่อน" (บอทคืนมาแสดงแทน)
+   ========================================================================== */
+const IC = { seller: 'SLC', buyer: 'Lumie', lines: [], note: '', target: '', res: null, resKey: '', busy: false, err: '', log: null, showCfg: false };
+const IC_COS = ['SLC', 'Claire', 'AAS', 'InterLab', 'Lumie', 'LumieLab'];
+const fmt2 = v => (v === null || v === undefined || isNaN(v)) ? '–' : (+v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function icCfg() {
+  const g = S.global || {};
+  return { markup: +(g.icMarkup ?? 3), vatRate: +(g.icVatRate ?? 7), vat: { ...DEFAULT_SETTINGS.icVat, ...(g.icVat || {}) }, costInclVat: g.icCostInclVat !== false };
+}
+function icSellerItem(bi, seller) {   // สินค้าเดียวกันในบริษัทผู้ขาย: inv_id (default_code) → รหัส → ชื่อ
+  const pool = S.items.filter(x => (x.company || 'SLC') === seller);
+  return pool.find(x => bi.inv_id && x.inv_id === bi.inv_id) || pool.find(x => x.code === bi.code) || pool.find(x => x.name && x.name === bi.name) || null;
+}
+function icAdd(it, qty) {
+  if (!it) return;
+  IC.buyer = it.company || 'SLC';
+  if (IC.seller === IC.buyer) IC.seller = IC.buyer === 'SLC' ? 'Lumie' : 'SLC';
+  const k = selKey(it);
+  const ex = IC.lines.find(l => l.key === k);
+  if (ex) { if (qty) ex.qty = qty; } else IC.lines.push({ key: k, qty: Math.max(1, Math.round(qty || 1)), price: '' });
+  IC.res = null;
+}
+function icRows() {
+  const cf = icCfg(), sv = !!cf.vat[IC.seller], bv = !!cf.vat[IC.buyer];
+  return IC.lines.map(l => {
+    const bi = S.items.find(x => selKey(x) === l.key) || null;
+    const si = bi ? icSellerItem(bi, IC.seller) : null;
+    const cost = si ? (+si.cost || 0) : 0;
+    const p = icPrice(cost, { markup: cf.markup, sellerVat: sv, buyerVat: bv, vatRate: cf.vatRate, costInclVat: cf.costInclVat });
+    const unit = l.price !== '' && !isNaN(+l.price) ? Math.round(+l.price * 100) / 100 : p.unit;
+    const vat = sv ? unit * cf.vatRate / 100 : 0, q = +l.qty || 0;
+    return { l, bi, si, cost, unit, vat, q, ex: unit * q, vt: vat * q, buyerCost: (bv || !sv) ? unit * q : (unit + vat) * q };
+  });
+}
+function icPayloadLines(rows) {
+  return rows.filter(r => r.bi && r.q > 0).map(r => ({ code: r.bi.code, inv_id: r.bi.inv_id || null, whs: r.bi.whs, name: r.bi.name, qty: r.q,
+    s_code: r.si ? r.si.code : r.bi.code, s_inv_id: r.si ? (r.si.inv_id || null) : (r.bi.inv_id || null), price: r.l.price !== '' ? +r.l.price : null }));
+}
+async function icLoadLog(el) {
+  try { IC.log = (await api('/api/ic/log')).rows || []; } catch { IC.log = []; }
+  if (location.hash.startsWith('#/ic')) viewIc(el);
+}
+async function icRun(el, dry) {
+  const rows = icRows(), lines = icPayloadLines(rows);
+  if (!lines.length) { toast('ยังไม่มีรายการสินค้า'); return; }
+  const key = JSON.stringify([IC.seller, IC.buyer, lines, icCfg()]);
+  if (!dry) {
+    if (IC.resKey !== key || !IC.res || !IC.res.ok || !IC.res.dry_run) { toast('กด 🔍 ตรวจก่อน กับรายการชุดนี้ก่อน แล้วค่อยเปิดจริง', 4000); return; }
+    if (!confirm(`เปิดใบจริงใน Odoo?\n\n• SO (ร่าง) ที่ ${IC.seller} ขายให้ ${IC.buyer}\n• PR ที่ ${IC.buyer} แล้วส่งขออนุมัติ\n\nรวม ${fmt2(IC.res.total_ex)} บาท${IC.res.total_vat ? ` + VAT ${fmt2(IC.res.total_vat)}` : ' (ไม่มี VAT)'}`)) return;
+  }
+  IC.busy = true; IC.err = ''; viewIc(el);
+  try {
+    const d = await api('/api/ic', { method: 'POST', body: { seller: IC.seller, buyer: IC.buyer, lines, note: IC.note, target_date: IC.target || null, dry_run: dry } });
+    IC.res = d; IC.resKey = key; IC.err = d && d.ok === false ? (d.error || 'ไม่สำเร็จ') : '';
+    if (!dry && d.so_name) { toast(`เปิดแล้ว ✓ ${d.so_name} + ${d.pr_name || '(PR ไม่สำเร็จ)'}`, 6000); IC.lines = []; IC.log = null; }
+  } catch (e) { IC.res = null; IC.err = e.message || String(e); }
+  IC.busy = false; if (location.hash.startsWith('#/ic')) viewIc(el);
+}
+function viewIc(el) {
+  const cf = icCfg(), sv = !!cf.vat[IC.seller], bv = !!cf.vat[IC.buyer], ro = !isPlanner();
+  const cos = uniq([...IC_COS.filter(c => S.items.some(x => (x.company || 'SLC') === c)), 'SLC', 'Lumie', IC.seller, IC.buyer]);
+  if (!IC.target) { const d = new Date(Date.now() + 7 * 864e5); IC.target = d.toISOString().slice(0, 10); }
+  const rows = icRows(), res = IC.res;
+  const tEx = rows.reduce((a, r) => a + r.ex, 0), tVat = rows.reduce((a, r) => a + r.vt, 0), tBuyer = rows.reduce((a, r) => a + r.buyerCost, 0);
+  const coOpt = cur => cos.map(c => `<option value="${esc(c)}" ${c === cur ? 'selected' : ''}>${esc(c)} ${cf.vat[c] ? '(จด VAT)' : '(ไม่จด VAT)'}</option>`).join('');
+  const dl = S.items.filter(x => (x.company || 'SLC') === IC.buyer).slice(0, 5000);
+  const vatTxt = sv ? (bv ? `${IC.seller} ออกใบกำกับภาษี + VAT ${cf.vatRate}% · ${IC.buyer} ขอคืนเป็นภาษีซื้อได้ → ต้นทุนจริงของผู้ซื้อ = ราคาไม่รวม VAT`
+      : `${IC.seller} ต้องเก็บ VAT ${cf.vatRate}% (ภาษีขาย) · ${IC.buyer} ไม่จด VAT ขอคืนไม่ได้ → VAT เป็นต้นทุนของ ${IC.buyer}`)
+    : `${IC.seller} ไม่จด VAT → ห้ามเก็บ VAT / ห้ามออกใบกำกับภาษี · ออกใบเสร็จ/ใบส่งของธรรมดา · ${IC.buyer} ไม่มีภาษีซื้อให้ขอคืน${cf.costInclVat ? '' : ` · ต้นทุนของ ${IC.seller} บวก VAT ${cf.vatRate}% ที่จ่ายผู้ขายต้นทางก่อนคิด markup`}`;
+  const R = res && res.lines ? res : null;   // ผลจากบอท (ราคาจากต้นทุนจริงใน Odoo)
+  el.innerHTML = `
+  <div class="page-head"><div><h2>🔁 ซื้อขายระหว่างบริษัทในเครือ</h2>
+    <p class="muted">เปิด <b>SO (ร่าง)</b> ที่บริษัทผู้ขาย + <b>PR</b> ที่บริษัทผู้ซื้อ (ส่งขออนุมัติ) คู่กันในครั้งเดียว · ราคา = ต้นทุนของผู้ขาย + Markup ${fmt(cf.markup, 2)}% · VAT ตามสถานะจด VAT ของผู้ขาย · ผ่านบอท (ต้องเปิด RUN.bat)</p></div></div>
+  <div class="card"><div class="toolbar" style="flex-wrap:wrap;gap:8px">
+    <label class="small">ผู้ขาย (ออก SO) <select id="icSeller">${coOpt(IC.seller)}</select></label>
+    <button class="btn btn-sm" id="icSwap" title="สลับผู้ขาย ↔ ผู้ซื้อ">⇄</button>
+    <label class="small">ผู้ซื้อ (เปิด PR) <select id="icBuyer">${coOpt(IC.buyer)}</select></label>
+    <span class="spacer"></span><button class="btn btn-sm" id="icCfgBtn">⚙️ Markup / VAT</button></div>
+    ${IC.showCfg ? `<div class="callout" style="margin-top:8px"><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
+      <label class="small">Markup % <input id="icMk" type="number" step="0.1" value="${cf.markup}" style="width:70px" ${ro ? 'disabled' : ''}></label>
+      <label class="small">VAT % <input id="icVr" type="number" step="0.1" value="${cf.vatRate}" style="width:60px" ${ro ? 'disabled' : ''}></label>
+      <span class="small">จด VAT: ${IC_COS.map(c => `<label style="margin-right:8px"><input type="checkbox" class="ic-vat" data-co="${c}" ${cf.vat[c] ? 'checked' : ''} ${ro ? 'disabled' : ''}> ${c}</label>`).join('')}</span>
+      <label class="small">ต้นทุนของผู้ขายที่ไม่จด VAT <select id="icIncl" ${ro ? 'disabled' : ''}><option value="1" ${cf.costInclVat ? 'selected' : ''}>รวม VAT แล้ว (บวก markup ตรงๆ)</option><option value="0" ${cf.costInclVat ? '' : 'selected'}>ยังไม่รวม → × (1+VAT%) ก่อน</option></select></label>
+      ${ro ? '' : '<button class="btn btn-sm btn-primary" id="icCfgSave">บันทึก</button>'}</div>
+      <div class="small muted" style="margin-top:4px">ใช้กับทุกคน (ตั้งค่ากลาง) · ให้ฝ่ายบัญชียืนยันว่า Odoo ของบริษัทที่ไม่จด VAT เก็บต้นทุนรวม VAT ที่จ่ายไปหรือไม่</div></div>` : ''}
+    <div class="callout" style="margin-top:8px;border-left-color:${sv ? 'var(--blue)' : '#8a9aa0'}">🧾 <b>VAT:</b> ${esc(vatTxt)}</div>
+    <div class="toolbar" style="margin-top:8px"><input id="icQ" list="icDl" placeholder="เพิ่มสินค้าของ ${esc(IC.buyer)} — พิมพ์รหัสหรือชื่อ" style="min-width:360px">
+      <datalist id="icDl">${dl.map(x => `<option value="${esc(x.code)} · ${esc(x.name || '')}"></option>`).join('')}</datalist>
+      <input id="icQty" type="number" min="1" value="1" style="width:80px"><button class="btn" id="icAdd">＋ เพิ่ม</button></div>
+    <div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>สินค้า (${esc(IC.buyer)})</th><th>ที่ ${esc(IC.seller)}</th><th class="num">ต้นทุนผู้ขาย</th><th class="num">จำนวน</th><th class="num">ราคา/หน่วย (ไม่รวม VAT)</th><th class="num">VAT/หน่วย</th><th class="num">รวม (ไม่รวม VAT)</th><th class="num">ต้นทุนผู้ซื้อ</th><th></th></tr></thead><tbody>
+      ${rows.map((r, i) => `<tr><td><b>${esc(r.bi ? r.bi.code : r.l.key)}</b><br><span class="small muted">${esc(r.bi ? r.bi.name : 'ไม่พบใน dp')}</span></td>
+        <td class="small">${r.si ? `${esc(r.si.code)}<br><span class="muted">มีของ ${fmt((+r.si.soh_ekw || 0))} ${esc(r.si.uom || '')}</span>` : '<span class="bad">⚠ ไม่พบใน dp — บอทจะหาใน Odoo ด้วย inv_id</span>'}</td>
+        <td class="num">${r.cost ? fmt2(r.cost) : (r.si ? '<span class="bad" title="ต้นทุนใน dp = 0 — บอทจะอ่านต้นทุนจริงจาก Odoo ตอนกดตรวจ ถ้ายังเป็น 0 ให้พิมพ์ราคาเอง">⚠ 0</span>' : '–')}</td>
+        <td class="num"><input type="number" min="0" class="ic-qty" data-i="${i}" value="${r.l.qty}" style="width:80px"></td>
+        <td class="num"><input type="number" step="0.01" class="ic-px" data-i="${i}" value="${r.l.price}" placeholder="${fmt2(r.unit)}" style="width:100px" title="เว้นว่าง = ตามสูตร ต้นทุน + markup"></td>
+        <td class="num">${sv ? fmt2(r.vat) : '–'}</td><td class="num">${fmt2(r.ex)}</td><td class="num">${fmt2(r.buyerCost)}</td>
+        <td><button class="btn btn-sm btn-ghost ic-del" data-i="${i}" title="ลบ">✕</button></td></tr>`).join('') || '<tr><td colspan="9" class="muted">ยังไม่มีรายการ — เพิ่มจากช่องด้านบน หรือกด 🔁 ในหน้า SKU</td></tr>'}
+      ${rows.length ? `<tr style="font-weight:700"><td colspan="6">รวม (ประมาณจากต้นทุนใน dp)</td><td class="num">${fmt2(tEx)}</td><td class="num">${fmt2(tBuyer)}</td><td></td></tr>
+      <tr><td colspan="6" class="small">VAT ${sv ? cf.vatRate + '%' : '— ไม่มี'}</td><td class="num">${fmt2(tVat)}</td><td colspan="2"></td></tr>
+      <tr style="font-weight:700"><td colspan="6">ยอดที่ ${esc(IC.buyer)} ต้องจ่าย ${esc(IC.seller)}</td><td class="num">${fmt2(tEx + tVat)}</td><td colspan="2"></td></tr>` : ''}
+    </tbody></table></div>
+    <div class="toolbar" style="margin-top:8px;flex-wrap:wrap;gap:8px"><label class="small">ต้องการของวันที่ <input type="date" id="icDate" value="${esc(IC.target)}"></label>
+      <input id="icNote" placeholder="หมายเหตุ (ไปที่ Note ของ PR)" value="${esc(IC.note)}" style="min-width:320px">
+      <span class="spacer"></span>
+      ${ro ? '<span class="small muted">ทีมของคุณดูได้อย่างเดียว</span>' : `<button class="btn" id="icDry" ${IC.busy || !rows.length ? 'disabled' : ''}>${IC.busy ? '⏳ กำลังคุยกับ Odoo…' : '🔍 ตรวจก่อน (ยังไม่เปิดใบ)'}</button>
+      <button class="btn btn-primary" id="icGo" ${IC.busy || !(res && res.ok && res.dry_run) ? 'disabled' : ''} title="ต้องกดตรวจก่อนให้ผ่านก่อน">✅ เปิด SO + PR จริง</button>`}</div>
+  </div>
+  ${IC.err ? `<div class="callout" style="margin-top:12px;border-left-color:var(--critical,#e0475b)">⚠ ${esc(IC.err)}</div>` : ''}
+  ${R ? `<div class="card" style="margin-top:12px;border-left:5px solid ${R.dry_run ? '#f0b429' : (R.ok ? '#12a36b' : '#e0475b')}">
+    <h3>${R.dry_run ? '🔍 ผลตรวจ (ยังไม่ได้เปิดใบ) — ราคาจากต้นทุนจริงใน Odoo' : (R.ok ? '✅ เปิดแล้ว' : '⚠ เปิดไม่ครบ')}</h3>
+    ${!R.dry_run ? `<div style="font-size:15px;margin-bottom:6px">SO <b>${esc(R.so_name || '–')}</b> (${esc(R.so_state || '')}) ที่ ${esc(R.seller)} · PR ${R.pr_name ? `<a href="#/doctrace?q=${encodeURIComponent(R.pr_name)}"><b>${esc(R.pr_name)}</b></a>` : '<b>–</b>'} ที่ ${esc(R.buyer)} <span class="small muted">${esc(R.pr_submit || '')}</span></div>` : ''}
+    <div class="small muted">ลูกค้าใน SO: ${esc(R.partner || '–')} · ภาษีขาย: ${esc(R.tax || 'ไม่มี (ล้างภาษีทุกบรรทัด)')} · Markup ${fmt(R.markup, 2)}%</div>
+    <div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>สินค้า (Odoo ${esc(R.seller)})</th><th class="num">จำนวน</th><th class="num">ต้นทุน Odoo</th><th class="num">ราคา/หน่วย</th><th class="num">VAT/หน่วย</th><th class="num">รวมไม่รวม VAT</th><th class="num">VAT</th><th class="num">รวมทั้งสิ้น</th></tr></thead><tbody>
+      ${R.lines.map(x => `<tr><td><b>${esc(x.code || '')}</b> <span class="small muted">${esc(x.name || '')}</span></td><td class="num">${fmt(x.qty, 2)} <span class="small muted">${esc(x.uom || '')}</span></td><td class="num">${fmt2(x.cost)}</td><td class="num">${fmt2(x.unit)}</td><td class="num">${fmt2(x.vat)}</td><td class="num">${fmt2(x.line_ex)}</td><td class="num">${fmt2(x.line_vat)}</td><td class="num">${fmt2(x.line_incl)}</td></tr>`).join('')}
+      <tr style="font-weight:700"><td colspan="5">รวม</td><td class="num">${fmt2(R.total_ex)}</td><td class="num">${fmt2(R.total_vat)}</td><td class="num">${fmt2(R.total_incl)}</td></tr></tbody></table></div>
+    <div class="small" style="margin-top:4px">ต้นทุนของ ${esc(R.buyer)} (ใช้ตั้งราคา/คิดกำไร): <b>${fmt2(R.buyer_cost)}</b>${R.so_amount ? ` · ยอดใน SO จริง: ${fmt2(R.so_amount.untaxed)} + VAT ${fmt2(R.so_amount.tax)} = ${fmt2(R.so_amount.total)}` : ''}</div>
+    ${(R.warn || []).length ? `<div class="callout" style="margin-top:6px">${R.warn.map(w => '• ' + esc(w)).join('<br>')}</div>` : ''}
+    ${R.error ? `<div class="bad" style="margin-top:6px">${esc(R.error)}</div>` : ''}</div>` : ''}
+  <div class="card" style="margin-top:12px"><h3>📜 ประวัติ <span class="small muted">(200 ครั้งล่าสุด)</span></h3><div class="tbl-wrap"><table><thead><tr><th>เวลา</th><th>ผู้ขาย → ผู้ซื้อ</th><th>SO</th><th>PR</th><th class="num">รายการ</th><th class="num">ไม่รวม VAT</th><th class="num">VAT</th><th>ผู้กด</th><th>หมายเหตุ</th></tr></thead><tbody>
+    ${IC.log === null ? '<tr><td colspan="9" class="muted">กำลังโหลด…</td></tr>' : (IC.log.map(x => { let n = 0; try { n = JSON.parse(x.lines_json || '[]').length; } catch { } return `<tr><td class="small">${esc(fmtDate(x.ts))}</td><td>${esc(x.seller)} → ${esc(x.buyer)}</td><td><b>${esc(x.so_name || '–')}</b></td><td>${x.pr_name ? `<a href="#/doctrace?q=${encodeURIComponent(x.pr_name)}"><b>${esc(x.pr_name)}</b></a>` : '–'}</td><td class="num">${n}</td><td class="num">${fmt2(x.total_ex)}</td><td class="num">${fmt2(x.total_vat)}</td><td class="small">${esc(x.team || '')}</td><td class="small ${x.ok ? 'muted' : 'bad'}">${esc(x.msg || (x.ok ? '' : 'ไม่ครบ'))}</td></tr>`; }).join('') || '<tr><td colspan="9" class="muted">ยังไม่เคยเปิด</td></tr>')}
+  </tbody></table></div></div>`;
+  const re = () => viewIc(el);
+  $('#icSeller', el).onchange = e => { IC.seller = e.target.value; if (IC.seller === IC.buyer) IC.buyer = cos.find(c => c !== IC.seller); IC.res = null; re(); };
+  $('#icBuyer', el).onchange = e => { const nb = e.target.value; if (nb !== IC.buyer) IC.lines = []; IC.buyer = nb; if (IC.seller === IC.buyer) IC.seller = cos.find(c => c !== IC.buyer); IC.res = null; re(); };
+  $('#icSwap', el).onclick = () => {   // สลับ: รายการเดิมย้ายไปหาสินค้าตัวเดียวกันในบริษัทผู้ซื้อใหม่
+    const ns = IC.buyer, nb = IC.seller;
+    IC.lines = IC.lines.map(l => { const bi = S.items.find(x => selKey(x) === l.key); const ni = bi ? icSellerItem(bi, nb) : null; return ni ? { ...l, key: selKey(ni), price: '' } : null; }).filter(Boolean);
+    IC.seller = ns; IC.buyer = nb; IC.res = null; re();
+  };
+  $('#icCfgBtn', el).onclick = () => { IC.showCfg = !IC.showCfg; re(); };
+  const cs = $('#icCfgSave', el); if (cs) cs.onclick = async () => {
+    const vat = {}; $$('.ic-vat', el).forEach(c => vat[c.dataset.co] = c.checked);
+    const body = { icMarkup: Math.max(0, +$('#icMk', el).value || 0), icVatRate: Math.max(0, +$('#icVr', el).value || 0), icVat: vat, icCostInclVat: $('#icIncl', el).value === '1' };
+    try { const r = await api('/api/settings', { method: 'PUT', body }); S.global = r.global; IC.res = null; toast('บันทึก Markup / VAT แล้ว ✓'); re(); } catch (e) { toast(e.message); }
+  };
+  const add = () => {
+    const v = $('#icQ', el).value.trim(); if (!v) return;
+    const code = v.split(' · ')[0].trim();
+    const it = S.items.find(x => (x.company || 'SLC') === IC.buyer && (x.code === code || x.inv_id === code)) || S.items.find(x => (x.company || 'SLC') === IC.buyer && (x.name || '').toLowerCase().includes(v.toLowerCase()));
+    if (!it) { toast('ไม่พบสินค้านี้ใน ' + IC.buyer); return; }
+    icAdd(it, +$('#icQty', el).value || 1); re();
+  };
+  $('#icAdd', el).onclick = add;
+  $('#icQ', el).onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) add(); };
+  $$('.ic-qty', el).forEach(i => i.onchange = () => { IC.lines[+i.dataset.i].qty = Math.max(0, +i.value || 0); IC.res = null; re(); });
+  $$('.ic-px', el).forEach(i => i.onchange = () => { IC.lines[+i.dataset.i].price = i.value === '' ? '' : Math.max(0, +i.value); IC.res = null; re(); });
+  $$('.ic-del', el).forEach(b => b.onclick = () => { IC.lines.splice(+b.dataset.i, 1); IC.res = null; re(); });
+  $('#icDate', el).onchange = e => { IC.target = e.target.value; };
+  $('#icNote', el).oninput = e => { IC.note = e.target.value; };
+  const dry = $('#icDry', el); if (dry) dry.onclick = () => icRun(el, true);
+  const go = $('#icGo', el); if (go) go.onclick = () => icRun(el, false);
+  if (IC.log === null) icLoadLog(el);
 }
 function prWaitRows(co) {
   const byCode = new Map(), byInv = new Map();
