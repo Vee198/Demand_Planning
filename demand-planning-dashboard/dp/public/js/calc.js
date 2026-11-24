@@ -31,7 +31,7 @@ export const DEFAULT_SETTINGS = {
   mainZeroRed: true,
   icMarkup: 3,                 // 24 พ.ย. 2569: 🔁 ซื้อขายระหว่างบริษัท — ราคา = ต้นทุนของผู้ขาย + Markup %
   icVatRate: 7,                //   อัตรา VAT
-  icVat: { SLC: true, Claire: true, AAS: true, InterLab: true, Lumie: false, LumieLab: false },   //   บริษัทไหนจด VAT
+  icVat: { SLC: true, Claire: true, AAS: true, InterLab: true, Lumie: false, LumieLab: true },   //   บริษัทไหนจด VAT (Lumie = Lumie House ไม่จด · LumieLab = Lumie Lab จด — เจ้าของยืนยัน 24 พ.ย.)
   icCostInclVat: true,         //   ผู้ขายที่ไม่จด VAT: ต้นทุนใน Odoo รวม VAT ที่จ่ายผู้ขายต้นทางแล้ว (false = บวก VAT ก่อน markup)
   excludeRhoSho: true,         // 17 พ.ย. 2569: location ลงท้าย RHO/SHO (EKW-CNI/SHO …) ไม่นับเป็นคลังหลัก — it.exc_main (dp ใส่จาก sku_lots)
   countReservedMain: true,     // 16 พ.ย. 2569: ของที่ถูกจองในคลังหลัก (EKW*) นับเป็นของในคลังหลัก = Available + res_main (= On hand ของ EKW)        // 13 พ.ย. 2569: คลังหลักเป็น 0 (และมีการใช้) = วิกฤต (แดง) ทันที ไม่ว่าสาขามีของ/มี PO ค้างหรือไม่ — "ทุกอย่างต้องมีติดคลังไว้"
