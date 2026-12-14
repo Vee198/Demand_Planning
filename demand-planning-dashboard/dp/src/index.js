@@ -276,6 +276,28 @@ app.get('/api/items', async c => {
       }
     }
   } catch { }
+  // 14 ธ.ค. 2569: ยอดใช้รายวันรวม 30/60/90 วันล่าสุด (ถึงวันล่าสุดที่บอทส่งของบริษัทนั้น) → it.davg = {asof, cov, s30, s60, s90}
+  //   cov = จำนวนวันที่ข้อมูลรายวันของบริษัทครอบคลุม (นับจากวันแรกที่มีข้อมูล) — calc.js ใช้แทน AVG รายเดือนเมื่อ cov ≥ N (cfg.avgDaily · avgDailyDays)
+  //   SKU ที่ไม่มีแถวเลยในช่วงนั้น แต่บริษัทมีข้อมูลรายวัน = ใช้ 0 จริง
+  try {
+    await ensureDailyTable(c.env);
+    const cov = (await c.env.DB.prepare("SELECT company, MIN(d) AS d0, MAX(d) AS d1, CAST(julianday(MAX(d)) - julianday(MIN(d)) + 1 AS INTEGER) AS n FROM usage_daily GROUP BY company").all()).results || [];
+    for (const cv of cov) {
+      if (!cv.d1) continue;
+      const rows = (await c.env.DB.prepare(`SELECT code, MAX(inv_id) AS inv_id,
+          SUM(CASE WHEN d > date(?1, '-30 day') THEN qty ELSE 0 END) AS s30,
+          SUM(CASE WHEN d > date(?1, '-60 day') THEN qty ELSE 0 END) AS s60,
+          SUM(qty) AS s90
+        FROM usage_daily WHERE company = ?2 AND d > date(?1, '-90 day') AND d <= ?1 GROUP BY code`).bind(cv.d1, cv.company).all()).results || [];
+      const m = new Map();
+      for (const r of rows) { const v = { s30: +r.s30 || 0, s60: +r.s60 || 0, s90: +r.s90 || 0 }; m.set('c|' + r.code, v); if (r.inv_id && !m.has('i|' + r.inv_id)) m.set('i|' + r.inv_id, v); }
+      for (const it of items) {
+        if ((it.company || 'SLC') !== cv.company) continue;
+        const v = m.get('c|' + it.code) || (it.inv_id ? m.get('i|' + it.inv_id) : null) || { s30: 0, s60: 0, s90: 0 };
+        it.davg = { asof: cv.d1, cov: +cv.n || 0, ...v };
+      }
+    }
+  } catch { }
   // 18 พ.ย. 2569: วันที่มียอดใช้ครั้งล่าสุด (usage_daily qty > 0) → it.last_use ('YYYY-MM-DD') · it.daily_asof = วันล่าสุดที่บอทส่งรายวันของบริษัทนั้น
   //   ใช้กับตัวกรอง "ไม่มียอดใช้มาแล้ว (วัน)" หน้าเสนอซื้อ · ไม่มีแถว = ไม่เคยมียอดในช่วงที่บอทเก็บ (24 เดือน)
   try {

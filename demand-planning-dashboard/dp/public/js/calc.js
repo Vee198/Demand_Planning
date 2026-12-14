@@ -7,6 +7,8 @@
 export const DEFAULT_SETTINGS = {
   avgMethod: 'mean',        // mean | weighted | trimmed | median | max3
   avgWindow: 12,            // months used for average (last N closed months)
+  avgDaily: true,           // 14 ธ.ค. 2569: เจ้าของ "ค่าเฉลี่ย 12 เดือนนานไป เอาค่าเฉลี่ยรายวันย้อนหลัง 60 วันแทน" — AVG = ยอดใช้รายวันทั้งบริษัท N วันล่าสุด ÷ N × 30 (it.davg จาก server · ไม่มีข้อมูลรายวันครบ N วัน = ถอยไปใช้ avgWindow เดือน)
+  avgDailyDays: 60,         //   N = 30 / 60 / 90 วัน
   fromFirstUse: true,       // 20 ต.ค. 2569: เฉลี่ย/วิเคราะห์การใช้ "ตั้งแต่เดือนที่ SKU เริ่มมีการใช้" — ไม่นับเดือนว่างก่อนเริ่มขาย (Lumie/SKU ใหม่ เฉลี่ย 12 เดือนแล้วต่ำเกินจริง → ขึ้น OVER ทั้งที่ของไม่พอ) · ขั้นต่ำ 3 เดือน กัน SKU ที่เพิ่งมีการใช้เดือนเดียวพุ่ง
   newSkuByDay: true,        // 6 พ.ย. 2569: SKU ใหม่ (ขายครั้งแรกไม่เกิน newSkuDays วัน) เฉลี่ยจาก "ยอดตั้งแต่วันขายครั้งแรก ÷ วันจริง × 30" แทนยอดรายเดือน (เดือนแรกขายไม่เต็มเดือน)
   newSkuDays: 92,           //   ≈ 3 เดือน · เจ้าของเลือก "เฉพาะ SKU ใหม่ <3 เดือน" · ข้อมูลวันแรกมาจากยอดรายวันที่บอทส่ง (it.new_fu/new_days/new_tot)
@@ -263,7 +265,10 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
   // SKU ใหม่: ใช้ยอดรายวัน (server ใส่ new_days/new_tot ให้เฉพาะ SKU ที่ขายครั้งแรกภายใน newSkuDays) — ไม่นับวันก่อนวันขายแรก แต่นับวันที่ขายแล้วไม่มียอด
   const nd = num(item.new_days), nt = num(item.new_tot);
   const newMode = cfg.newSkuByDay !== false && nd > 0 && nd <= (num(cfg.newSkuDays) || 92) && nt > 0;
-  const avgHist = newMode ? nt / nd * 30 : computeAverage(series, cfg);
+  // 📆 14 ธ.ค. 2569: ค่าเฉลี่ยจากยอดใช้รายวัน N วันล่าสุด (ค่าเริ่ม 60) แทน AVG รายเดือน — ต้องมีข้อมูลรายวันของบริษัทครอบคลุมครบ N วัน (davg.cov)
+  const dN = [30, 60, 90].includes(+cfg.avgDailyDays) ? +cfg.avgDailyDays : 60, dv = item.davg;
+  const dailyMode = !newMode && cfg.avgDaily !== false && !!dv && num(dv.cov) >= dN && dv['s' + dN] !== undefined;
+  const avgHist = newMode ? nt / nd * 30 : dailyMode ? num(dv['s' + dN]) / dN * 30 : computeAverage(series, cfg);
   const pol = buyPolicyOf(item, series, cfg);
   const mm = pol.key === 'minmax' || pol.key === 'drug' || pol.key === 'case';
   // ค่าพยากรณ์จากโมเดล ML ใช้แทนค่าเฉลี่ยย้อนหลังได้ (สวิตช์เดิมที่หน้าตั้งค่า หรือ Class ที่นโยบาย = fc) — SKU นั้นต้องมีค่าจริง
@@ -461,6 +466,7 @@ export function evaluate(item, series, cfg, asOf = new Date()) {
 
   return {
     avg: round(avg, 1), daily: round(daily, 3), lt, newMode: newMode ? { days: nd, total: round(nt, 1), first: item.new_fu || null } : null,
+    dailyAvg: dailyMode ? { days: dN, total: round(num(dv['s' + dN]), 1), asof: dv.asof || null, monthAvg: round(computeAverage(series, cfg), 1) } : null,
     avgSrc: useFc ? 'forecast' : ch ? 'champ-' + ch.m : 'history', champ: ch, avgHist: round(avgHist, 1), fc,
     peakRule, policy: pol.key, policyWhy: pol.why, mm: mmInfo, alertShift: shift, ltBase, ltBuffer: ltBufPct,   // เก็บทั้ง 2 ค่าไว้เสมอ เพื่อให้เทียบกันได้ในหน้าจอ
     safetySrc: (cfg.safetyMethod === 'stat') ? 'stat' : (cfg.useForecastSafety && item.fc_mult && +item.fc_mult > 1 && daily > 0 ? 'forecast' : 'days'),
