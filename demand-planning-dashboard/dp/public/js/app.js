@@ -9,7 +9,7 @@ import { SC_MODELS, SC_LBL, SC_SHORT, SC_WINDOW, SC_MARGIN, SC_SKU_MARGIN, SC_SK
 
 // เวอร์ชันของโค้ดหน้าเว็บ — โชว์ที่แถบซ้ายล่างและหน้า "ตั้งค่า" เพื่อเช็คได้ทันทีว่าเบราว์เซอร์ใช้โค้ดรุ่นไหนอยู่
 // (8 ก.ย. 2569: เคยเจอเบราว์เซอร์แคช app.js เก่าไว้ ทำให้ดูเหมือนโค้ดใหม่ไม่ทำงาน)
-const APP_BUILD = '2026-11-24b · 🔁 Markup % รายบรรทัด (ค่าเริ่ม 3%) ราคาขายคำนวณอัตโนมัติ · Lumie Lab จด VAT / Lumie House ไม่จด · 2026-11-24a · 🔁 ซื้อขายระหว่างบริษัทในเครือ (SO ร่าง + PR · Markup · VAT) · 2026-11-20a · 🚫 RHO/SHO ทุก location ลงท้าย RHO/SHO ไม่นับคลังหลัก (บอทตัดตั้งแต่ต้นทาง) · 2026-11-19b · ค้นหา PR/PO/สินค้า: แยกข้อความ บอทไม่ว่าง/บอทปิด + ปุ่มลองใหม่ · 2026-11-19a · แก้ เหลือใช้ (เผื่อช่วงใช้หนัก) ใช้ max(Max 3 เดือน, AVG) · 2026-11-18i · 📦 แท็บ สินค้านี้สั่งไปหรือยัง (ค้นชื่อสินค้า → PR/PO/ของเข้า) · 2026-11-18h · Note ตอนเปิด PR ไปแท็บ Notes ของ Odoo (ช่องใหญ่ หลายบรรทัด) · 2026-11-18g · 🧭 เส้น Timeline PR→รับของ ในหน้าค้นหา PR/PO · 2026-11-18f · Product Move รายวัน 15 วัน / รายสัปดาห์ 7 WK · 2026-11-18e · ⏸️ ตัวกรองไม่มียอดใช้มาแล้ว (วัน) · 2026-11-18d · 📊 ตัวกรองใช้เฉลี่ย/เดือน หน้าเสนอซื้อ · 2026-11-18c · 🔎 แท็บค้นหา PR/PO + Timeline · ตัวเลขบนกราฟ Product Move · กราฟรายเดือนเต็มจอ · 2026-11-18b · แก้กราฟใน drawer หาย · เสนอซื้อ: วิกฤต/สัดส่วน<0.7 เข้าตามกฎเดิมทุกบริษัท · 2026-11-18a · 🔀 กราฟ Product Move เข้า/ออกคลัง · 📈 Trend + Forecast 15 วัน/2 เดือน + ความแม่น · ⚙️ ซ่อนตั้งค่าขั้นสูง · 2026-11-17d · 📝 การ์ด PR ในหน้า SKU (กันเปิดซ้ำ) · 🅿️ Lumie วิกฤต/ระวัง เข้าเสนอซื้อแม้ไม่มี AI · 2026-11-17c · 🗓️ ตัวกรองช่วง พอใช้อีก (วัน) หน้าเสนอซื้อ · 2026-11-17b · 📝 PR ที่เปิดแล้วแต่ยังไม่มี PO (เลข PR + วันที่เปิด + รอกี่วัน) · 2026-11-17a · 🏭 คลังหลักไม่นับ location ลงท้าย RHO/SHO · 2026-11-16a · 🏭 คลังหลักนับของที่ถูกจอง (EKW On hand) · 2026-11-13c · 🏷️ ตัวกรอง Class หน้าเสนอซื้อ (ซ่อน E/Assembly) · 2026-11-13b · 🅱️ กฎ B กลุ่ม A (Max 3 เดือน) · แผน 1 เดือนใช้ LT ราย SKU · 2026-11-13a · วิกฤตเมื่อคลังหลักเป็น 0 + นับเฉพาะคลังหลัก · 11a · 📅 แผนสั่งล่วงหน้า 1 เดือน · 10a · แท็บ 🏭 คลังหลักใกล้หมด + 🚚 Tracking PO · 09d · Timeline เปิด PO · ยกเว้นถึง 1/3 วัน · บันทึกโดยไม่ต้องพิมพ์เหตุผล · 06g · การ์ด Lead time แก้ไขได้ · SKU ใหม่เฉลี่ยตามวันจริง · AVG SKU ใหม่ไม่หารเดือนว่าง · ตัวเลขบนแท่ง+เลื่อนดูได้ (WK15/วัน30) · 📆 กราฟรายสัปดาห์/รายวันใน drawer (กดแท่งเดือนเพื่อเจาะลง) · 2026-11-06a · 🏷️ Status: เอา ✎ ออก · ตัวกรอง/ช่องตั้งเอง/หมายเหตุ ใช้ลิสต์และป้ายเดียวกัน · 2026-11-05f · 🏷️ ตัวกรอง Status แยก PLAN (ระบบ) / PLAN ✎ (ทีมตั้งเอง) ตรงกับคอลัมน์ในตาราง · 2026-11-05e · 🏷️ Status ชุดเดียวกันทั้งตัวกรองและช่องตั้งเอง (เพิ่ม HOLD ในตัวกรอง · เพิ่ม OVER/DEAD ในช่องตั้งเอง) · 2026-11-05d · ตาราง Auto PR/PO แยกคอลัมน์ คะแนน / สถานะ · 2026-11-05c · ⇩ Export หน้า Auto PR/PO ได้ทุกแถว (ไม่ใช่แค่ 100) · 2026-11-05b · 🤖 Auto PR/PO: เลือกตัวหาร % Auto (ทุกรหัส / Active / Active+มียอดใช้) · นำเข้าเพดานคลัง/MOQ/ขนาดบรรจุ/VED จาก Excel · ธง MOQ > ระดับสั่ง · 2026-11-05a · 🤖 หน้า Auto PR/PO: คะแนนความพร้อม 0–10 ราย SKU (CV · ความแม่น AI · สม่ำเสมอ · LT · ผู้ขายตรงเวลา · พื้นที่คลัง · ความเสี่ยง) + เกจความคืบหน้าสู่เป้า · 2026-11-03a · 🔻 เส้นสัดส่วนวิกฤต: คงเหลือ ÷ เกณฑ์ระวัง < 0.85 = วิกฤต (Min/Max เทียบชิ้นกับ Min · ตั้งค่าได้ · 0 = ปิด) · 2026-11-02c · 🔢 ตัวกรอง AVG/ด. ด้วยเครื่องหมาย > ≥ < ≤ = ≠ (ตัวกรองเพิ่มเติม หน้ารายการ SKU) · 2026-11-02b · ⏱️ รอบสั่งซื้อสองความเร็ว (ตั้ง reviewDays ราย SKU ตามชั้น ABC + VED · พรีวิวผลต่อเงินจมก่อนกด) · 🏷️ VED ราย SKU · 2026-11-02a · ⚖️ การ์ดจุดดุลยภาพ Demand–Supply (MB=MC · newsvendor · คำแนะนำ ไม่ทับกฎเดิม) · 2026-10-27b · 📏 การ์ดสถานะ: สัดส่วน คงเหลือ ÷ เกณฑ์ (เช่น 88 ÷ 99 = 0.89) + แก้ข้อความ "LT + safety = เกณฑ์" ให้บวกตรง · 2026-10-27a · 📦 ปุ่ม "รับของแล้ว" ต่อ PO (ของเข้าคลังแล้วแต่ยังไม่กดรับใน Odoo → ย้ายจาก PO ค้างเป็นสต็อก · บันทึกผู้กด/วันที่ · ยกเลิกได้ · หมดอายุเองเมื่อ Odoo รับ) · 📊 กราฟ: เปลี่ยนชื่อ "ใช้จริง"/"Actual" ให้ชัด · 2026-10-26a · 📅 พยากรณ์เดือนที่ 2 (fc_next2) · 🏆 สลับราย SKU AI/สูตรเดิม/เดือนก่อน ตามคะแนน · 2026-10-25b · 🎯 กรองความมั่นใจ AI (สูง/ปานกลาง/ต่ำ) หน้ารายการ SKU + เสนอซื้อ · 2026-10-25a · ☑ ซ่อน EX* ในหน้ารายการ SKU · 🛒 ป้าย/Log เปิด PR แล้ว (กันเปิดซ้ำ) · 2026-10-24b · ⏱️ เผื่อ Lead time 30% (ltBuffer — 12 → 16 วัน · ใช้คู่กับ alertShift) · 2026-10-24a · 🔺 ความเข้มการเตือน (alertShift ค่าเริ่ม 1 ขั้น: ระวังเดิม→วิกฤต · เฝ้าดูเดิม→ระวัง) · 2026-10-22b · 🧭 วิธีซื้อตาม Class (A/AR/B/C/E = AI · D = Min/Max · M = Min/Max+อายุยา · S = Min/Max หรือสั่งตามเคส) · 2026-10-22a · 📅 กราฟการใช้รายเดือนมีเดือนปัจจุบัน (Actual ถึงวันนี้ / Forecast เต็มเดือน / ทั้งคู่) · 2026-10-21a · 📈 เส้น ROP+Buffer% ในกราฟ · % เหนือ/ต่ำกว่า ROP ในการ์ด · การ์ด Class (Auto/Non-Auto) + รูปแบบโมเดล · 📗 Excel ส่งทีมจัดซื้อ (หน้า SKU + เสนอซื้อ) · 2026-10-20i · ☑ ซ่อนรหัส EX* (หน้าเสนอซื้อ AI + ตาม PO) · 2026-10-20h · 📚 ค้นหา SKU ครบ: ค้นรหัส/ชื่อสินค้าทั้งหมดใน Odoo ได้แม้ไม่มีสต็อก/ยอดใช้ (กล่อง "พบใน Odoo") · 📈 เฉลี่ยการใช้ตั้งแต่เดือนที่ SKU เริ่มมีการใช้ (ไม่นับเดือนว่างก่อนเริ่มขาย) · 🏠 แก้หน้าภาพรวมถูกกรองด้วยคำค้นเก่าจากหน้า SKU · ✅ PO ค้างนับเฉพาะที่มีเลข PO ยืนยัน (ตัด PO ปลอม/ค้างเก่า) · 🚚 แท็บ ตาม PO/เร่งส่ง (หน้าเสนอซื้อ) · 🧴 ซ่อน Mentor/Motiva ในหน้าเสนอซื้อ + สาขาตุน · 🔗 เลข PO อ้างอิงข้างตัวเลข PO ค้าง/+PO (กด = คัดลอก + ไปการ์ด PO) · 🚚 การ์ด PO ค้างใน drawer (เลข PO คัดลอกไปค้น Odoo · นัดส่ง · เลยกำหนดกี่วัน · ประวัติความตรงเวลา) · 🧴 ซ่อนซิลิโคน (Mentor/Motiva = Make-to-order) ในรายการ SKU · 🔎 หน้าเสนอซื้อ AI: แจงเหตุผลที่วิกฤต/ระวังไม่ถูกเสนอ · 🔎 ค้นเจอ SKU ที่ INACTIVE แต่ยังมีของ · 🟢 ตารางสาขา: แสดงแถวที่ปกติด้วย · 🏬 ตารางสาขา: เลือกหลาย SKU · 🔧 ตัวเลือก รวม/ไม่รวมของหมดอายุ (หน้าหัว·เครื่อง) · 🏬 สาขาที่ต้องจัดการ: เอาตัวกรองทีมระบุ/ผู้ใส่ความเห็นออก + บอกหัว Depth อื่นที่สาขามี · 📦 Lot ยืด/หุบ · 🔧 เลือกหลาย SKU + กางดูสาขาต่อ SKU · จำนวนเครื่องกำหนดเอง (MPT SLC 21 / Lumie 5) · 2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
+const APP_BUILD = '2026-12-14a · 🛡️ กราฟไม่หาย (ปิดแอนิเมชัน Chart.js + กัน plugin error) · 🔄 รีเฟรชข้อมูลเองเบื้องหลัง + ลองโหลดซ้ำเมื่อสะดุด · 🔎 ค้นหา PR/PO รอบอทให้อัตโนมัติ · 2026-11-24b · 🔁 Markup % รายบรรทัด (ค่าเริ่ม 3%) ราคาขายคำนวณอัตโนมัติ · Lumie Lab จด VAT / Lumie House ไม่จด · 2026-11-24a · 🔁 ซื้อขายระหว่างบริษัทในเครือ (SO ร่าง + PR · Markup · VAT) · 2026-11-20a · 🚫 RHO/SHO ทุก location ลงท้าย RHO/SHO ไม่นับคลังหลัก (บอทตัดตั้งแต่ต้นทาง) · 2026-11-19b · ค้นหา PR/PO/สินค้า: แยกข้อความ บอทไม่ว่าง/บอทปิด + ปุ่มลองใหม่ · 2026-11-19a · แก้ เหลือใช้ (เผื่อช่วงใช้หนัก) ใช้ max(Max 3 เดือน, AVG) · 2026-11-18i · 📦 แท็บ สินค้านี้สั่งไปหรือยัง (ค้นชื่อสินค้า → PR/PO/ของเข้า) · 2026-11-18h · Note ตอนเปิด PR ไปแท็บ Notes ของ Odoo (ช่องใหญ่ หลายบรรทัด) · 2026-11-18g · 🧭 เส้น Timeline PR→รับของ ในหน้าค้นหา PR/PO · 2026-11-18f · Product Move รายวัน 15 วัน / รายสัปดาห์ 7 WK · 2026-11-18e · ⏸️ ตัวกรองไม่มียอดใช้มาแล้ว (วัน) · 2026-11-18d · 📊 ตัวกรองใช้เฉลี่ย/เดือน หน้าเสนอซื้อ · 2026-11-18c · 🔎 แท็บค้นหา PR/PO + Timeline · ตัวเลขบนกราฟ Product Move · กราฟรายเดือนเต็มจอ · 2026-11-18b · แก้กราฟใน drawer หาย · เสนอซื้อ: วิกฤต/สัดส่วน<0.7 เข้าตามกฎเดิมทุกบริษัท · 2026-11-18a · 🔀 กราฟ Product Move เข้า/ออกคลัง · 📈 Trend + Forecast 15 วัน/2 เดือน + ความแม่น · ⚙️ ซ่อนตั้งค่าขั้นสูง · 2026-11-17d · 📝 การ์ด PR ในหน้า SKU (กันเปิดซ้ำ) · 🅿️ Lumie วิกฤต/ระวัง เข้าเสนอซื้อแม้ไม่มี AI · 2026-11-17c · 🗓️ ตัวกรองช่วง พอใช้อีก (วัน) หน้าเสนอซื้อ · 2026-11-17b · 📝 PR ที่เปิดแล้วแต่ยังไม่มี PO (เลข PR + วันที่เปิด + รอกี่วัน) · 2026-11-17a · 🏭 คลังหลักไม่นับ location ลงท้าย RHO/SHO · 2026-11-16a · 🏭 คลังหลักนับของที่ถูกจอง (EKW On hand) · 2026-11-13c · 🏷️ ตัวกรอง Class หน้าเสนอซื้อ (ซ่อน E/Assembly) · 2026-11-13b · 🅱️ กฎ B กลุ่ม A (Max 3 เดือน) · แผน 1 เดือนใช้ LT ราย SKU · 2026-11-13a · วิกฤตเมื่อคลังหลักเป็น 0 + นับเฉพาะคลังหลัก · 11a · 📅 แผนสั่งล่วงหน้า 1 เดือน · 10a · แท็บ 🏭 คลังหลักใกล้หมด + 🚚 Tracking PO · 09d · Timeline เปิด PO · ยกเว้นถึง 1/3 วัน · บันทึกโดยไม่ต้องพิมพ์เหตุผล · 06g · การ์ด Lead time แก้ไขได้ · SKU ใหม่เฉลี่ยตามวันจริง · AVG SKU ใหม่ไม่หารเดือนว่าง · ตัวเลขบนแท่ง+เลื่อนดูได้ (WK15/วัน30) · 📆 กราฟรายสัปดาห์/รายวันใน drawer (กดแท่งเดือนเพื่อเจาะลง) · 2026-11-06a · 🏷️ Status: เอา ✎ ออก · ตัวกรอง/ช่องตั้งเอง/หมายเหตุ ใช้ลิสต์และป้ายเดียวกัน · 2026-11-05f · 🏷️ ตัวกรอง Status แยก PLAN (ระบบ) / PLAN ✎ (ทีมตั้งเอง) ตรงกับคอลัมน์ในตาราง · 2026-11-05e · 🏷️ Status ชุดเดียวกันทั้งตัวกรองและช่องตั้งเอง (เพิ่ม HOLD ในตัวกรอง · เพิ่ม OVER/DEAD ในช่องตั้งเอง) · 2026-11-05d · ตาราง Auto PR/PO แยกคอลัมน์ คะแนน / สถานะ · 2026-11-05c · ⇩ Export หน้า Auto PR/PO ได้ทุกแถว (ไม่ใช่แค่ 100) · 2026-11-05b · 🤖 Auto PR/PO: เลือกตัวหาร % Auto (ทุกรหัส / Active / Active+มียอดใช้) · นำเข้าเพดานคลัง/MOQ/ขนาดบรรจุ/VED จาก Excel · ธง MOQ > ระดับสั่ง · 2026-11-05a · 🤖 หน้า Auto PR/PO: คะแนนความพร้อม 0–10 ราย SKU (CV · ความแม่น AI · สม่ำเสมอ · LT · ผู้ขายตรงเวลา · พื้นที่คลัง · ความเสี่ยง) + เกจความคืบหน้าสู่เป้า · 2026-11-03a · 🔻 เส้นสัดส่วนวิกฤต: คงเหลือ ÷ เกณฑ์ระวัง < 0.85 = วิกฤต (Min/Max เทียบชิ้นกับ Min · ตั้งค่าได้ · 0 = ปิด) · 2026-11-02c · 🔢 ตัวกรอง AVG/ด. ด้วยเครื่องหมาย > ≥ < ≤ = ≠ (ตัวกรองเพิ่มเติม หน้ารายการ SKU) · 2026-11-02b · ⏱️ รอบสั่งซื้อสองความเร็ว (ตั้ง reviewDays ราย SKU ตามชั้น ABC + VED · พรีวิวผลต่อเงินจมก่อนกด) · 🏷️ VED ราย SKU · 2026-11-02a · ⚖️ การ์ดจุดดุลยภาพ Demand–Supply (MB=MC · newsvendor · คำแนะนำ ไม่ทับกฎเดิม) · 2026-10-27b · 📏 การ์ดสถานะ: สัดส่วน คงเหลือ ÷ เกณฑ์ (เช่น 88 ÷ 99 = 0.89) + แก้ข้อความ "LT + safety = เกณฑ์" ให้บวกตรง · 2026-10-27a · 📦 ปุ่ม "รับของแล้ว" ต่อ PO (ของเข้าคลังแล้วแต่ยังไม่กดรับใน Odoo → ย้ายจาก PO ค้างเป็นสต็อก · บันทึกผู้กด/วันที่ · ยกเลิกได้ · หมดอายุเองเมื่อ Odoo รับ) · 📊 กราฟ: เปลี่ยนชื่อ "ใช้จริง"/"Actual" ให้ชัด · 2026-10-26a · 📅 พยากรณ์เดือนที่ 2 (fc_next2) · 🏆 สลับราย SKU AI/สูตรเดิม/เดือนก่อน ตามคะแนน · 2026-10-25b · 🎯 กรองความมั่นใจ AI (สูง/ปานกลาง/ต่ำ) หน้ารายการ SKU + เสนอซื้อ · 2026-10-25a · ☑ ซ่อน EX* ในหน้ารายการ SKU · 🛒 ป้าย/Log เปิด PR แล้ว (กันเปิดซ้ำ) · 2026-10-24b · ⏱️ เผื่อ Lead time 30% (ltBuffer — 12 → 16 วัน · ใช้คู่กับ alertShift) · 2026-10-24a · 🔺 ความเข้มการเตือน (alertShift ค่าเริ่ม 1 ขั้น: ระวังเดิม→วิกฤต · เฝ้าดูเดิม→ระวัง) · 2026-10-22b · 🧭 วิธีซื้อตาม Class (A/AR/B/C/E = AI · D = Min/Max · M = Min/Max+อายุยา · S = Min/Max หรือสั่งตามเคส) · 2026-10-22a · 📅 กราฟการใช้รายเดือนมีเดือนปัจจุบัน (Actual ถึงวันนี้ / Forecast เต็มเดือน / ทั้งคู่) · 2026-10-21a · 📈 เส้น ROP+Buffer% ในกราฟ · % เหนือ/ต่ำกว่า ROP ในการ์ด · การ์ด Class (Auto/Non-Auto) + รูปแบบโมเดล · 📗 Excel ส่งทีมจัดซื้อ (หน้า SKU + เสนอซื้อ) · 2026-10-20i · ☑ ซ่อนรหัส EX* (หน้าเสนอซื้อ AI + ตาม PO) · 2026-10-20h · 📚 ค้นหา SKU ครบ: ค้นรหัส/ชื่อสินค้าทั้งหมดใน Odoo ได้แม้ไม่มีสต็อก/ยอดใช้ (กล่อง "พบใน Odoo") · 📈 เฉลี่ยการใช้ตั้งแต่เดือนที่ SKU เริ่มมีการใช้ (ไม่นับเดือนว่างก่อนเริ่มขาย) · 🏠 แก้หน้าภาพรวมถูกกรองด้วยคำค้นเก่าจากหน้า SKU · ✅ PO ค้างนับเฉพาะที่มีเลข PO ยืนยัน (ตัด PO ปลอม/ค้างเก่า) · 🚚 แท็บ ตาม PO/เร่งส่ง (หน้าเสนอซื้อ) · 🧴 ซ่อน Mentor/Motiva ในหน้าเสนอซื้อ + สาขาตุน · 🔗 เลข PO อ้างอิงข้างตัวเลข PO ค้าง/+PO (กด = คัดลอก + ไปการ์ด PO) · 🚚 การ์ด PO ค้างใน drawer (เลข PO คัดลอกไปค้น Odoo · นัดส่ง · เลยกำหนดกี่วัน · ประวัติความตรงเวลา) · 🧴 ซ่อนซิลิโคน (Mentor/Motiva = Make-to-order) ในรายการ SKU · 🔎 หน้าเสนอซื้อ AI: แจงเหตุผลที่วิกฤต/ระวังไม่ถูกเสนอ · 🔎 ค้นเจอ SKU ที่ INACTIVE แต่ยังมีของ · 🟢 ตารางสาขา: แสดงแถวที่ปกติด้วย · 🏬 ตารางสาขา: เลือกหลาย SKU · 🔧 ตัวเลือก รวม/ไม่รวมของหมดอายุ (หน้าหัว·เครื่อง) · 🏬 สาขาที่ต้องจัดการ: เอาตัวกรองทีมระบุ/ผู้ใส่ความเห็นออก + บอกหัว Depth อื่นที่สาขามี · 📦 Lot ยืด/หุบ · 🔧 เลือกหลาย SKU + กางดูสาขาต่อ SKU · จำนวนเครื่องกำหนดเอง (MPT SLC 21 / Lumie 5) · 2026-10-08d · 🗂️ ชื่อสาขาเต็ม (Branch_Mapping) · การ์ดสาขาตุนยืด/หุบ · หัว·เครื่อง กรอง+เรียง · ช่องสถานะ+ความเห็น+log (หัว/หมดอายุ/ระบายของ) · 2026-10-08c · 🔧 MPT 20,080 Shot/หัว (แก้จาก 20,800) · 2026-10-08b · Shot/หัว ตามเจ้าของ: MPT 20,800 · Ulthera 2,400 · Volnewmer 3,040 · 2026-10-08a · 🔧 หัว · เครื่อง (Asset Running ต่อสาขา คุมจำนวนหัว) · 🚫 EKW-CNI/RHO ไม่นับ · 🔍 ค้นหาสาขาตุนพิมพ์ต่อเนื่อง · 2026-10-07a · ⏰ สถานะ PO_LATE (PO ค้าง ของไม่เข้าตามกำหนด) · 2026-10-06c · 🛒 เสนอซื้อ (AI): ตัวกรอง Auto PO (Class AR*) · 2026-10-06b · 🔍 กดรูปสินค้าเพื่อขยาย · การ์ดสาขาใน drawer แสดง Top 5 + ปุ่มแสดงทั้งหมด · ย้ายการ์ดเบิกรายสาขาไปคอลัมน์ขวา · 2026-10-06a · 💬 ปุ่มบันทึกความคิดเห็น + ประวัติ (วัน/เวลา/ผู้บันทึก) · ⚖️ ตารางสาขาตุนกดกรอง/เรียงได้ · 2026-10-05a · ⚖️ สาขาตุน · คลังขาด (ป้าย + หน้า + KPI + ตัวกรอง + ของอยู่ที่สาขาไหน · ไม่เปลี่ยนสี) · 2026-10-04a · 🏆 กระดานคะแนน AI (ของจริงที่ส่งไป vs ทดสอบย้อนหลัง · แชมป์ราย ABC/รายตัว) · การ์ด 🎯 บอกว่าใครแม่นกว่า · 2026-10-03a · ย้ายหมายเหตุชีทเข้าหมายเหตุทีม · วันหมดอายุการยกเว้น (ตั้งต้นสิ้นเดือน) · การ์ด/ตัวกรอง ทีมยกเว้นอยู่ · ความแม่น AI รายตัวของ Lumie (backtest_detail_lumie.json) · 2026-10-02a · หน้า SKU: MOQ แก้บนการ์ด · พร้อมใช้แยกคลัง/สาขา · หมายเหตุทีม (วันที่+ผู้ใส่ · เปลี่ยน status/สี) · SD + ความแม่น AI รายตัว · ราคา PO Mean/Max/Min/Mode + เลข PO · จุดวันนี้บนกราฟ · 2026-09-30b · บริการสาขา (JO) × ของที่เบิก · ปุ่ม Publish ออก · แถบเตือนข้อมูลยังเป็น backup · คู่มืออัปเดตรายวัน (PowerShell) · 2026-09-30a · รันในเครื่องนี้ (Node + SQLite · ไม่ใช้ Cloudflare) · เมนูแบ่งกลุ่ม + ตัวกรองเพิ่มเติมพับได้ · 2026-09-23d · คงเหลือ = Available ของ Odoo (หัก reserved) + ช่องจองแล้ว · ⇩ Export หน้านี้ (Excel) + 📧 ส่งเมล ทุกหน้า · รูปสินค้าจาก Odoo (บอทส่ง เฉพาะที่ยังไม่มีรูป · ป้ายที่มา) · ชื่อเต็ม+variant จาก display_name (ฝั่งบอท) · รายละเอียดใบ PR ตอนเปิด (Urgency/Impact High · Target date = วันนี้+LT แก้ได้ · Delivery Location EKW-WHS · Note เร่งด่วน) · การ์ดราคาซื้อเฉลี่ย + มูลค่าที่แนะนำสั่ง ในหน้า SKU · ชื่อสินค้าเต็ม/Description ไม่ตัด · 2026-09-22g · ยอดเงินรวม + อีเมลสรุป โปรพิเศษ/งานพิเศษ · ต้นทุนต่อ shot ของปากกา (ค่าปักปากกา: ครั้ง × ml÷dose แก้ได้) · บอทเปิด PR ให้เองจากคิว (ข้อความ) · ราคาซื้อ/แนวโน้มราคาต่อผู้ขาย (เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) · เปิด PR จากหน้า SKU + คาดว่าของเข้า (Odoo/คำนวณ) · แท็บงานพิเศษ/Event (ประชุมวิชาการ: ของพอไหม + SLC ออกเอง/เรียกเก็บ) · ต้นทุนจาก Odoo · slicer % · ของพ่วง · เบิกรายสาขา';   // อัปเดตทุกครั้งที่ส่งโค้ดชุดใหม่ให้เจ้าของ
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -40,13 +40,41 @@ const S = {
 };
 
 // ---------- api ----------
+// 14 ธ.ค. 2569 — เจ้าของ: "หลายหน้าข้อมูลชอบหาย ต้องอาศัย Refresh" · GET ที่สะดุดชั่วคราว (dp กำลังรับข้อมูลก้อนใหญ่จากบอท / เพิ่งเปิดใหม่ /
+//   เน็ตกระตุก) ลองใหม่เองอีก 2 ครั้ง (0.8 · 2.4 วิ) ก่อนยอมแพ้ · ไม่ลองซ้ำกับ POST/PUT/DELETE และ endpoint ที่คุยกับบอท (มีตัวรอของมันเอง)
+const API_NO_RETRY = /^\/api\/(doc-trace|prod-trace|ic)(\b|\/|\?)/;
 async function api(path, opt = {}) {
-  const r = await fetch(path, { headers: { 'content-type': 'application/json' }, credentials: 'same-origin', ...opt, body: opt.body ? JSON.stringify(opt.body) : undefined });
-  if (r.status === 401) { showLogin(); throw new Error('unauthorized'); }
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.message || j.error || r.statusText);
-  return j;
+  const method = String(opt.method || 'GET').toUpperCase(), retry = method === 'GET' && !API_NO_RETRY.test(path);
+  for (let i = 0; ; i++) {
+    let r;
+    try { r = await fetch(path, { headers: { 'content-type': 'application/json' }, credentials: 'same-origin', ...opt, body: opt.body ? JSON.stringify(opt.body) : undefined }); }
+    catch (e) { if (retry && i < 2) { await new Promise(res => setTimeout(res, 800 * (i * 2 + 1))); continue; } throw new Error('เชื่อมต่อ dp ไม่ได้ (' + (e.message || e) + ') — หน้าต่าง Start-Dashboard ยังเปิดอยู่ไหม'); }
+    if (r.status === 401) { showLogin(); throw new Error('unauthorized'); }
+    if (retry && i < 2 && [500, 502, 503, 504].includes(r.status)) { await new Promise(res => setTimeout(res, 800 * (i * 2 + 1))); continue; }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.message || j.error || r.statusText);
+    return j;
+  }
 }
+// 14 ธ.ค. 2569 — 🛡️ กราฟหาย (Product Move / รายวัน / รายเดือน เป็นช่องว่าง ทั้งที่ตัวเลขและตารางใต้กราฟขึ้นครบ · ต้องกด Refresh)
+//   สาเหตุ (ทดลองซ้ำได้): Chart.js ใช้ "ตัวเล่นแอนิเมชันกลาง" ตัวเดียวทั้งหน้า — ถ้ากราฟใดกราฟหนึ่ง error ระหว่างวาด 1 ครั้ง
+//   ตัวเล่นค้างถาวร → กราฟที่สร้างหลังจากนั้น "ทุกกราฟ" ไม่ถูกวาดเลยจนกว่าจะโหลดหน้าใหม่
+//   แก้: (1) ปิดแอนิเมชันทั้งระบบ → กราฟวาดทันทีตอนสร้าง ไม่พึ่งตัวเล่นกลาง (2) ห่อ plugin ที่เขียนเอง (ตัวเลขบนแท่ง/เส้นวันนี้ …) ด้วย try/catch
+//   ใช้ class ลูกของ Chart แทน window.Chart — โค้ดทุกที่ที่เรียก new Chart(...) ได้ผลเอง ไม่ต้องแก้ทีละกราฟ
+(function chartGuard() {
+  const C = window.Chart; if (!C || C.__dpGuard) return;
+  C.defaults.animation = false;
+  try { C.defaults.transitions.active.animation.duration = 0; C.defaults.transitions.resize.animation.duration = 0; } catch { }
+  const safe = p => {
+    if (!p || p.__safe) return p;
+    const q = { __safe: true };
+    for (const k of Object.keys(p)) { const f = p[k]; q[k] = typeof f !== 'function' ? f : function (...a) { try { return f.apply(this, a); } catch (e) { console.warn('[chart plugin ' + (p.id || '?') + ']', e); } }; }
+    return q;
+  };
+  class SafeChart extends C { constructor(item, cfg = {}) { super(item, cfg && Array.isArray(cfg.plugins) ? { ...cfg, plugins: cfg.plugins.map(safe) } : cfg); } }
+  SafeChart.__dpGuard = true;
+  window.Chart = SafeChart;
+})();
 function toast(msg, ms = 2500) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.add('hidden'), ms); }
 const isPlanner = () => S.me?.role === 'planner';
 
@@ -83,10 +111,54 @@ async function boot() {
   // ถ้าโหลดข้อมูลไม่สำเร็จ ห้ามปล่อยให้หน้าจอดูเหมือน "ไม่มีข้อมูล" เด็ดขาด — ต้องบอกให้ชัดว่าระบบขัดข้อง
   // (18 ก.ย. 2569: D1 ชนลิมิตอ่าน/วันของแผนฟรี แล้วหน้าเว็บโชว์ 0 SKU เหมือนข้อมูลหาย เสียเวลาไล่หาสาเหตุนาน)
   try { S.dataError = null; await loadData(); }
-  catch (e) { S.dataError = e.message || String(e); }
+  catch (e) { S.dataError = e.message || String(e); S.lastLoad = Date.now(); }   // softRefresh จะลองใหม่ทุก 20 วิ แล้ววาดหน้าให้เองเมื่อสำเร็จ
   api('/api/config').then(cfg => { S.config = cfg; }).catch(() => {});
   route();
 }
+/* 14 ธ.ค. 2569 — 🔄 รีเฟรชข้อมูลเองเบื้องหลัง (เจ้าของ: "หลายหน้าข้อมูลชอบหาย ต้องอาศัย Refresh ไม่ค่อยสะดวก")
+   สาเหตุ: (1) ข้อมูลโหลดครั้งเดียวตอนเปิดหน้า — บอทส่งข้อมูลใหม่ทุกเช้าแต่หน้าที่เปิดค้างไว้ไม่รู้ (2) การ์ดในหน้า SKU (Product Move / รายวัน /
+   เดือนนี้) จำผลครั้งแรกไว้ทั้งวัน แม้ครั้งแรกจะโหลดไม่สำเร็จหรือโหลดตอนบอทกำลังส่งข้อมูลครึ่งๆ กลางๆ (3) เปิดหน้าตอน dp ยังไม่พร้อม = แถบแดงค้าง
+   แก้: softRefresh() — กลับมาที่แท็บหลังหายไป ≥ 5 นาที / ทุก 10 นาทีขณะเปิดดู / ทุก 20 วิ ถ้าโหลดครั้งแรกไม่สำเร็จ
+   → ดึง /api/items เงียบๆ · เทียบลายเซ็นข้อมูล (dataSig) เปลี่ยน = วาดหน้าปัจจุบันใหม่ (คงตำแหน่งเลื่อน · เปิดการ์ด SKU ค้างไว้ก็เปิดใหม่ที่เดิม)
+   ไม่เปลี่ยน = แค่ล้างแคชการ์ดให้โหลดสดครั้งถัดไป · ข้ามรอบถ้ากำลังพิมพ์ / มีหน้าต่างยืนยันเปิดอยู่ (ไม่ทำให้สิ่งที่กรอกหาย) · ล้มเหลว = เก็บข้อมูลเดิมไว้ */
+function dataSig(d) {
+  let s = 0; for (const it of d.items || []) s += (+it.soh_ekw || 0) + (+it.soh_branch || 0) + (+it.po_out_ekw || 0) * 3 + (+it.fc_next || 0) * 7;
+  return [d.asOf, d.odooLast, d.lastImport && JSON.stringify(d.lastImport), JSON.stringify(d.lotsMeta || {}), JSON.stringify(d.fcMeta || {}), (d.items || []).length, Math.round(s * 100)].join('|');
+}
+function clearSoftCaches() {
+  try { MOVES.clear(); DAILY.clear(); MTD.clear(); for (const k of Object.keys(FCH)) delete FCH[k]; } catch { }
+  try { PT.data = {}; PT.recv = {}; CH.data = null; XP.cache = null; BR.data = null; } catch { }
+}
+let _softBusy = false;
+async function softRefresh(why) {
+  if (_softBusy || !S.me || $('#app').classList.contains('hidden')) return;
+  const ae = document.activeElement, typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.type !== 'button' && ae.id !== 'fq';
+  if (typing || document.querySelector('.bulk-wrap,[aria-modal="true"]')) return;   // ไว้รอบหน้า (ไม่ขยับ lastLoad)
+  _softBusy = true;
+  try {
+    const d = await api('/api/items' + (S.showAll ? '?all=1' : ''));
+    const changed = S.dataError || dataSig(d) !== S.dataSig;
+    clearSoftCaches();
+    if (!changed) {   // ตัวเลขหลักไม่เปลี่ยน — แต่การ์ด Product Move / รายวัน ในหน้า SKU ที่เปิดค้างอยู่ให้โหลดสดใหม่ (บอทส่งแยกชุด)
+      S.lastLoad = Date.now();
+      const row = S.drKey && !$('#drawer').classList.contains('hidden') ? S.rows.find(x => selKey(x.it) === S.drKey) : null;
+      if (row) { renderMoves(row.it); renderDaily(row.it, row.r); }
+      return;
+    }
+    const y = window.scrollY, dk = S.drKey && !$('#drawer').classList.contains('hidden') ? S.drKey : null, dy = dk ? $('#drawer').scrollTop : 0;
+    S.dataError = null; await loadData(d);
+    route(); window.scrollTo(0, y);
+    if (dk) { openDrawer(dk); $('#drawer').scrollTop = dy; }
+    if (why !== 'retry') toast('🔄 อัปเดตข้อมูลล่าสุดแล้ว' + (S.asOf ? ` (ข้อมูล ณ ${fmtDate(S.asOf)})` : ''), 3000);
+  } catch (e) { console.warn('softRefresh', e); if (S.dataError) S.lastLoad = Date.now(); }
+  finally { _softBusy = false; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - (S.lastLoad || 0) > 5 * 60e3) softRefresh('focus'); });
+setInterval(() => {
+  if (document.visibilityState !== 'visible') return;
+  if (S.dataError && Date.now() - (S.lastLoad || 0) > 20e3) softRefresh('retry');
+  else if (Date.now() - (S.lastLoad || 0) > 10 * 60e3) softRefresh('timer');
+}, 20e3);
 /** 🅱️ กฎ B (13 พ.ย. 2569) — จัดกลุ่ม A ต่อบริษัท: เรียงมูลค่าใช้ 12 เดือนล่าสุด (ต้นทุน × ยอดใช้) มากไปน้อย แล้วเอา SKU ที่ทำยอดสะสมถึง 80% ของมูลค่าใช้รวม — Backtest ใช้ "20% บนของจำนวน SKU" จึงใช้ตามนั้น */
 function flagAbcA(items) {
   const by = {};
@@ -103,8 +175,9 @@ function flagAbcA(items) {
     for (let i = 0; i < n; i++) arr[i][0].abcA = true;
   }
 }
-async function loadData() {
-  const d = await api('/api/items' + (S.showAll ? '?all=1' : ''));
+async function loadData(pre) {
+  const d = pre || await api('/api/items' + (S.showAll ? '?all=1' : ''));
+  S.lastLoad = Date.now(); S.dataSig = dataSig(d);
   S.inactiveHint = d.inactiveHint || [];
   S.global = d.global; S.assets = d.assets || []; S.monthsBy = d.monthsBy || {}; S.asOf = d.asOf; S.items = d.items;
   try { HD.data = {}; HD.lots = {}; } catch {}   // ⚖️ สต็อกรายสาขา — โหลดใหม่ตามข้อมูลรอบใหม่
@@ -2807,15 +2880,18 @@ const MV_K = { in_po: ['รับจากผู้ขาย', '#12a36b'], in_tr
   out_use: ['ออกให้ลูกค้า/ใช้', '#e0475b'], out_tr: ['โอนออกไปสาขา/คลังอื่น', '#f07b4f'], out_ret: ['คืนผู้ขาย', '#8e5cd9'], out_adj: ['ออกอื่นๆ/ปรับลด', '#8a9aa0'] };
 function renderMoves(it) {
   const box = $('#drMoves'); if (!box) return;
-  const key = S.drKey, dk = (it.company || 'SLC') + '|' + it.code, d = MOVES.get(dk);
+  const key = S.drKey, dk = (it.company || 'SLC') + '|' + it.code;
+  if (MOVES.get(dk)?._ts && Date.now() - MOVES.get(dk)._ts > 15 * 60e3) MOVES.delete(dk);   // 14 ธ.ค.: แคชหมดอายุ 15 นาที (บอทส่งชุดใหม่ทุกเช้า)
+  const d = MOVES.get(dk);
   const head = `<h3>🔀 Product Move — ของเข้า / ออกคลังหลัก (EKW) <span class="small muted">(stock.move จาก Odoo · ไม่นับย้ายภายใน EKW · RHO/SHO นับเป็นนอกคลัง)</span>
     <span class="seg" id="mvMode" style="float:right">${[['week', 'รายสัปดาห์ (7 WK)'], ['day', 'รายวัน (15 วัน)']].map(([k, l]) => `<button type="button" data-k="${k}" class="${MV.mode === k ? 'on' : ''}">${l}</button>`).join('')}</span></h3>`;
   if (d === undefined) {
     MOVES.set(dk, null);
     api(`/api/items/${encodeURIComponent(it.company || 'SLC')}/${encodeURIComponent(it.whs)}/${encodeURIComponent(it.code)}/moves?inv=${encodeURIComponent(it.inv_id || '')}`)
-      .then(x => { MOVES.set(dk, x); if (S.drKey === key) renderMoves(it); }).catch(() => { MOVES.set(dk, { has: false, rows: [] }); if (S.drKey === key) renderMoves(it); });
+      .then(x => { MOVES.set(dk, { ...x, _ts: Date.now() }); if (S.drKey === key) renderMoves(it); }).catch(e => { MOVES.set(dk, { has: false, rows: [], err: e.message || String(e), _ts: Date.now() - 14.5 * 60e3 }); if (S.drKey === key) renderMoves(it); });
   }
   if (!d) { box.innerHTML = head + '<p class="small muted">⏳ กำลังโหลด…</p>'; return; }
+  if (d.err) { box.innerHTML = head + `<p class="small" style="margin:6px 0 0">⚠ โหลด Product Move ไม่สำเร็จ (${esc(d.err)}) <button type="button" class="btn btn-sm" id="mvRetry">↻ ลองใหม่</button></p>`; $('#mvRetry', box).onclick = () => { MOVES.delete(dk); renderMoves(it); }; return; }
   if (!d.has) { box.innerHTML = head + '<p class="small muted" style="margin:6px 0 0">ยังไม่มีข้อมูล Product Move — ต้องอัปเดตบอท Auto_Approve_Odoo (รุ่น 17 พ.ย. 2569) แล้วเปิด RUN.bat กด 🔄 ส่งขึ้น dp 1 รอบ</p>'; S.charts.mv?.destroy(); return; }
   // 18 พ.ย. 2569: เจ้าของขอ รายวัน = ย้อนหลัง 15 วัน · รายสัปดาห์ = 7 สัปดาห์ (รวมสัปดาห์ปัจจุบัน) — ข้อมูลเก็บ 120 วันเหมือนเดิม แค่โชว์สั้นลง · ยอดรวม/ตาราง = เฉพาะช่วงที่โชว์
   const to = d.asof || thTodayISO();
@@ -2849,14 +2925,16 @@ function renderDaily(it, r) {
   if (DY.key !== key) { DY.key = key; DY.month = ''; DY.week = ''; }
   const head = `<h3>📆 รายสัปดาห์ · รายวัน <span class="small muted">(กดแท่งเดือนด้านบน หรือแท่งสัปดาห์ เพื่อเจาะลง · กดซ้ำ = ล้าง)</span></h3>`;
   const dk = (it.company || 'SLC') + '|' + it.code;
+  if (DAILY.get(dk)?._ts && Date.now() - DAILY.get(dk)._ts > 15 * 60e3) DAILY.delete(dk);
   const d = DAILY.get(dk);
   if (d === undefined) {
     DAILY.set(dk, null);
     api(`/api/items/${encodeURIComponent(it.company || 'SLC')}/${encodeURIComponent(it.whs)}/${encodeURIComponent(it.code)}/daily?inv=${encodeURIComponent(it.inv_id || '')}`)
-      .then(x => { DAILY.set(dk, x); if (S.drKey === key || (S.drKey && S.drKey.endsWith('|' + it.code))) renderDaily(it, r); })
-      .catch(() => { DAILY.set(dk, { has: false, rows: [] }); renderDaily(it, r); });
+      .then(x => { DAILY.set(dk, { ...x, _ts: Date.now() }); if (S.drKey === key || (S.drKey && S.drKey.endsWith('|' + it.code))) renderDaily(it, r); })
+      .catch(e => { DAILY.set(dk, { has: false, rows: [], err: e.message || String(e), _ts: Date.now() - 14.5 * 60e3 }); if (S.drKey === key || (S.drKey && S.drKey.endsWith('|' + it.code))) renderDaily(it, r); });
   }
   if (!d) { box.innerHTML = head + `<p class="small muted" style="margin:6px 0 0">⏳ กำลังโหลดยอดรายวัน…</p>`; return; }
+  if (d.err) { box.innerHTML = head + `<p class="small" style="margin:6px 0 0">⚠ โหลดยอดรายวันไม่สำเร็จ (${esc(d.err)}) <button type="button" class="btn btn-sm" id="dyRetry">↻ ลองใหม่</button></p>`; $('#dyRetry', box).onclick = () => { DAILY.delete(dk); renderDaily(it, r); }; S.charts.dw?.destroy(); S.charts.dd?.destroy(); return; }
   if (!d.has) {
     box.innerHTML = head + `<p class="small muted" style="margin:6px 0 0">ยังไม่มียอดเบิกรายวันของบริษัทนี้ — ต้องเปิด RUN.bat (Auto_Approve_Odoo รุ่น 6 พ.ย. ขึ้นไป) กด 🔄 ส่งขึ้น dp ให้ดึงยอดรายวัน (รอบแรกย้อนหลัง 24 เดือน ใช้เวลานานกว่าปกติ)</p>`;
     S.charts.dw?.destroy(); S.charts.dd?.destroy(); return;
@@ -3886,18 +3964,37 @@ function poTrackRows(co) {
    Approve โดยใคร รวมกี่วัน — อยากรู้ว่ามันไปติดตรงไหน จากใคร วันไหน เวลาไหน")
    ข้อมูลสดจาก Odoo ผ่านบอท (GET /api/doc-trace → บอท /api/doc_trace · odoo/doc_trace.py) · เวลาไทย · ไม่เก็บลงฐาน dp
    ========================================================================== */
-const DT = { q: '', data: null, loading: false, err: '', key: '' };
+const DT = { q: '', data: null, loading: false, err: '', key: '', wait: '' };
+/* 14 ธ.ค. 2569 — เรียกบอท (ค้นหา PR/PO · สินค้านี้สั่งไปหรือยัง) แล้ว "รอให้เอง" ถ้าบอทไม่ว่าง (503 / busy) — ลองใหม่อัตโนมัติ 4 ครั้ง (5 · 10 · 15 · 20 วิ)
+   เดิมขึ้นข้อความ "รอ 1–2 นาทีแล้วกดค้นหาอีกครั้ง" ให้คนกดเอง · onWait(n, msg) ใช้โชว์สถานะ · alive() = false เมื่อคนค้นคำใหม่แล้ว (เลิกรอของเก่า) */
+async function botCall(path, onWait, alive = () => true) {
+  const waits = [5000, 10000, 15000, 20000], sleep = ms => new Promise(r => setTimeout(r, ms));
+  for (let i = 0; ; i++) {
+    let r;
+    try { r = await fetch(path, { credentials: 'same-origin' }); }
+    catch (e) { if (i < 2 && alive()) { onWait && onWait(i + 1, 'เชื่อมต่อ dp ไม่ได้ชั่วคราว'); await sleep(3000); continue; } throw new Error('เชื่อมต่อ dp ไม่ได้ — หน้าต่าง Start-Dashboard ยังเปิดอยู่ไหม'); }
+    if (r.status === 401) { showLogin(); throw new Error('unauthorized'); }
+    const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+    if ((r.status === 503 || j.busy) && i < waits.length && alive()) { onWait && onWait(i + 1, j.error || 'บอทไม่ว่าง'); await sleep(waits[i]); if (!alive()) return { stale: true }; continue; }
+    if (!r.ok && !j.error) j.error = r.statusText || `HTTP ${r.status}`;
+    return j;
+  }
+}
 const DT_KIND = { PR: ['📝 PR', '#2eaeca'], PO: ['🧾 PO', '#8e5cd9'], GR: ['📦 รับของ', '#12a36b'], BILL: ['💵 บิล', '#f07b4f'] };
 const dtRecent = () => { try { return JSON.parse(localStorage.getItem('dp-dt-recent') || '[]'); } catch { return []; } };
 const dtGap = h => h === null || h === undefined ? '' : h < 1 ? `${fmt(h * 60, 0)} นาที` : h < 48 ? `${fmt(h, 1)} ชม.` : `${fmt(h / 24, 1)} วัน`;
 async function dtRun(el, q, pick) {
   q = String(q || '').trim(); if (q.length < 3) { toast('พิมพ์เลข PR/PO อย่างน้อย 3 ตัวอักษร'); return; }
-  DT.q = q; DT.loading = true; DT.err = ''; DT.key = q + '|' + (pick || ''); viewDocTrace(el, true);
+  const key = q + '|' + (pick || '') + '|' + Date.now();
+  DT.q = q; DT.loading = true; DT.err = ''; DT.wait = ''; DT.key = key; viewDocTrace(el, true);
+  const alive = () => DT.key === key;
   try {
-    const d = await api(`/api/doc-trace?q=${encodeURIComponent(q)}${pick ? '&pick=' + encodeURIComponent(pick) : ''}`);
-    DT.data = d; DT.err = d && d.error ? d.error : '';
+    const d = await botCall(`/api/doc-trace?q=${encodeURIComponent(q)}${pick ? '&pick=' + encodeURIComponent(pick) : ''}`,
+      (n, msg) => { if (!alive()) return; DT.wait = `⏳ ${msg} · ลองใหม่ให้อัตโนมัติ (ครั้งที่ ${n}/4) ไม่ต้องกดซ้ำ`; if (location.hash.startsWith('#/doctrace')) viewDocTrace(el, true); }, alive);
+    if (!alive() || d.stale) return;
+    DT.data = d; DT.err = d && d.error ? d.error : ''; DT.wait = '';
     if (d && !d.error && d.selected) { try { const r = dtRecent().filter(x => x !== d.selected.name); r.unshift(d.selected.name); localStorage.setItem('dp-dt-recent', JSON.stringify(r.slice(0, 10))); } catch { } }
-  } catch (e) { DT.data = null; DT.err = e.message || String(e); }
+  } catch (e) { if (!alive()) return; DT.data = null; DT.err = e.message || String(e); DT.wait = ''; }
   DT.loading = false;
   if (location.hash.startsWith('#/doctrace')) viewDocTrace(el, true);
 }
@@ -3941,6 +4038,8 @@ function viewDocTrace(el, internal) {
   <div class="toolbar"><input id="dtQ" placeholder="เช่น PR2611-0010 หรือ PO2611-0146" value="${esc(DT.q)}" style="min-width:300px;font-size:15px">
     <button class="btn btn-primary" id="dtGo" ${DT.loading ? 'disabled' : ''}>${DT.loading ? '⏳ กำลังค้นใน Odoo…' : '🔎 ค้นหา'}</button>
     ${rec.length ? `<span class="small muted">ล่าสุด:</span> ${rec.map(x => `<button class="btn btn-sm btn-ghost dt-rec" data-q="${esc(x)}">${esc(x)}</button>`).join('')}` : ''}</div>
+  ${DT.wait && DT.loading ? `<div class="callout" style="margin-top:12px;border-left-color:#f0b429">${esc(DT.wait)}</div>` : ''}
+  ${!DT.loading && DT.data && (DT.data.partial || []).length ? `<div class="callout" style="margin-top:12px;border-left-color:#f0b429">⚠ Odoo ตอบช้าบางส่วน ข้ามไปก่อน: ${esc(DT.data.partial.join(' · '))} — Timeline อาจขาดชื่อคนกด/เวลาอนุมัติบางขั้น · กด ค้นหา อีกครั้งเพื่อลองเติม</div>` : ''}
   ${DT.err ? `<div class="callout" style="margin-top:12px;border-left-color:var(--critical,#e0475b)">⚠ ${esc(DT.err)} <button class="btn btn-sm" id="dtRetry" style="margin-left:8px">↻ ลองใหม่</button></div>` : ''}
   ${d && d.need_pick ? `<div class="card" style="margin-top:12px"><h3>เจอหลายเอกสาร — เลือกใบที่จะดู</h3><div style="display:flex;flex-wrap:wrap;gap:6px">${d.matches.map(m => `<button class="btn btn-sm dt-pick" data-pick="${esc(m.model + ':' + m.id)}">${esc(m.kind)} <b>${esc(m.name)}</b> <span class="small muted">${esc(m.state || '')} · ${esc(m.created_th || '')}</span></button>`).join('')}</div></div>` : ''}
   ${d && d.selected ? `
@@ -3966,13 +4065,18 @@ function viewDocTrace(el, internal) {
    เช่น Nabota 200 U แล้วรู้เลยว่า Lot ล่าสุดเข้ามาครบแล้ว จะสั่งใหม่ก็เปิดเพิ่ม")
    สดจาก Odoo ผ่านบอท (GET /api/prod-trace → บอท /api/product_trace · odoo/doc_trace.product_trace) · ย้อนหลัง 365 วัน (เลือกได้)
    ========================================================================== */
-const PT2 = { q: '', days: 365, data: null, loading: false, err: '' };
+const PT2 = { q: '', days: 365, data: null, loading: false, err: '', wait: '', key: '' };
 const PT2_V = { po_open: '#2eaeca', po_wait: '#f0b429', pr_open: '#f07b4f', clear: '#12a36b', none: '#8a9aa0' };
 async function pt2Run(el, q, pick) {
   q = String(q || '').trim(); if (q.length < 2 && !pick) { toast('พิมพ์ชื่อหรือรหัสสินค้าอย่างน้อย 2 ตัวอักษร'); return; }
-  PT2.q = q; PT2.loading = true; PT2.err = ''; viewProdTrace(el, true);
-  try { const d = await api(`/api/prod-trace?q=${encodeURIComponent(q)}&days=${PT2.days}${pick ? '&pick=' + encodeURIComponent(pick) : ''}`); PT2.data = d; PT2.err = d && d.error ? d.error : ''; }
-  catch (e) { PT2.data = null; PT2.err = e.message || String(e); }
+  const key = q + '|' + (pick || '') + '|' + Date.now(), alive = () => PT2.key === key;
+  PT2.q = q; PT2.loading = true; PT2.err = ''; PT2.wait = ''; PT2.key = key; viewProdTrace(el, true);
+  try {
+    const d = await botCall(`/api/prod-trace?q=${encodeURIComponent(q)}&days=${PT2.days}${pick ? '&pick=' + encodeURIComponent(pick) : ''}`,
+      (n, msg) => { if (!alive()) return; PT2.wait = `⏳ ${msg} · ลองใหม่ให้อัตโนมัติ (ครั้งที่ ${n}/4) ไม่ต้องกดซ้ำ`; if (location.hash.startsWith('#/prodtrace')) viewProdTrace(el, true); }, alive);
+    if (!alive() || d.stale) return;
+    PT2.data = d; PT2.err = d && d.error ? d.error : ''; PT2.wait = '';
+  } catch (e) { if (!alive()) return; PT2.data = null; PT2.err = e.message || String(e); PT2.wait = ''; }
   PT2.loading = false; if (location.hash.startsWith('#/prodtrace')) viewProdTrace(el, true);
 }
 function pt2Sku(p) {   // จับคู่สินค้า Odoo กับ SKU ใน dp (inv_id = default_code · code = ref_old_id) → ปุ่มเปิดหน้า SKU (มีปุ่มเปิด PR)
@@ -3991,6 +4095,7 @@ function viewProdTrace(el, internal) {
   <div class="toolbar"><input id="ptQ2" list="ptDl" placeholder="ชื่อหรือรหัสสินค้า เช่น Nabota 200 U" value="${esc(PT2.q)}" style="min-width:340px;font-size:15px"><datalist id="ptDl">${dl.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
     <select id="ptDays">${[90, 180, 365, 730].map(n => `<option value="${n}" ${PT2.days === n ? 'selected' : ''}>ย้อนหลัง ${n} วัน</option>`).join('')}</select>
     <button class="btn btn-primary" id="ptGo2" ${PT2.loading ? 'disabled' : ''}>${PT2.loading ? '⏳ กำลังค้นใน Odoo…' : '🔎 ค้นหา'}</button></div>
+  ${PT2.wait && PT2.loading ? `<div class="callout" style="margin-top:12px;border-left-color:#f0b429">${esc(PT2.wait)}</div>` : ''}
   ${PT2.err ? `<div class="callout" style="margin-top:12px;border-left-color:var(--critical,#e0475b)">⚠ ${esc(PT2.err)} <button class="btn btn-sm" id="ptRetry" style="margin-left:8px">↻ ลองใหม่</button></div>` : ''}
   ${d && d.need_pick ? `<div class="card" style="margin-top:12px"><h3>เจอหลายสินค้า — เลือกตัวที่จะดู</h3><div style="display:flex;flex-direction:column;gap:4px">${d.matches.map(m => `<button class="btn btn-sm pt-pick" data-pick="${m.id}" style="text-align:left;justify-content:flex-start"><b>${esc(m.name || '')}</b> <span class="small muted">${esc([m.code, m.ref, m.uom, m.company].filter(Boolean).join(' · '))}</span></button>`).join('')}</div></div>` : ''}
   ${d && d.product ? `
